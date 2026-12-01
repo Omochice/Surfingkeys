@@ -22,4 +22,4 @@ allowBuilds:
   esbuild: true
   spawn-sync: false
 executionEnv:
-  nodeVersion: 26.13.1
+  nodeVersion: 26.14.0
