@@ -54,7 +54,7 @@
     "sort-package-json": "catalog:",
     "typescript": "catalog:",
     "unicode-emoji-json": "0.9.0",
-    "vite": "8.4.0",
+    "vite": "8.4.1",
     "vitest": "catalog:",
     "wxt": "catalog:"
   }
