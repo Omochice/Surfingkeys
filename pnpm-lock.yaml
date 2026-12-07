@@ -243,8 +243,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
       knip:
-        specifier: 6.51.0
-        version: 6.51.0
+        specifier: 6.51.1
+        version: 6.51.1
       npm-run-all2:
         specifier: 'catalog:'
         version: 9.1.0
@@ -2360,8 +2360,8 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  knip@6.51.0:
-    resolution: {integrity: sha512-+19Qmu6w5V2WuTWONNQQ3viybzAQf1Tq/GwvQMCPDGfytNrd8UfNms8P1YpeynticVRp308dCyT3dQ+DpJTX3A==}
+  knip@6.51.1:
+    resolution: {integrity: sha512-708u8ARC50tYA/dwMrLFWwD7LeD/FQOX7uO8p2Ms9pY0xHSUtpinClv5laFTPj9dig1uHOrHKNAexOA6bADl0w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -4338,7 +4338,7 @@ snapshots:
 
   json5@2.2.3: {}
 
-  knip@6.51.0:
+  knip@6.51.1:
     dependencies:
       formatly: 0.12.3
       get-tsconfig: 4.14.3
