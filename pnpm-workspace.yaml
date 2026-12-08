@@ -15,7 +15,7 @@ catalog:
   solid-js: 2.0.4
   sort-package-json: 4.1.0
   typescript: 7.0.2
-  valibot: 1.5.0
+  valibot: 1.6.0
   vitest: 5.1.2
   wxt: 0.21.5
 allowBuilds:
