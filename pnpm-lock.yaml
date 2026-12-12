@@ -193,8 +193,8 @@ catalogs:
       specifier: 2.0.5
       version: 2.0.5
     '@types/chrome':
-      specifier: 0.3.7
-      version: 0.3.7
+      specifier: 0.3.10
+      version: 0.3.10
     dompurify:
       specifier: 3.5.1
       version: 3.5.1
@@ -302,7 +302,7 @@ importers:
         version: 2.0.5(solid-js@2.0.5)
       '@types/chrome':
         specifier: 'catalog:'
-        version: 0.3.7
+        version: 0.3.10
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -366,7 +366,7 @@ importers:
         version: link:../types
       '@types/chrome':
         specifier: 'catalog:'
-        version: 0.3.7
+        version: 0.3.10
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1
@@ -412,7 +412,7 @@ importers:
         version: link:../types
       '@types/chrome':
         specifier: 'catalog:'
-        version: 0.3.7
+        version: 0.3.10
       '@types/webextension-polyfill':
         specifier: 0.12.6
         version: 0.12.6
@@ -510,7 +510,7 @@ importers:
         version: 3.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
       '@types/chrome':
         specifier: 'catalog:'
-        version: 0.3.7
+        version: 0.3.10
       '@vitest/browser-playwright':
         specifier: 5.1.2
         version: 5.1.2(playwright@1.65.2)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
@@ -626,7 +626,7 @@ importers:
         version: link:../types
       '@types/chrome':
         specifier: 'catalog:'
-        version: 0.3.7
+        version: 0.3.10
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1
@@ -1640,8 +1640,8 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
-  '@types/chrome@0.3.7':
-    resolution: {integrity: sha512-jWZgbHqWbTL1a5+PoyN0OJutNyejWgyZ5MdcvKo6iJE1TNRtXR3FxsC4WzNl52yZWPidfWC8NV/VUNZf+OFKcA==}
+  '@types/chrome@0.3.10':
+    resolution: {integrity: sha512-hDbSZEGS5M89m2NiUliZNYjaLE9f2cKuJnjlk3gVMwtvTNvPA3xm3K8t0Pa6V5X9xsrvqJz3A5lGqUdaccoslw==}
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
@@ -3639,7 +3639,7 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
-  '@types/chrome@0.3.7':
+  '@types/chrome@0.3.10':
     dependencies:
       '@types/har-format': 1.2.16
 
