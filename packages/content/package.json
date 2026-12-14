@@ -40,7 +40,7 @@
     "npm-run-all2": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "sort-package-json": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
