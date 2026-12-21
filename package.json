@@ -22,7 +22,7 @@
     "@tsconfig/strictest": "2.0.9",
     "npm-run-all2": "9.1.0",
     "rolldown": "1.5.1",
-    "sort-package-json": "4.1.0",
+    "sort-package-json": "4.2.0",
     "typescript": "7.1.2"
   },
   "packageManager": "pnpm@12.30.1",
