@@ -366,6 +366,7 @@ const Front = (() => {
       display.onHide && display.onHide();
     }
     display = td;
+    pressedHintKeys = "";
     display.style.display = "";
     render && render();
     self.startInputGuard();
