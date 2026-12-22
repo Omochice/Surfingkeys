@@ -1,5 +1,4 @@
 import { chromeRuntimeError } from "@sk/common/result";
-import { conf, getCaseSensitive } from "@sk/core/conf";
 import { repeatCount } from "@sk/core/repeatCount";
 import { reportError } from "@sk/core/report";
 
@@ -100,7 +99,6 @@ chrome.runtime.onMessage.addListener((msg, sender, response) => {
 });
 
 const runtime = {
-  conf,
   on(message: string, cb: MessageHandler): void {
     handlers[message] = cb;
   },
@@ -116,7 +114,6 @@ const runtime = {
       top!.postMessage(msg, topUrl);
     });
   },
-  getCaseSensitive,
 };
 
 export { notify, request, runtime };

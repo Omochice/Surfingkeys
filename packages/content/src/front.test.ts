@@ -1,3 +1,4 @@
+import { conf } from "@sk/core/conf";
 import { runtime } from "@sk/messaging/runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -538,12 +539,12 @@ describe("createFront applySettingsFromSnippets", () => {
   let savedEmoji: boolean;
 
   beforeEach(() => {
-    savedEmoji = runtime.conf.enableEmojiInsertion;
-    runtime.conf.enableEmojiInsertion = false;
+    savedEmoji = conf.enableEmojiInsertion;
+    conf.enableEmojiInsertion = false;
   });
 
   afterEach(() => {
-    runtime.conf.enableEmojiInsertion = savedEmoji;
+    conf.enableEmojiInsertion = savedEmoji;
     vi.restoreAllMocks();
   });
 

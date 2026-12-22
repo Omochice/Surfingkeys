@@ -10,10 +10,11 @@
  * timer, in the richHintsForKeystroke range only, is hard to drive reliably.
  */
 
+import { conf } from "@sk/core/conf";
 import { featureGroups } from "@sk/core/featureGroup";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { specialKeys } from "@sk/core/specialKeys";
-import { request, runtime } from "@sk/messaging/runtime";
+import { request } from "@sk/messaging/runtime";
 import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -193,19 +194,18 @@ describe("actions['toggleStatus']", () => {
 });
 
 describe("actions['applyUserSettings']", () => {
-  it("merges a known runtime.conf key from userSettings", () => {
-    const original = runtime.conf.tabsThreshold;
+  it("merges a known conf key from userSettings", () => {
+    const original = conf.tabsThreshold;
     Front.actions["applyUserSettings"]({ userSettings: { tabsThreshold: 42 } });
-    expect(runtime.conf.tabsThreshold).toBe(42);
-    runtime.conf.tabsThreshold = original;
+    expect(conf.tabsThreshold).toBe(42);
+    conf.tabsThreshold = original;
   });
 
-  it("ignores unknown keys that are not in runtime.conf", () => {
+  it("ignores unknown keys that are not in conf", () => {
     expect(() => {
       Front.actions["applyUserSettings"]({ userSettings: { unknownKey9999: "value" } });
     }).not.toThrow();
-    const conf: Record<string, unknown> = runtime.conf;
-    expect(conf["unknownKey9999"]).toBeUndefined();
+    expect(conf).not.toHaveProperty("unknownKey9999");
   });
 
   it("applies a theme string to the #sk_theme style element", () => {

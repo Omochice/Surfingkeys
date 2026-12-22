@@ -1,11 +1,37 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { conf, mergeConf } from "./conf";
+import { conf, getCaseSensitive, mergeConf } from "./conf";
 
 const defaults = { ...conf };
 
 afterEach(() => {
   Object.assign(conf, defaults);
+});
+
+describe("getCaseSensitive", () => {
+  it("is true whenever caseSensitive is set, regardless of the query", () => {
+    conf.caseSensitive = true;
+    conf.smartCase = false;
+    expect(getCaseSensitive("all lower")).toBe(true);
+  });
+
+  it("is true under smartCase only when the query contains an uppercase letter", () => {
+    conf.caseSensitive = false;
+    conf.smartCase = true;
+    expect(getCaseSensitive("Hello")).toBe(true);
+  });
+
+  it("is false under smartCase when the query is all lowercase", () => {
+    conf.caseSensitive = false;
+    conf.smartCase = true;
+    expect(getCaseSensitive("hello")).toBe(false);
+  });
+
+  it("is false when neither caseSensitive nor smartCase is set", () => {
+    conf.caseSensitive = false;
+    conf.smartCase = false;
+    expect(getCaseSensitive("Hello")).toBe(false);
+  });
 });
 
 describe("mergeConf", () => {

@@ -1,12 +1,12 @@
 import type createAPI from "@sk/core/api";
-import { mergeConf, type StoredSettings } from "@sk/core/conf";
+import { conf, mergeConf, type StoredSettings } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { showModeStatus } from "@sk/core/mode";
 import type createNormal from "@sk/core/normal";
 import { reportError } from "@sk/core/report";
 import type { TrieMeta } from "@sk/core/trie";
-import { notify, request, runtime } from "@sk/messaging/runtime";
+import { notify, request } from "@sk/messaging/runtime";
 
 type Api = ReturnType<typeof createAPI>;
 type Normal = ReturnType<typeof createNormal>;
@@ -86,9 +86,9 @@ function restoreRegExp(value: unknown): unknown {
 }
 
 export function ensureRegex(regexName: string): void {
-  const conf: Record<string, unknown> = runtime.conf;
-  const value = conf[regexName];
-  conf[regexName] = Array.isArray(value) ? value.map(restoreRegExp) : restoreRegExp(value);
+  const settings: Record<string, unknown> = conf;
+  const value = settings[regexName];
+  settings[regexName] = Array.isArray(value) ? value.map(restoreRegExp) : restoreRegExp(value);
 }
 
 function applyRuntimeConf(normal: Normal): Promise<void> {
@@ -100,8 +100,8 @@ function applyRuntimeConf(normal: Normal): Promise<void> {
   ensureRegex("pageUrlRegex");
   ensureRegex("clickablePattern");
   return request<{ state: string }>("getState", {
-    blocklistPattern: runtime.conf.blocklistPattern || undefined,
-    lurkingPattern: runtime.conf.lurkingPattern || undefined,
+    blocklistPattern: conf.blocklistPattern || undefined,
+    lurkingPattern: conf.lurkingPattern || undefined,
   }).then((resp) => {
     let state = resp.state;
     if (state === "disabled") {
@@ -132,7 +132,7 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
   if ("findHistory" in stored) {
     // Guard against a non-array findHistory from malformed stored settings.
     const findHistory = Array.isArray(stored.findHistory) ? stored.findHistory : [];
-    runtime.conf.lastQuery = findHistory[0] ?? "";
+    conf.lastQuery = findHistory[0] ?? "";
   }
   // The user script's match patterns exclude the extension's own pages.
   const onExtensionPage = document.location.href.startsWith(chrome.runtime.getURL("/"));

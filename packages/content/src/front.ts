@@ -1,4 +1,4 @@
-import { mergeConf } from "@sk/core/conf";
+import { conf, mergeConf } from "@sk/core/conf";
 import { markSurfingKeysElement } from "@sk/core/domFlags";
 import { dispatchSKEvent } from "@sk/core/events";
 import { showModeStatus } from "@sk/core/mode";
@@ -448,7 +448,7 @@ function createFront({ insert, normal, visual }: FrontDeps) {
         userSettings: us,
       });
       const backgroundSettings = mergeConf(JSON.parse(JSON.stringify(us, regExpReplacer)));
-      if (runtime.conf.enableEmojiInsertion) {
+      if (conf.enableEmojiInsertion) {
         insert.enableEmojiInsertion();
       }
       if (window === top) {
