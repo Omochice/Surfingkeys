@@ -353,9 +353,9 @@ function start(browser: BrowserAdapter, extraHandlers?: Record<string, MessageHa
   }
   chrome.runtime.onMessage.addListener(handleMessage);
   if (isMV3) {
-    chrome.runtime.onUserScriptMessage.addListener((m, s, r) => {
-      handleMessage(m, s, r);
-    });
+    // Relying on the manifest version alone would throw in Firefox, which leaves the event
+    // undefined without the userScripts permission, and no message would ever be answered.
+    chrome.runtime.onUserScriptMessage?.addListener(handleMessage);
     chrome.runtime.onInstalled.addListener(() => {
       if (chrome.userScripts?.configureWorld == null) {
         return;
