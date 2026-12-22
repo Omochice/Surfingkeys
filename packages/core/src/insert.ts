@@ -249,7 +249,7 @@ function createInsert(env: EngineEnv): InsertMode {
   };
 
   mode.addEventListener("keydown", (event) => {
-    const eventKey = event instanceof KeyboardEvent ? event.key : undefined;
+    const eventKey = event instanceof KeyboardEvent && !event.altKey ? event.key : undefined;
     if (eventKey && eventKey.charCodeAt(0) > 127) {
       // IME is opened.
       event.sk_suppressed = true;

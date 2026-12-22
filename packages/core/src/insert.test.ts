@@ -486,6 +486,18 @@ describe("createInsert keydown event listener", () => {
     expect(event.sk_suppressed).toBe(true);
   });
 
+  it("runs a mapping whose Option key macOS reports as a symbol", () => {
+    const input = makeInput("foo bar", 7);
+    input.addEventListener("keydown", (event) => {
+      event.sk_keyName = KeyboardUtils.getKeyChar(event);
+      getKeydownHandler(insert)(event);
+    });
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "∫", code: "KeyB", keyCode: 66, altKey: true }),
+    );
+    expect(input.selectionStart).toBe(3);
+  });
+
   it("exits insert mode when the focused element is not editable", () => {
     const div = document.createElement("div");
     document.body.appendChild(div);
