@@ -97,6 +97,8 @@ export function roundBase(base: number, repeats: number, length: number) {
 /** Cross-concern dependencies the tab core takes by injection rather than importing. */
 export type TabsDeps = {
   conf: BackgroundConf;
+  /** Settles once `conf` holds the values saved by an earlier worker. */
+  confRestored?: Promise<void>;
   browser: Pick<BrowserAdapter, "setNewTabUrl"> &
     Partial<Pick<BrowserAdapter, "detectTabTitleChange">>;
   handlers: Record<string, MessageHandler>;
@@ -120,7 +122,7 @@ export type TabsUnit = {
  * and window-oriented message handler.
  */
 export function createTabs(deps: TabsDeps): TabsUnit {
-  const { conf, browser, handlers } = deps;
+  const { conf, confRestored, browser, handlers } = deps;
 
   const tabHistory = createTabHistory();
   let chromelikeNewTabPosition = 0;
@@ -268,6 +270,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
   });
 
   async function updateTabIndices() {
+    await confRestored;
     if (conf["showTabIndices"]) {
       const tabs = await chrome.tabs.query({ currentWindow: true });
       tabs.forEach((tab) => {
@@ -365,6 +368,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     url: string,
     message: OpenLinkMessage,
   ) {
+    await confRestored;
     let newTabPosition: number | undefined;
     if (currentTab) {
       switch (conf["newTabPosition"]) {
@@ -411,6 +415,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
       const { queryInfo, filter, tabsThreshold } = v.parse(getTabsSchema, message);
       let tabs: readonly chrome.tabs.Tab[] = await chrome.tabs.query(queryInfo ?? {});
       tabs = filterTabs(tabs, filter ?? "");
+      await confRestored;
       if (tabsThreshold != null && tabs.length > tabsThreshold && conf["tabsMRUOrder"]) {
         tabs = tabs.filter((b) => {
           return b.id !== senderTabId;
@@ -503,6 +508,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     closeTab: (message: unknown, sender?: chrome.runtime.MessageSender) =>
       roundRepeatTabs(sender?.tab, v.parse(repeatsSchema, message).repeats ?? 1, async (tabIds) => {
         await chrome.tabs.remove(tabIds);
+        await confRestored;
         if (conf["focusAfterClosed"] === "left") {
           await nextTab(sender?.tab, -1);
         } else if (conf["focusAfterClosed"] === "last") {
@@ -721,7 +727,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
         index: to,
       });
     },
-    tabURLAccessed: (message: unknown, sender?: chrome.runtime.MessageSender) => {
+    tabURLAccessed: async (message: unknown, sender?: chrome.runtime.MessageSender) => {
       const tab = sender?.tab;
       if (tab?.id == null) {
         return {};
@@ -731,6 +737,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
       const urls = tabURLs[tab.id] ?? {};
       urls[url] = title;
       tabURLs[tab.id] = urls;
+      await confRestored;
       return {
         active: tab.active,
         index: conf["showTabIndices"] ? tab.index + 1 : 0,

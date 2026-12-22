@@ -341,29 +341,29 @@ describe("tabURLAccessed and getTabURLs", () => {
     expect(urls.map((u) => u.url)).toContain("https://other.com");
   });
 
-  it("returns the active flag and 0 index when showTabIndices is not set", () => {
+  it("returns the active flag and 0 index when showTabIndices is not set", async () => {
     const { unit } = tabUnitOver([]);
     const accessed = unit.handlers["tabURLAccessed"];
     expectDefined(accessed);
     const sender = { tab: { id: 9, active: true, index: 3 } };
-    const result = accessed({ url: "https://a.com", title: "A" }, sender, vi.fn());
+    const result = await accessed({ url: "https://a.com", title: "A" }, sender, vi.fn());
     expect(result).toEqual({ active: true, index: 0 });
   });
 
-  it("returns index + 1 when showTabIndices is enabled", () => {
+  it("returns index + 1 when showTabIndices is enabled", async () => {
     const { unit } = tabUnitOver([], { showTabIndices: true });
     const accessed = unit.handlers["tabURLAccessed"];
     expectDefined(accessed);
     const sender = { tab: { id: 9, active: false, index: 2 } };
-    const result = accessed({ url: "https://b.com", title: "B" }, sender, vi.fn());
+    const result = await accessed({ url: "https://b.com", title: "B" }, sender, vi.fn());
     expect(result).toEqual({ active: false, index: 3 });
   });
 
-  it("returns an empty object when sender has no tab", () => {
+  it("returns an empty object when sender has no tab", async () => {
     const { unit } = tabUnitOver([]);
     const accessed = unit.handlers["tabURLAccessed"];
     expectDefined(accessed);
-    const result = accessed({ url: "https://c.com", title: "C" }, {}, vi.fn());
+    const result = await accessed({ url: "https://c.com", title: "C" }, {}, vi.fn());
     expect(result).toEqual({});
   });
 

@@ -6,6 +6,7 @@ import { createBookmarkHandlers } from "./bookmarks";
 import { createHistoryHandlers } from "./history";
 import { LOG } from "./log";
 import { request } from "./request";
+import { loadSession } from "./session";
 import { createSettings } from "./settings";
 import { createTabs } from "./tabs";
 
@@ -316,6 +317,11 @@ function start(browser: BrowserAdapter, extraHandlers?: Record<string, MessageHa
     showTabIndices: false,
     interceptedErrors: [],
   };
+  const confRestored = loadSession("snippetConf", v.record(v.string(), v.unknown())).then(
+    (saved) => {
+      Object.assign(conf, saved);
+    },
+  );
 
   function handleMessage(
     rawMessage: unknown,
@@ -367,11 +373,12 @@ function start(browser: BrowserAdapter, extraHandlers?: Record<string, MessageHa
     });
   }
 
-  const tabs = createTabs({ conf, browser, handlers });
+  const tabs = createTabs({ conf, confRestored, browser, handlers });
   Object.assign(handlers, tabs.handlers);
 
   const settings = createSettings({
     conf,
+    confRestored,
     browser,
     sendTabMessage: tabs.sendTabMessage,
     tabMessages: tabs.tabMessages,

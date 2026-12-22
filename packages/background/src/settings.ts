@@ -4,6 +4,7 @@ import * as v from "valibot";
 
 import { LOG } from "./log";
 import { request } from "./request";
+import { saveSession } from "./session";
 import type { BackgroundConf, BrowserAdapter, MessageHandler } from "./start";
 
 // Settings fields read from storage are validated before use; storage is a
@@ -113,6 +114,8 @@ export async function save(
 /** Cross-concern dependencies the settings subsystem takes by injection rather than importing. */
 export type SettingsDeps = {
   conf: BackgroundConf;
+  /** Settles once `conf` holds the values saved by an earlier worker. */
+  confRestored?: Promise<void>;
   browser: Pick<BrowserAdapter, "loadRawSettings">;
   sendTabMessage: (tabId: number, frameId: number, message: unknown) => void;
   tabMessages: Record<string, unknown>;
@@ -460,8 +463,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       const { scope, settings } = v.parse(updateSettingsMessageSchema, message);
       const error = "";
       if (scope === "snippets") {
-        // For settings from snippets, don't broadcast the update
-        // neither persist into storage
+        // Saving these with the stored settings would keep them in effect after the snippet is gone.
         const confKeys = [
           "focusAfterClosed",
           "tabsMRUOrder",
@@ -469,11 +471,13 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
           "showTabIndices",
           "interceptedErrors",
         ] as const;
+        await deps.confRestored;
         for (const k of confKeys) {
           if (Object.hasOwn(settings, k)) {
             Object.assign(conf, { [k]: settings[k] });
           }
         }
+        await saveSession("snippetConf", conf);
         return { error };
       }
       if (settings["showAdvanced"] && isMV3) {

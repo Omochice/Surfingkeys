@@ -23,6 +23,7 @@ const chromeStub = {
   storage: {
     local: { get: noop, set: noop, remove: noop },
     sync: { get: noop, set: noop, remove: noop },
+    session: { get: () => Promise.resolve({}), set: () => Promise.resolve() },
   },
 };
 

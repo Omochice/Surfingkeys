@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { httpError } from "@sk/common/result";
-import { expectDefined, storageGetStub } from "@sk/test-support/helpers";
+import { expectDefined, flush, storageGetStub } from "@sk/test-support/helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { start, type MessageHandler } from "./start";
@@ -409,6 +409,111 @@ function bootWith(
   expectDefined(dispatch);
   return dispatch;
 }
+
+/** A session storage area that clones what goes in and out, as the browser does. */
+function sessionArea(items: Record<string, unknown> = {}) {
+  const stored = structuredClone(items);
+  return {
+    stored,
+    get: vi.fn((_keys?: unknown) => Promise.resolve(structuredClone(stored))),
+    set: vi.fn((diff: Record<string, unknown>) => {
+      Object.assign(stored, structuredClone(diff));
+      return Promise.resolve();
+    }),
+  };
+}
+
+/** Delays the answer to `session.get` until the returned function is called. */
+function holdSessionGet(session: ReturnType<typeof sessionArea>): () => void {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const items = structuredClone(session.stored);
+  session.get.mockImplementation(() => promise.then(() => items));
+  return resolve;
+}
+
+describe("start — tab settings of the snippet across a worker restart", () => {
+  const updateSettings = (settings: Record<string, unknown>) => ({
+    action: "updateSettings",
+    scope: "snippets",
+    settings,
+  });
+  const tabs = [1, 2, 3].map((id) => ({ id, index: id - 1, windowId: 1 }));
+
+  it("still focuses the left tab after closing one", async () => {
+    const session = sessionArea();
+    const update = vi.fn();
+    const chromeApis = {
+      storage: { session },
+      tabs: { query: async () => tabs, remove: async () => {}, update },
+    };
+    bootWith(chromeApis)(updateSettings({ focusAfterClosed: "left" }), {}, vi.fn());
+    await flush();
+
+    bootWith(chromeApis)({ action: "closeTab", repeats: 1 }, { tab: tabs[1] }, vi.fn());
+    await flush();
+
+    expect(update).toHaveBeenCalledWith(1, { active: true });
+  });
+
+  it("applies the restored values to a message that arrives before they are read", async () => {
+    const session = sessionArea({ snippetConf: { showTabIndices: true, newTabPosition: "first" } });
+    const release = holdSessionGet(session);
+    const create = vi.fn(async () => ({}));
+    const dispatch = bootWith({ storage: { session }, tabs: { create } });
+    const sendResponse = vi.fn();
+    const link = { action: "openLink", url: "https://example.com", tab: { tabbed: true } };
+    const page = { action: "tabURLAccessed", url: "https://example.com", title: "" };
+    dispatch(link, { tab: tabs[1], frameId: 0 }, vi.fn());
+    dispatch({ ...page, needResponse: true }, { tab: tabs[1] }, sendResponse);
+    await flush();
+    release();
+    await flush();
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ index: 0 }));
+    expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+  });
+
+  it("keeps both the restored values and those received before they are read", async () => {
+    const session = sessionArea({
+      snippetConf: { focusAfterClosed: "left", newTabPosition: "first" },
+    });
+    const release = holdSessionGet(session);
+    const dispatch = bootWith({ storage: { session } });
+    dispatch(updateSettings({ newTabPosition: "last" }), {}, vi.fn());
+    dispatch(updateSettings({ tabsMRUOrder: false }), {}, vi.fn());
+    await flush();
+    release();
+    await flush();
+
+    expect(session.stored["snippetConf"]).toMatchObject({
+      focusAfterClosed: "left",
+      newTabPosition: "last",
+      tabsMRUOrder: false,
+    });
+  });
+
+  it("falls back to the defaults when the session storage fails", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const session = sessionArea();
+    session.get.mockRejectedValue(new Error("unavailable"));
+    session.set.mockRejectedValue(new Error("unavailable"));
+    const create = vi.fn(async () => ({}));
+    const dispatch = bootWith({ storage: { session }, tabs: { create } });
+    const link = { action: "openLink", url: "https://example.com", tab: { tabbed: true } };
+    dispatch(link, { tab: tabs[1], frameId: 0 }, vi.fn());
+    await flush();
+    dispatch(updateSettings({ newTabPosition: "first" }), {}, vi.fn());
+    await flush();
+    dispatch(link, { tab: tabs[1], frameId: 0 }, vi.fn());
+    await flush();
+
+    expect(create.mock.calls).toEqual([
+      [expect.objectContaining({ index: 2 })],
+      [expect.objectContaining({ index: 0 })],
+    ]);
+    consoleSpy.mockRestore();
+  });
+});
 
 describe("start — tab/window/download handlers delegate to chrome", () => {
   it("openIncognito opens an incognito window for the URL", () => {
