@@ -32,6 +32,7 @@ export type TabHistory = {
   restore(state: TabHistoryState): void;
 };
 
+/** Creates an empty tab history. */
 export function createTabHistory(): TabHistory {
   let tabHistory: number[] = [];
   let tabHistoryIndex = 0;
