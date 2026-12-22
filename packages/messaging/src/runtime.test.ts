@@ -149,17 +149,6 @@ describe("request", () => {
   });
 });
 
-describe("runtime.bookMessage / releaseMessage", () => {
-  it("books a fresh message name and refuses to overwrite an existing booking", () => {
-    runtime.releaseMessage("wave2-probe");
-    expect(runtime.bookMessage("wave2-probe", vi.fn())).toBe(true);
-    expect(runtime.bookMessage("wave2-probe", vi.fn())).toBe(false);
-    runtime.releaseMessage("wave2-probe");
-    expect(runtime.bookMessage("wave2-probe", vi.fn())).toBe(true);
-    runtime.releaseMessage("wave2-probe");
-  });
-});
-
 describe("runtime.postTopMessage", () => {
   it("posts the message to the top window using the top origin", async () => {
     const postSpy = vi.spyOn(window.top!, "postMessage").mockImplementation(() => {});

@@ -104,19 +104,6 @@ const runtime = {
   on(message: string, cb: MessageHandler): void {
     handlers[message] = cb;
   },
-  bookMessage(message: string, cb: MessageHandler): boolean {
-    if (handlers[message]) {
-      return false;
-    }
-    handlers[message] = cb;
-    return true;
-  },
-  releaseMessage(message: string): void {
-    delete handlers[message];
-  },
-  getTopURL(cb: (url: string) => void): void {
-    getTopURLPromise.then(cb);
-  },
   postTopMessage(msg: unknown): void {
     getTopURLPromise.then((topUrl) => {
       if (window === top) {
