@@ -118,14 +118,13 @@ export default function optionsMain(deps: OptionsDeps): void {
   const advancedSettingDiv = requireElement("#advancedSetting");
   const advancedToggler = requireElement<HTMLInputElement>("#advancedToggler");
   function showAdvanced(flag?: boolean): void {
+    advancedToggler.checked = Boolean(flag);
     if (flag) {
       hide(basicSettingsDiv);
       show(advancedSettingDiv);
-      advancedToggler.setAttribute("checked", "checked");
     } else {
       show(basicSettingsDiv);
       hide(advancedSettingDiv);
-      advancedToggler.removeAttribute("checked");
     }
   }
 
@@ -160,6 +159,7 @@ export default function optionsMain(deps: OptionsDeps): void {
       },
     }).then((resp) => {
       if (resp.error) {
+        advancedToggler.checked = !newFlag;
         showBanner(resp.error, 3000);
       } else {
         showAdvanced(newFlag);

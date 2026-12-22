@@ -449,7 +449,7 @@ describe("MV3 advanced toggler", () => {
   });
 });
 
-describe("advancedToggler checked attribute", () => {
+describe("advancedToggler checked state", () => {
   beforeEach(() => {
     buildDOM();
   });
@@ -458,22 +458,55 @@ describe("advancedToggler checked attribute", () => {
     document.body.innerHTML = "";
   });
 
-  it("sets the checked attribute on the toggler when showAdvanced is true", () => {
+  it("ticks the toggler when showAdvanced is true", () => {
     initOptions();
     fireUserSettingsLoaded({ showAdvanced: true });
 
     const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
-    expect(toggler.getAttribute("checked")).toBe("checked");
+    expect(toggler.checked).toBe(true);
   });
 
-  it("removes the checked attribute on the toggler when showAdvanced is false", () => {
+  it("unticks the toggler when showAdvanced is false", () => {
     initOptions();
     fireUserSettingsLoaded({ showAdvanced: true });
     fireUserSettingsLoaded({ showAdvanced: false });
 
     const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
-    expect(toggler.getAttribute("checked")).toBeNull();
+    expect(toggler.checked).toBe(false);
   });
+
+  it("unticks the toggler the user ticked once the settings are reset", async () => {
+    const request = vi.fn((action: string) =>
+      Promise.resolve(action === "resetSettings" ? { settings: { showAdvanced: false } } : {}),
+    );
+    initOptions(makeNotify(), request as any);
+    fireUserSettingsLoaded({ showAdvanced: false });
+    const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
+    toggler.click();
+    await flush();
+
+    const btn = document.getElementById("resetSettings") as HTMLElement;
+    btn.innerText = "Reset";
+    btn.click();
+    btn.click();
+    await flush();
+
+    expect(toggler.checked).toBe(false);
+  });
+
+  it.each([true, false])(
+    "returns the toggler to its state when switching to %s is refused",
+    async (showAdvanced) => {
+      initOptions(makeNotify(), vi.fn(() => Promise.resolve({ error: "refused" })) as any);
+      fireUserSettingsLoaded({ showAdvanced: !showAdvanced });
+      const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
+
+      toggler.click();
+      await flush();
+
+      expect(toggler.checked).toBe(!showAdvanced);
+    },
+  );
 });
 
 describe("renderSearchAlias retry timer", () => {
@@ -1073,7 +1106,7 @@ describe("advancedToggler onclick — success arm shows/hides the advanced panel
     const basicDiv = document.getElementById("basicSettings") as HTMLElement;
     expect(advancedDiv.style.display).toBe("");
     expect(basicDiv.style.display).toBe("none");
-    expect(toggler.getAttribute("checked")).toBe("checked");
+    expect(toggler.checked).toBe(true);
   });
 });
 
