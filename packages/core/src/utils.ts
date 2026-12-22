@@ -1,11 +1,5 @@
 import { Result } from "@praha/byethrow";
-import {
-  type DecodeError,
-  type DomApiError,
-  decodeError,
-  domApiError,
-  unwrapOr,
-} from "@sk/common/result";
+import { type DomApiError, domApiError, unwrapOr } from "@sk/common/result";
 
 import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
@@ -1014,20 +1008,6 @@ function flashPressedLink(link: Element, cb: () => void): void {
   }, 100);
 }
 
-function tryDecodeURI(url: string): Result.Result<string, DecodeError> {
-  return Result.try({
-    try: () => decodeURI(url),
-    catch: (cause) => decodeError(url, cause),
-  });
-}
-
-function tryDecodeURIComponent(url: string): Result.Result<string, DecodeError> {
-  return Result.try({
-    try: () => decodeURIComponent(url),
-    catch: (cause) => decodeError(url, cause),
-  });
-}
-
 function getCssSelectorsOfEditable(): string {
   return "input:not([type=submit]), textarea, *[contenteditable=true], *[role=textbox], select, div.ace_cursor";
 }
@@ -1154,8 +1134,6 @@ export {
   removeAttributes,
   requireElement,
   rotateInput,
-  tryDecodeURI,
-  tryDecodeURIComponent,
   scrollIntoViewIfNeeded,
   SAFE_HTML_OPTIONS,
   setSanitizedContent,

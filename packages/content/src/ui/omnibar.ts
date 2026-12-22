@@ -21,8 +21,6 @@ import {
   showBanner,
   toggleQuote,
   timeStampString,
-  tryDecodeURI,
-  tryDecodeURIComponent,
 } from "@sk/core/utils";
 import { notify, request } from "@sk/messaging/runtime";
 import { registerDelegatedRoot, render } from "@solidjs/web";
@@ -36,6 +34,7 @@ import { ResultPage } from "./components/ResultPage";
 import { SearchInput } from "./components/SearchInput";
 import { debounce } from "./debounce";
 import type { DebouncedFunction } from "./debounce";
+import { tryDecodeURI, tryDecodeURIComponent } from "./decodeUrl";
 import { buildFolderResult, buildOmnibarResult, orderItemsForDisplay } from "./omnibarResult";
 import type { OmnibarResult } from "./omnibarResult";
 
