@@ -619,6 +619,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
   }
   function onKeyDown(evt: KeyboardEvent) {
     if (handler.onKeydown?.(evt)) {
+      evt.preventDefault();
       return;
     }
     if (isSpecialKeyOf("<Esc>", evt.sk_keyName ?? "")) {

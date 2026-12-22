@@ -1392,6 +1392,40 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
     expect(getBookmarksCall?.[1]).toMatchObject({ query: "My" });
   });
 
+  describe("folder-only toggle", () => {
+    async function openBookmarks() {
+      const made = makeOmnibar();
+      const bookmarks = [
+        { id: "1", title: "Folder" },
+        { id: "2", title: "Page", url: "https://page.com" },
+      ];
+      mockRequest.mockImplementation((action: any) => {
+        if (action === "getBookmarkFolders") return Promise.resolve({ folders: [] });
+        if (action === "getBookmarks") return Promise.resolve({ bookmarks });
+        return new Promise(() => {});
+      });
+      showUntilTestEnds(made.ui, { type: "Bookmarks" });
+      await flush();
+      return made;
+    }
+
+    async function pressComma(omnibar: any): Promise<KeyboardEvent> {
+      const comma = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, keyCode: 188 });
+      omnibar.input.dispatchEvent(comma);
+      await flush();
+      return comma;
+    }
+
+    it("consumes the comma", async () => {
+      const { omnibar } = await openBookmarks();
+
+      const comma = await pressComma(omnibar);
+
+      expect(omnibar.results().map((r) => r.data.folderId)).toEqual(["1"]);
+      expect(comma.defaultPrevented).toBe(true);
+    });
+  });
+
   it("onResponse populates results from the getBookmarks response bookmarks", async () => {
     const { omnibar, ui } = makeOmnibar();
 
