@@ -14,6 +14,17 @@
     "no-unused-expressions": ["error", { "allowShortCircuit": true, "allowTernary": true }],
     "no-underscore-dangle": "error",
     "max-params": ["error", { "max": 3 }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+            "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+          }
+        ]
+      }
+    ],
     "no-restricted-properties": [
       "error",
       {
@@ -72,6 +83,192 @@
       }
     },
     {
+      "files": ["packages/core/**", "packages/content/**", "apps/extension/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "call",
+            "message": "Avoid Function.prototype.call; call the function or method directly."
+          },
+          {
+            "property": "bind",
+            "message": "Avoid Function.prototype.bind; prefer an arrow closure, e.g. () => fn(arg)."
+          },
+          {
+            "property": "sendMessage",
+            "message": "Send through request or notify, taken from EngineEnv in the engine and from @sk/messaging/runtime elsewhere."
+          },
+          {
+            "property": "onMessage",
+            "message": "Register a handler with runtime.on from @sk/messaging/runtime; the engine leaves that to @sk/content."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/**", "packages/common/**", "packages/log/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "chrome",
+            "message": "This package stays free of WebExtension APIs; take the capability as an injected argument."
+          },
+          {
+            "name": "browser",
+            "message": "This package stays free of WebExtension APIs; take the capability as an injected argument."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/common/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": ["@sk/**"],
+                "message": "@sk/common is the lowest layer; move code that needs another package up to that package."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/log/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": ["@sk/**"],
+                "message": "@sk/log knows no other package; take what it needs as an injected gate or sink."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": ["@sk/**", "!@sk/common/**"],
+                "message": "The engine may import only @sk/common; declare the capability in EngineEnv and inject it from @sk/content."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/messaging/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": ["@sk/**", "!@sk/common/**", "!@sk/core/**"],
+                "message": "@sk/messaging may import only @sk/common and @sk/core; take anything else as an argument."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/adapter/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": ["@sk/**", "!@sk/core/**", "!@sk/log", "!@sk/log/**"],
+                "message": "@sk/adapter may import only @sk/core and @sk/log; compose it with other packages in @sk/content."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/background/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": ["@sk/**", "!@sk/common/**", "!@sk/log", "!@sk/log/**"],
+                "message": "The background may import only @sk/common and @sk/log; exchange messages with the content side instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/content/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              },
+              {
+                "group": [
+                  "@sk/**",
+                  "!@sk/adapter/**",
+                  "!@sk/common/**",
+                  "!@sk/core/**",
+                  "!@sk/messaging/**"
+                ],
+                "message": "@sk/content may import only @sk/adapter, @sk/common, @sk/core and @sk/messaging; reach the background through @sk/messaging."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/*.test.ts"],
       "rules": {
         "typescript/no-explicit-any": "off"
@@ -80,6 +277,18 @@
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
+        "no-restricted-globals": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+([^./][^/]*/)+src/",
+                "message": "Import another package through its @sk/* specifier; a relative path bypasses its exports map."
+              }
+            ]
+          }
+        ],
         "no-restricted-properties": "off",
         "typescript/consistent-type-assertions": "off"
       }
