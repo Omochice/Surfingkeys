@@ -474,6 +474,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     let eaten = false;
     const val = self.input.value;
     if (lastHandler && handler !== lastHandler && (val === collapsingPoint || val === "")) {
+      handler.onClose?.();
       handler = lastHandler;
       lastHandler = null;
       setPrompt(handler.prompt ?? "");
@@ -1778,12 +1779,15 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
     // Set a timeout before the request is dispatched so that it can be canceled if necessary.
     // This helps prevent rate-limits when typing a long query.
     // E.g. github.com's API rate-limits after only 10 unauthenticated requests.
-    pendingRequest = setTimeout(() => {
+    const issued = setTimeout(() => {
       const requestUrl = constructSearchURL(
         self.suggestionURL ?? "",
         encodeURIComponent(omnibar.input.value),
       );
       request("request", { method: "get", url: requestUrl }).then((resp) => {
+        if (issued !== pendingRequest) {
+          return;
+        }
         front.contentCommand(
           {
             action: "getSearchSuggestions",
@@ -1793,12 +1797,16 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
             response: resp,
           },
           (resp2: unknown) => {
+            if (issued !== pendingRequest) {
+              return;
+            }
             const raw = resp2 && typeof resp2 === "object" && "data" in resp2 ? resp2.data : [];
             listSuggestions(Array.isArray(raw) ? raw : []);
           },
         );
       }, reportError);
     }, runtime.conf.omnibarSuggestionTimeout);
+    pendingRequest = issued;
   };
 
   front.actions["addSearchAlias"] = (message: {

@@ -1500,6 +1500,64 @@ describe("SearchEngine handler — onInput without suggestionURL clears results"
     const requestArgs = requestCall?.[1];
     expect(requestArgs?.["url"]).toContain("hello");
   });
+
+  describe("when suggestions arrive late", () => {
+    function makeSuggestingOmnibar() {
+      const made = makeOmnibar();
+      made.front.actions["addSearchAlias"]({
+        alias: "s",
+        prompt: "Suggest",
+        url: "https://search.com/q={0}",
+        suggestionURL: "https://suggest.com/q={0}",
+      });
+      const tabs = [{ url: "https://a.com", title: "Alpha", width: 800, windowId: 1, id: 7 }];
+      mockRequest.mockImplementation((action: any) => {
+        if (action === "request") return Promise.resolve({ text: "" });
+        if (action === "getTabs") return Promise.resolve({ tabs });
+        return new Promise(() => {});
+      });
+      const type = (text: string) => {
+        made.omnibar.input.value = text;
+        made.omnibar.triggerInput();
+      };
+      return { ...made, type };
+    }
+
+    it("ignores those for an earlier query", async () => {
+      const { omnibar, front, ui, type } = makeSuggestingOmnibar();
+      showUntilTestEnds(ui, { type: "SearchEngine", extra: "s" });
+      type("ja");
+      await vi.runOnlyPendingTimersAsync();
+      type("java");
+      await vi.runOnlyPendingTimersAsync();
+      const [forJa, forJava] = front.contentCommand.mock.calls.map((c) => c[1]);
+
+      forJava({ data: ["javascript"] });
+      forJa({ data: ["jacket"] });
+
+      expect(omnibar.results().map((r) => r.data.query)).toEqual(["javascript"]);
+    });
+
+    it.each([
+      ["before the request is sent", false],
+      ["after the request was sent", true],
+    ])("ignores those for an alias collapsed %s", async (_when, sent) => {
+      const { omnibar, front, ui, type } = makeSuggestingOmnibar();
+      showUntilTestEnds(ui, { type: "Tabs" });
+      omnibar.expandAlias("s", "");
+      type("x");
+      if (sent) {
+        await vi.runOnlyPendingTimersAsync();
+      }
+      omnibar.input.value = "";
+      omnibar.collapseAlias();
+      await vi.runOnlyPendingTimersAsync();
+
+      front.contentCommand.mock.calls.forEach((c) => c[1]({ data: ["xylophone"] }));
+
+      expect(omnibar.results().map((r) => r.data.uid)).toEqual(["T1:7"]);
+    });
+  });
 });
 
 describe("AddBookmark handler — onEnter creates bookmark in focused folder", () => {
