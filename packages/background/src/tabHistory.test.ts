@@ -81,6 +81,35 @@ describe("createTabHistory", () => {
     expect(h.previousTab()).toBe(1);
   });
 
+  it("steps back to the previous tab after a background tab was closed", () => {
+    const h = createTabHistory();
+    h.record(1);
+    h.record(2);
+    h.record(3);
+    h.remove(1);
+    expect(h.navigate({ backward: true })).toBe(2);
+  });
+
+  it("steps back to the last used tab when closing the active one focused another", () => {
+    const h = createTabHistory();
+    h.record(1);
+    h.record(2);
+    h.record(3);
+    h.remove(3);
+    h.record(9);
+    expect(h.navigate({ backward: true })).toBe(2);
+  });
+
+  it("stays on the last used tab when closing the active one already focused it", () => {
+    const h = createTabHistory();
+    h.record(1);
+    h.record(2);
+    h.record(3);
+    h.remove(3);
+    h.record(2);
+    expect(h.navigate({ backward: true })).toBe(2);
+  });
+
   it("keeps only the most recent activations, capped at ten", () => {
     const h = createTabHistory();
     for (let i = 1; i <= 12; i++) {

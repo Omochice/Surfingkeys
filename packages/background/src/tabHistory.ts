@@ -41,6 +41,9 @@ export function createTabHistory(): TabHistory {
     },
     remove(tabId: number): void {
       activations = activations.filter((e) => e !== tabId);
+      // Shifting for an entry at the cursor as well would skip a tab: after the active tab closes,
+      // stepping backward has to land on the entry before it.
+      tabHistoryIndex -= tabHistory.slice(0, tabHistoryIndex).filter((e) => e === tabId).length;
       tabHistory = tabHistory.filter((e) => {
         return e !== tabId;
       });
