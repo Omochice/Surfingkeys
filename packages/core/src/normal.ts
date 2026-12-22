@@ -332,17 +332,17 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
             realTarget.focus();
           }
 
-          let stealFocus = false;
+          let newlyCreated: HTMLElement | null = null;
           if (!isElementPartiallyInViewport(realTarget)) {
             let n: HTMLElement | null = realTarget;
             while (n && n !== document.documentElement && !isNewlyCreated(n)) {
               n = n.parentElement;
             }
-            stealFocus = n != null && n !== document.documentElement && isNewlyCreated(n);
+            newlyCreated = n === document.documentElement ? null : n;
           }
-          if (stealFocus) {
+          if (newlyCreated) {
             realTarget.blur();
-            unmarkNewlyCreated(realTarget);
+            unmarkNewlyCreated(newlyCreated);
             keymap.handleKey(event);
           } else {
             // keep cursor where it is

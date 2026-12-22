@@ -178,6 +178,25 @@ describe("createNormal keydown handler — newly-created focus steal", () => {
 
     textarea.remove();
   });
+
+  it("steals focus only once from an editable element inside a newly-created container", () => {
+    const insert = { enter: vi.fn(), exit: vi.fn() };
+    const normal = createNormal(insert, env);
+    const container = document.createElement("div");
+    const textarea = document.createElement("textarea");
+    container.append(textarea);
+    document.body.append(container);
+    markNewlyCreated(container);
+    const blur = vi.spyOn(textarea, "blur");
+
+    dispatchKeydown(normal, textarea);
+    dispatchKeydown(normal, textarea);
+
+    expect(blur).toHaveBeenCalledOnce();
+    expect(insert.enter).toHaveBeenCalledWith(textarea, true);
+
+    container.remove();
+  });
 });
 
 // jsdom returns undefined for document.scrollingElement, which makes
