@@ -91,6 +91,17 @@ type MapkeyTarget = {
   defaultGroup: FeatureGroup;
 };
 
+function userFunctionCaller(name: string, options: MapOptions): (key: string) => void {
+  if (options.codeHasParameter) {
+    return (key) => {
+      dispatchSKEvent("user", ["callUserFunction", name, key]);
+    };
+  }
+  return () => {
+    dispatchSKEvent("user", ["callUserFunction", name]);
+  };
+}
+
 function createAPI(ctx: ModeContext, env: EngineEnv) {
   const { clipboard, insert, normal, hints, visual, front } = ctx;
   const { notify, isInUIFrame, tabOpenLink, log: LOG } = env;
@@ -608,23 +619,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     "normal:scroll": normal.scroll,
     "visual:style": visual.style,
     mapkey: (keys: string, options: MapOptions) => {
-      if (options.codeHasParameter) {
-        mapkey(
-          keys,
-          (key: string) => {
-            dispatchSKEvent("user", ["callUserFunction", `normal:${keys}`, key]);
-          },
-          options,
-        );
-      } else {
-        mapkey(
-          keys,
-          () => {
-            dispatchSKEvent("user", ["callUserFunction", `normal:${keys}`]);
-          },
-          options,
-        );
-      }
+      mapkey(keys, userFunctionCaller(`normal:${keys}`, options), options);
     },
     imapkey: (keys: string, options: MapOptions) => {
       imapkey(
