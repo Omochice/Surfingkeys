@@ -693,6 +693,41 @@ function dispatchMousedown(
 }
 
 describe("createNormal mousedown handler", () => {
+  it("makes the pane around a clicked SVG icon the scroll target", () => {
+    const savedSmoothScroll = conf.smoothScroll;
+    conf.smoothScroll = false;
+    const makePane = () => {
+      const pane = document.createElement("div");
+      pane.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+      Object.defineProperties(pane, {
+        scrollTop: { value: 20, writable: true },
+        scrollHeight: { value: 1000 },
+        clientHeight: { value: 100 },
+        offsetHeight: { value: 100 },
+        offsetWidth: { value: 100 },
+      });
+      document.body.append(pane);
+      return Object.assign(pane, { scrollBy: vi.fn() });
+    };
+    const first = makePane();
+    const second = makePane();
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    second.append(icon);
+    vi.mocked(getScrollableElements).mockReturnValueOnce([first, second]);
+    const normal = createNormal(insertStub, env);
+    normal.refreshScrollableElements();
+
+    icon.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    normal.scroll("down");
+
+    conf.smoothScroll = savedSmoothScroll;
+    first.remove();
+    second.remove();
+
+    expect(second.scrollBy).toHaveBeenCalledOnce();
+    expect(first.scrollBy).not.toHaveBeenCalled();
+  });
+
   it("calls insert.enter when mousedown target is an editable element", () => {
     const insert = { enter: vi.fn(), exit: vi.fn() };
     const normal = createNormal(insert, env);
