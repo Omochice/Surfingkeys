@@ -69,6 +69,37 @@ describe("hasScroll", () => {
     expect(hasScroll(document.body, "y", 16)).toBe(true);
   });
 
+  it.each([
+    ["body", "container-type", "inline-size"],
+    ["body", "container-type", "inline-size scroll-state"],
+    ["body", "contain", "content"],
+    ["body", "content-visibility", "auto"],
+    ["html", "container-type", "size"],
+    ["html", "contain", "layout"],
+    ["html", "content-visibility", "auto"],
+    ["html", "overflow-x", "clip"],
+    ["html", "overflow", "clip"],
+  ])("detects <body> when <%s> has %s: %s", (selector, property, value) => {
+    layOut(document.body, 300);
+    document.body.style.setProperty("overflow-y", "auto");
+    document.querySelector<HTMLElement>(selector)?.style.setProperty(property, value);
+
+    expect(hasScroll(document.body, "y", 16)).toBe(true);
+  });
+
+  it.each(["body", "html"])(
+    "rejects <body> when <%s> is a container for scroll-state queries only",
+    (selector) => {
+      layOut(document.body, 300);
+      document.body.style.setProperty("overflow-y", "auto");
+      const el = document.querySelector<HTMLElement>(selector);
+      el?.style.setProperty("container-type", "scroll-state");
+
+      expect(el && getComputedStyle(el).containerType).toBe("scroll-state");
+      expect(hasScroll(document.body, "y", 16)).toBe(false);
+    },
+  );
+
   it("lets the page see the scroll event of a scroll that follows it", () => {
     initModeHub({
       notify: () => {},

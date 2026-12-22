@@ -5,6 +5,27 @@ function isScrollContainer(el: HTMLElement, direction: "x" | "y"): boolean {
   return ["auto", "scroll", "hidden"].includes(direction === "y" ? overflowY : overflowX);
 }
 
+function hasContainment(style: CSSStyleDeclaration): boolean {
+  return (
+    style.contain !== "none" ||
+    // Comparing with `normal` would report a <body> that never moves, because `scroll-state` adds
+    // no containment.
+    style.containerType.includes("size") ||
+    style.contentVisibility !== "visible"
+  );
+}
+
+/** Whether the viewport takes over the overflow of <body> instead of leaving it to <body>. */
+function viewportTakesBodyOverflow(): boolean {
+  const root = getComputedStyle(document.documentElement);
+  return (
+    root.overflowX === "visible" &&
+    root.overflowY === "visible" &&
+    !hasContainment(root) &&
+    !hasContainment(getComputedStyle(document.body))
+  );
+}
+
 /** Detect whether `el` can scroll by at least `barSize` pixels along `direction`. */
 function hasScroll(el: HTMLElement, direction: "x" | "y", barSize: number): boolean {
   const vertical = direction === "y";
@@ -18,9 +39,8 @@ function hasScroll(el: HTMLElement, direction: "x" | "y", barSize: number): bool
   return (
     Math.min(visible, hidden) >= barSize &&
     isScrollContainer(el, direction) &&
-    // Trusting the overflow of <body> alone would report a pane that never moves, because the
-    // viewport takes it over unless <html> has its own.
-    (el !== document.body || isScrollContainer(document.documentElement, direction))
+    // Trusting the overflow of <body> alone would report a pane that never moves.
+    (el !== document.body || !viewportTakesBodyOverflow())
   );
 }
 
