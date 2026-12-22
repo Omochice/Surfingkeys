@@ -1847,7 +1847,7 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
         iconUrl.hash = "";
       }
       request<{ text: string } | null>("requestImage", { url: iconUrl.href }).then((response) => {
-        if (response) {
+        if (response?.text) {
           localStorage.setItem(searchEngineIconStorageKey, response.text);
           alias.prompt = {
             html: `<img src="${response.text}" alt="${message.prompt}" style="width: 20px;" />`,

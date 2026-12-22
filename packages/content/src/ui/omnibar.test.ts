@@ -2323,6 +2323,24 @@ describe("SearchEngine — addSearchAlias icon loading paths", () => {
     expect((aliasMap["g"].prompt as any).html).toContain("data:image/png;base64,ICON");
   });
 
+  it("keeps the text prompt when the icon could not be fetched", async () => {
+    const { front } = makeOmnibar();
+    mockRequest.mockImplementation((action: any) =>
+      action === "requestImage" ? Promise.resolve({ text: "" }) : new Promise(() => {}),
+    );
+
+    front.actions["addSearchAlias"]({
+      alias: "n",
+      prompt: "NoIcon",
+      url: "https://noicon.example.com/q={0}",
+      suggestionURL: undefined,
+    });
+    await flush();
+
+    front.actions["getSearchAliases"]({ id: "icon-test" });
+    expect(front.postMessage.mock.lastCall?.[0].aliases["n"].prompt).toBe("NoIcon");
+  });
+
   it("skips the requestImage request when topOrigin does not start with http", () => {
     buildOmnibarDOM();
     const front = makeFront();
