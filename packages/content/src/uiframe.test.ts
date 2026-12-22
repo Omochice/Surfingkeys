@@ -276,6 +276,45 @@ describe("createUiHost window message handler — page scrolling", () => {
     },
   );
 
+  it("keeps the page scrollable when it releases its lock under an open overlay", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflow = "hidden";
+    setFrontFrame("all");
+    document.body.style.overflow = "visible";
+
+    setFrontFrame("none");
+
+    expect(document.body.style.overflow).toBe("visible");
+  });
+
+  it("keeps the page scrollable when it releases its lock between two interactive messages", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflow = "hidden";
+    setFrontFrame("all");
+    document.body.style.overflow = "visible";
+
+    setFrontFrame("all");
+    setFrontFrame("none");
+
+    expect(document.body.style.overflow).toBe("visible");
+  });
+
+  it("gives back the page's inline styles when the frame is destroyed under an open overlay", () => {
+    const onMessage = bootMessageHandler();
+    const send = (message: Record<string, unknown>): void => {
+      onMessage(fakeEvent({ surfingkeysUiHostData: message }, { postMessage: vi.fn() }));
+    };
+    document.body.style.overflowY = "scroll";
+    send({ action: "setFrontFrame", frameHeight: "100%", pointerEvents: "all" });
+
+    send({ action: "destroyFrontendAck", data: false });
+    expect(document.body.style.overflowY).toBe("visible");
+    send({ action: "destroyFrontendAck", data: true });
+
+    expect(document.body.style.overflowY).toBe("scroll");
+    expect(document.body.style.animationFillMode).toBe("");
+  });
+
   it("gives back the overflow the page set between two interactive messages", () => {
     const setFrontFrame = bootFrontFrame();
     document.body.style.overflowY = "hidden";
