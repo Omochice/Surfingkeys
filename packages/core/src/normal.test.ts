@@ -1150,6 +1150,48 @@ describe("createNormal revertToLurk", () => {
   });
 });
 
+describe("createNormal waking a lurking page", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function pressInLurk(normal: ReturnType<typeof createNormal>, keystroke: string): void {
+    const key = KeyboardUtils.encodeKeystroke(keystroke);
+    normal.getLurkMode()?.mappings.find(key)?.meta?.code?.();
+  }
+
+  it("stays awake after <Alt-i> although an earlier 'p' was about to end", () => {
+    const normal = createNormal(insertStub, env);
+    normal.startLurk();
+
+    pressInLurk(normal, "p");
+    normal.revertToLurk();
+    pressInLurk(normal, "<Alt-i>");
+    vi.advanceTimersByTime(1000);
+
+    expect(getCurrentMode()?.name).toBe("Normal");
+  });
+
+  it("stays awake for a full second after the last 'p'", () => {
+    const normal = createNormal(insertStub, env);
+    normal.startLurk();
+
+    pressInLurk(normal, "p");
+    vi.advanceTimersByTime(600);
+    normal.revertToLurk();
+    pressInLurk(normal, "p");
+    vi.advanceTimersByTime(600);
+    expect(getCurrentMode()?.name).toBe("Normal");
+
+    vi.advanceTimersByTime(400);
+    expect(getCurrentMode()?.name).toBe("Lurk");
+  });
+});
+
 describe("createNormal startLurk state return values", () => {
   it("returns 'lurking' on the first call", () => {
     const normal = createNormal(insertStub, env);

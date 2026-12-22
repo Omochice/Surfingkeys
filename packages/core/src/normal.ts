@@ -131,7 +131,10 @@ function createLurk(normal: NormalMode, notify: EngineEnv["notify"]): LurkMode {
   const mappings = new Trie();
   const keymap = createKeymap(() => mappings);
 
+  let ephemeralTimer: ReturnType<typeof setTimeout> | undefined;
+
   function enterNormal() {
+    clearTimeout(ephemeralTimer);
     normal.enter();
     if (window === top) {
       notify("setSurfingkeysIcon", {
@@ -150,7 +153,7 @@ function createLurk(normal: NormalMode, notify: EngineEnv["notify"]): LurkMode {
     group: "lurkMode",
     code: () => {
       enterNormal();
-      setTimeout(() => {
+      ephemeralTimer = setTimeout(() => {
         normal.revertToLurk();
       }, 1000);
     },
