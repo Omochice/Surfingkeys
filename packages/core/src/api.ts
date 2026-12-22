@@ -8,7 +8,6 @@ import { specialKeys } from "./specialKeys";
 import Trie from "./trie";
 import {
   constructSearchURL,
-  getBrowserName,
   getClickableElements,
   initSKFunctionListener,
   isElementPartiallyInViewport,
@@ -651,7 +650,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     imap,
     imapkey,
     isElementPartiallyInViewport,
-    getBrowserName,
+    getBrowserName: env.getBrowserName,
     getClickableElements,
     lmap,
     map,

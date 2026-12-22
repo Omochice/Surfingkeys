@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineEnv } from "./engineEnv";
 
 vi.mock("./utils", () => ({
-  getBrowserName: vi.fn(() => "Chrome"),
   actionWithSelectionPreserved: vi.fn((cb: (s: Selection | null) => void) => cb(null)),
   setSanitizedContent: vi.fn(),
   showBanner: vi.fn(),
@@ -15,14 +14,15 @@ vi.mock("./domFlags", () => ({
 }));
 
 import createClipboard from "./clipboard";
-import { getBrowserName, showBanner } from "./utils";
+import { showBanner } from "./utils";
 
-const mockGetBrowserName = vi.mocked(getBrowserName);
+const mockGetBrowserName = vi.fn<EngineEnv["getBrowserName"]>(() => "Chrome");
 const mockShowBanner = vi.mocked(showBanner);
 const mockNotify = vi.fn();
 
 const makeEnv = (): EngineEnv => ({
   notify: mockNotify,
+  getBrowserName: mockGetBrowserName,
   isInUIFrame: () => false,
   reportIssue: () => {},
   tabOpenLink: () => {},

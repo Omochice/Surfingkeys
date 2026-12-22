@@ -10,6 +10,7 @@ const seam = vi.hoisted(() => {
   return {
     notify,
     request,
+    getBrowserName: vi.fn(() => "Chrome"),
     reportError: vi.fn(),
     dispatchSKEvent: vi.fn(),
     tabOpenLink: vi.fn(),
@@ -20,7 +21,6 @@ const seam = vi.hoisted(() => {
       clickableSelector: "",
     },
     utils: {
-      getBrowserName: vi.fn(() => "Chrome"),
       getCssSelectorsOfEditable: vi.fn(() => "input"),
       getLargeElements: vi.fn(() => []),
       getTextNodePos: vi.fn(() => ({ top: 0, left: 0 })),
@@ -56,6 +56,7 @@ import createDefaultMappings from "./default";
 const makeEnv = (): EngineEnv => ({
   notify: seam.notify,
   request: seam.request,
+  getBrowserName: seam.getBrowserName,
   isInUIFrame: () => false,
   reportIssue: () => {},
   tabOpenLink: seam.tabOpenLink,
@@ -1768,11 +1769,11 @@ describe(";pf fill-form skip arms", () => {
 
 describe("Firefox-only mappings", () => {
   afterEach(() => {
-    seam.utils.getBrowserName.mockReturnValue("Chrome");
+    seam.getBrowserName.mockReturnValue("Chrome");
   });
 
   it("binds 'on' to open about:blank when the browser is Firefox", () => {
-    seam.utils.getBrowserName.mockReturnValue("Firefox");
+    seam.getBrowserName.mockReturnValue("Firefox");
     const firefoxRegistry = new Map<string, Registration>();
     const ffApi = {
       ...api,
@@ -1788,7 +1789,7 @@ describe("Firefox-only mappings", () => {
   });
 
   it("binds neither the Firefox nor the Chrome 'on' mapping for another browser", () => {
-    seam.utils.getBrowserName.mockReturnValue("Safari");
+    seam.getBrowserName.mockReturnValue("Safari");
     const otherRegistry = new Map<string, Registration>();
     const otherApi = {
       ...api,

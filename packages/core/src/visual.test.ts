@@ -6,10 +6,11 @@ import KeyboardUtils from "./keyboardUtils";
 import { mapInMode } from "./utils";
 import createVisual from "./visual";
 
-// visual reaches the seam only via notify (find-history update); the rest are inert stubs.
+// visual reaches the seam only via notify (find-history update) and getBrowserName; the rest are inert stubs.
 function makeEnv(): EngineEnv {
   return {
     notify: () => {},
+    getBrowserName: () => "Chrome",
     isInUIFrame: () => false,
     reportIssue: () => {},
     tabOpenLink: () => {},

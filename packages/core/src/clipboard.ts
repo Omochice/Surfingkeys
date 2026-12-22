@@ -1,11 +1,6 @@
 import { markAutoFocus } from "./domFlags";
 import type { EngineEnv } from "./engineEnv";
-import {
-  actionWithSelectionPreserved,
-  getBrowserName,
-  setSanitizedContent,
-  showBanner,
-} from "./utils";
+import { actionWithSelectionPreserved, setSanitizedContent, showBanner } from "./utils";
 
 type Clipboard = {
   read(onReady: (response: { data: string }) => void): void;
@@ -13,7 +8,7 @@ type Clipboard = {
 };
 
 function createClipboard(env: EngineEnv): Clipboard {
-  const { notify } = env;
+  const { notify, getBrowserName } = env;
   const holder = document.createElement("textarea");
   holder.contentEditable = "true";
   markAutoFocus(holder);

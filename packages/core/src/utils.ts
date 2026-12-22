@@ -144,20 +144,6 @@ function applyUserSettings(
   dispatchSKEvent("userSettingsApplied");
 }
 
-/**
- * Get current browser name
- *
- * @returns {string} "Chrome" | "Firefox"
- */
-function getBrowserName(): "Chrome" | "Firefox" {
-  if (window.navigator.userAgent.includes("Chrome")) {
-    return "Chrome";
-  } else if (window.navigator.userAgent.includes("Firefox")) {
-    return "Firefox";
-  }
-  return "Chrome";
-}
-
 function timeStampString(t: number): string {
   const date = new Date();
   date.setTime(t);
@@ -1136,7 +1122,6 @@ export {
   format,
   generateQuickGuid,
   getAnnotations,
-  getBrowserName,
   getClickableElements,
   getColor,
   getCssSelectorsOfEditable,

@@ -1,3 +1,4 @@
+import { getBrowserName } from "@sk/adapter/browserName";
 import { conf, mergeConf } from "@sk/core/conf";
 import { markSurfingKeysElement } from "@sk/core/domFlags";
 import { dispatchSKEvent } from "@sk/core/events";
@@ -7,7 +8,6 @@ import {
   createElementWithContent,
   generateQuickGuid,
   getAnnotations,
-  getBrowserName,
   getDocumentOrigin,
   initSKFunctionListener,
   regExpReplacer,
