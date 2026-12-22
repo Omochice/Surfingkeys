@@ -47,7 +47,7 @@ export type SearchAliasKeyOptions = {
 export type SearchAliasOptions = SearchAliasKeyOptions & {
   /** The caption shown in front of the omnibar. */
   prompt?: string;
-  /** The query is appended to it to fetch the omnibar's suggestions. */
+  /** Fetches the omnibar's suggestions; takes the query the same way `searchUrl` does. */
   suggestionUrl?: string;
   /** Turns the response from `suggestionUrl` into the list of suggestions. */
   parseSuggestion?: (response: unknown, request: unknown) => unknown;
@@ -60,12 +60,17 @@ export type SearchAliasOptions = SearchAliasKeyOptions & {
 export type InlineQuery = {
   /** The endpoint the query is appended to, or a function building the full URL. */
   url: string | ((query: string) => string);
+  /** Request headers, for a service that needs authentication. */
   headers?: Record<string, string>;
-  /** Turns the HTTP response into the content to display. */
+  /** Turns the HTTP response into the HTML to display. */
   parseResult: (res: unknown) => unknown;
 };
 
-/** Maps a key sequence to a function in one mode. */
+/**
+ * Maps a key sequence to a function in one mode.
+ *
+ * @param jscode When it declares a parameter, it runs on the next key press and receives that key.
+ */
 type Mapkey = (
   keys: string,
   // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler of arbitrary signature
@@ -88,7 +93,8 @@ export type UserScriptApi = {
   /**
    * Adds a search engine reachable from the omnibar and from `searchLeaderKey` + `alias`.
    *
-   * @param searchUrl The query is appended, or replaces `{0}` when the URL holds one.
+   * @param alias Typed in the omnibar and followed by a space, it switches to this engine.
+   * @param searchUrl The query is appended, or replaces `{0}` or `%s` when the URL holds one.
    * @throws When `alias` contains a non-ASCII character.
    */
   addSearchAlias: (alias: string, searchUrl: string, options?: SearchAliasOptions) => void;
@@ -113,7 +119,7 @@ export type UserScriptApi = {
   imapkey: Mapkey;
   /** Maps keys in visual mode. */
   vmapkey: Mapkey;
-  /** Remaps keys in normal mode. */
+  /** Remaps keys in normal mode; `oldKeystroke` may also be a `:command`. */
   map: Remap<RemapOptions>;
   /** Remaps keys in insert mode. */
   imap: Remap<RemapInModeOptions>;
@@ -131,13 +137,16 @@ export type UserScriptApi = {
   vunmap: Unmap;
   /** Unmaps keys in the omnibar. */
   cunmap: Unmap;
-  /** Unmaps every normal-mode key except `keystrokes`. */
+  /** Unmaps every key of normal and insert mode except `keystrokes`. */
   unmapAllExcept: (keystrokes: string[], options?: DomainOptions) => void;
   /** @param ignoreSize Counts an element with no drawn size as visible. */
   isElementPartiallyInViewport: (el: Element, ignoreSize?: boolean) => boolean;
   /** @returns The browser family the extension is running in. */
   getBrowserName: () => "Chrome" | "Firefox";
-  /** @returns The elements matching `selectorString`, plus those whose text matches `pattern`. */
+  /**
+   * @returns The elements with a pointer cursor that match `selectorString`, or whose text or
+   *   `aria-label` matches `pattern`.
+   */
   getClickableElements: (selectorString: string, pattern?: RegExp) => Element[];
   /**
    * Opens links in new tabs.
@@ -153,11 +162,18 @@ export type UserScriptApi = {
     read: (cb: (resp: unknown) => void) => void;
   };
   Hints: {
-    /** Clicks the elements matching a selector, or the given elements, through hints. */
+    /**
+     * Clicks the elements matching a selector, or the given elements, through hints; a single one
+     * is clicked without hints.
+     *
+     * @param force Clicks every element instead of showing hints.
+     */
     click: (links: unknown, force?: boolean) => void;
     /**
      * Shows hints for the elements matching a selector, or for the given elements.
      *
+     * @param attrs `multipleHits`: whether hints stay after one is picked. `tabbed`: whether
+     *   `dispatchMouseClick` opens a link in a new tab. `active`: whether that tab is activated.
      * @returns `false` when no element was given, otherwise the number of hints created.
      */
     create: (
@@ -165,21 +181,33 @@ export type UserScriptApi = {
       onHintKey: (element: HTMLElement, shiftKey: boolean) => void,
       attrs?: Record<string, unknown>,
     ) => false | Promise<number>;
-    /** The default `onHintKey`: clicks the element. */
+    /** The default `onHintKey`: clicks the element, or enters insert mode when it is editable. */
     dispatchMouseClick: (element: HTMLElement) => void;
-    /** Overrides the hint style; pass `text` as `mode` for the hints that enter visual mode. */
+    /**
+     * Overrides the hint style; pass `text` as `mode` for the hints that enter visual mode.
+     *
+     * @param css Declarations, or, when it starts with `div`, rules for `div` and `div.begin`.
+     */
     style: (css: string, mode?: string) => void;
-    /** Sets the characters hints are labelled with. */
+    /**
+     * Sets the characters hints are labelled with.
+     *
+     * @param chars Ignored unless it holds two or more characters that stay distinct once
+     *   uppercased.
+     */
     setCharacters: (chars: string) => void;
-    /** Labels hints with digits. */
+    /** Labels hints with digits, so that any other typed character filters the hints by text. */
     setNumeric: () => void;
   };
   Normal: {
     /** Feeds keys to normal mode as if they were typed. */
     feedkeys: (keys: string) => void;
-    /** Jumps to a vim-like mark. */
+    /** Jumps to a vim-like mark; `'` returns to the position before the last scroll command. */
     jumpVIMark: (mark: string) => void;
-    /** Enters pass-through mode, leaving it after `timeout` milliseconds when given. */
+    /**
+     * Enters pass-through mode until Escape is pressed or, when `timeout` is given, until that many
+     * milliseconds pass without a key press.
+     */
     passThrough: (timeout?: number) => void;
     /**
      * Scrolls the current target.
@@ -199,15 +227,16 @@ export type UserScriptApi = {
     /**
      * Opens the omnibar.
      *
-     * @param args `type` selects the kind of omnibar, such as `Bookmarks`, `History`, `URLs`,
-     *   `Tabs`, `SearchEngine` or `Commands`. `initialQuery` prefills the input; `tabbed: false`
-     *   opens in the current tab.
+     * @param args `type` selects the kind of omnibar: `Bookmarks`, `AddBookmark`, `History`,
+     *   `URLs`, `RecentlyClosed`, `TabURLs`, `Tabs`, `CloseTabs`, `Windows`, `VIMarks`,
+     *   `SearchEngine`, `Commands`, `OmniQuery` or `UserURLs`. `initialQuery` prefills the input;
+     *   `tabbed: false` opens in the current tab.
      */
     openOmnibar: (args: Record<string, unknown>) => void;
     /**
      * Shows a message in a banner.
      *
-     * @param timeout Milliseconds before the banner hides.
+     * @param timeout Milliseconds before the banner hides, 1600 by default.
      */
     showBanner: (msg: string, timeout?: number) => void;
     /** Shows a message in a popup. */
