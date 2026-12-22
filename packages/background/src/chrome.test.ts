@@ -77,9 +77,65 @@ describe("chromeSpecifics.getLatestHistoryItem", () => {
 
     expect(items.map((item) => item.url)).toEqual(["https://q.test/", "https://q-old.test/"]);
   });
+
+  it("returns only the newest matches up to the limit, ignoring case", async () => {
+    g.chrome = { history: { search: historySearchStub(pages("q", 5, 1)) } };
+
+    const items = await chromeSpecifics.getLatestHistoryItem("Q", 2);
+
+    expect(items.map((item) => item.url)).toEqual(["https://q0.test/", "https://q1.test/"]);
+  });
 });
 
 describe("chromeSpecifics.loadRawSettings", () => {
+  function stubStorage(stored: Record<"local" | "sync", Record<string, unknown>>) {
+    const area = (items: Record<string, unknown>) => ({
+      get: storageGetStub(items),
+      set: vi.fn().mockResolvedValue(undefined),
+    });
+    const storage = { local: area(stored.local), sync: area(stored.sync) };
+    g.chrome = { storage, runtime: {} };
+    return storage;
+  }
+
+  it("mirrors newer sync settings to local storage, except the other machine's localPath", async () => {
+    const { local, sync } = stubStorage({
+      local: { savedAt: 1, theme: "light" },
+      sync: { savedAt: 2, theme: "dark", localPath: "file:///other-machine/sk.js" },
+    });
+
+    const settings = await chromeSpecifics.loadRawSettings(null, { theme: "", z: 7 });
+
+    expect(settings).toEqual({ savedAt: 2, theme: "dark", z: 7 });
+    expect(local.set.mock.calls).toEqual([[{ savedAt: 2, theme: "dark" }]]);
+    expect(sync.set).not.toHaveBeenCalled();
+  });
+
+  it("mirrors newer local settings to sync storage, except localPath and its snippets", async () => {
+    const stored = { savedAt: 3, theme: "dark", snippets: "s", localPath: "file:///sk.js" };
+    const { local, sync } = stubStorage({
+      local: stored,
+      sync: { savedAt: 1, theme: "light" },
+    });
+
+    expect(await chromeSpecifics.loadRawSettings(null)).toEqual(stored);
+    expect(sync.set.mock.calls).toEqual([[{ savedAt: 3, theme: "dark" }]]);
+    expect(local.set).not.toHaveBeenCalled();
+  });
+
+  it("writes to neither storage when both were saved at the same time", async () => {
+    const { local, sync } = stubStorage({
+      local: { savedAt: 2, theme: "local", other: 1 },
+      sync: { savedAt: 2, theme: "synced" },
+    });
+
+    const settings = await chromeSpecifics.loadRawSettings(["theme", "z"], { z: 7 });
+
+    expect(settings).toEqual({ theme: "local", z: 7 });
+    expect(local.set).not.toHaveBeenCalled();
+    expect(sync.set).not.toHaveBeenCalled();
+  });
+
   it("degrades gracefully when the sync write fails instead of rejecting", async () => {
     // Local is newer than sync, so the settings are mirrored to sync; that write is the one
     // rejecting here.
