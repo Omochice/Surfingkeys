@@ -712,6 +712,34 @@ describe("createInsert keydown event listener", () => {
       abandonSequence(div);
       expect(seen).toEqual(["foo,"]);
     });
+
+    describe("into an input that exposes no caret", () => {
+      afterEach(() => {
+        Reflect.deleteProperty(document, "execCommand");
+      });
+
+      it("inserts it through the browser and leaves the page alone", () => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = "page";
+        const input = document.createElement("input");
+        input.type = "email";
+        document.body.append(paragraph, input);
+        input.focus();
+        document.getSelection()!.setPosition(paragraph.firstChild, 4);
+        // jsdom has no execCommand.
+        const execCommand = vi.fn((_command: string, _showUI: boolean, text: string) => {
+          input.value += text;
+          return input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        });
+        Object.assign(document, { execCommand });
+        const seen: string[] = [];
+        input.addEventListener("input", () => seen.push(input.value));
+        abandonSequence(input);
+        expect(execCommand.mock.calls).toEqual([["insertText", false, ","]]);
+        expect(seen).toEqual([","]);
+        expect(document.body.textContent).toBe("page");
+      });
+    });
   });
 
   it("does not set sk_suppressed from IME branch when key is ASCII", () => {

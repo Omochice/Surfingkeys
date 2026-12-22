@@ -275,6 +275,11 @@ function createInsert(env: EngineEnv): InsertMode {
         const prefixWord = last.getPrefixWord();
         if (prefixWord) {
           const editEl = getRealEdit();
+          if (isTextInput(editEl) && editEl.selectionStart == null) {
+            // Assigning the value would move the caret, which this input does not let us restore.
+            document.execCommand("insertText", false, prefixWord);
+            return;
+          }
           if (isTextInput(editEl) && editEl.selectionStart != null) {
             const str = editEl.value;
             const start = editEl.selectionStart;
