@@ -57,8 +57,8 @@ describe("deleteNextWord", () => {
     expect(deleteNextWord("foo bar", -1, 7)).toEqual(["foo", 3]);
   });
 
-  it("deletes the character under the clamped position when motion stays put", () => {
-    expect(deleteNextWord("a", -1, 0)).toEqual(["", 0]);
+  it("deletes nothing backward from the start of the string", () => {
+    expect(deleteNextWord("a", -1, 0)).toEqual(["a", 0]);
   });
 });
 
@@ -244,11 +244,11 @@ describe("createInsert mapping codes", () => {
       expect(input.selectionStart).toBe(3);
     });
 
-    it("at position 0 deletes the first character (pos == cur fallthrough)", () => {
-      const input = makeInput("a", 0);
+    it("deletes nothing when no text precedes the cursor", () => {
+      const input = makeInput("foo bar", 0);
       const code = getCode(insert, "<Alt-w>");
       code!();
-      expect(input.value).toBe("");
+      expect(input.value).toBe("foo bar");
     });
   });
 
@@ -647,12 +647,12 @@ describe("nextNonWord — boundary conditions", () => {
   });
 });
 
-describe("deleteNextWord — pos === cur fallthrough (single-char deletion)", () => {
-  it("deletes forward when pos equals cur (character under cursor is non-word)", () => {
+describe("deleteNextWord — non-word character at the cursor", () => {
+  it("deletes it forward", () => {
     expect(deleteNextWord(".", 1, 0)).toEqual(["", 0]);
   });
 
-  it("deletes backward when pos equals cur at start of string", () => {
-    expect(deleteNextWord(".", -1, 0)).toEqual(["", 0]);
+  it("keeps it backward at the start of the string", () => {
+    expect(deleteNextWord(".", -1, 0)).toEqual([".", 0]);
   });
 });

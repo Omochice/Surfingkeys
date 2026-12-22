@@ -43,8 +43,6 @@ export function deleteNextWord(str: string, dir: number, cur: number): [string, 
     s = str.slice(0, cur) + str.slice(pos);
   } else if (pos < cur) {
     s = str.slice(0, pos) + str.slice(cur);
-  } else {
-    s = str.slice(0, pos) + str.slice(pos + 1);
   }
   return [s, dir > 0 ? cur : pos];
 }
