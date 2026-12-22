@@ -4,6 +4,7 @@ import { applyDefaultMappings, registerDefaultExtras } from "@sk/core/applyDefau
 import { conf, mergeConf } from "@sk/core/conf";
 import createDefaultMappings from "@sk/core/default";
 import { type FeatureGroup, featureGroups, isFeatureGroup } from "@sk/core/featureGroup";
+import { hintLabel, hintLink, refreshHints } from "@sk/core/hintLabels";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { ModeHandle, initModeHub } from "@sk/core/mode";
 import createModeGraph, { type ModeContext } from "@sk/core/modeGraph";
@@ -13,11 +14,8 @@ import type Trie from "@sk/core/trie";
 import {
   format,
   getAnnotations,
-  hintLabel,
-  hintLink,
   htmlEncode,
   initSKFunctionListener,
-  refreshHints,
   setSanitizedContent,
   mapInMode,
 } from "@sk/core/utils";
