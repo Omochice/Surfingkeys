@@ -917,7 +917,8 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   const findSentenceOf = (query: string): string => {
-    const wholeWordRegex = new RegExp(String.raw`\b` + query + String.raw`\b`);
+    // \b would never match after the last character of a query such as "c++".
+    const wholeWordRegex = new RegExp(String.raw`(?<!\w)${RegExp.escape(query)}(?!\w)`);
     let elements: Element[] = getVisibleElements((e, v) => {
       if (e instanceof HTMLElement && wholeWordRegex.test(e.innerText)) {
         v.push(e);

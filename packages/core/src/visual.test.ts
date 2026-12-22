@@ -524,6 +524,42 @@ describe("createVisual — findSentenceOf()", () => {
   });
 });
 
+describe("createVisual — findSentenceOf() with regex metacharacters", () => {
+  let restoreLayout: () => void;
+  const origFind = window.find;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+    document.body.textContent = "I like c++ (a lot).";
+    // jsdom implements none of innerText, window.find and Selection.modify.
+    Object.defineProperty(document.body, "innerText", {
+      configurable: true,
+      value: document.body.textContent,
+    });
+    window.find = () => true;
+    const selection = document.getSelection()!;
+    selection.modify = () => selection.selectAllChildren(document.body);
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document.getSelection()!, "modify");
+    window.find = origFind;
+    Reflect.deleteProperty(document.body, "innerText");
+    document.body.replaceChildren();
+    restoreLayout();
+  });
+
+  it.each(["c++", "(a"])("returns the sentence containing %s", (query) => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    expect(visual.findSentenceOf(query)).toBe("I like c++ (a lot).");
+  });
+
+  it("does not match part of a longer word", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    expect(visual.findSentenceOf("lo")).toBe("");
+  });
+});
+
 describe("createVisual — toggle() state transitions", () => {
   afterEach(() => {
     document.body.replaceChildren();
