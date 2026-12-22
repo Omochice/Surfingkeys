@@ -257,16 +257,17 @@ function createInsert(env: EngineEnv): InsertMode {
   };
 
   mode.addEventListener("keydown", (event) => {
+    if (!isEditable(getRealEdit(event))) {
+      self.exit();
+      return;
+    }
     const eventKey = event instanceof KeyboardEvent && !event.altKey ? event.key : undefined;
     if (eventKey && eventKey.charCodeAt(0) > 127) {
       // IME is opened.
       event.sk_suppressed = true;
       return;
     }
-    const realTarget = getRealEdit(event);
-    if (!isEditable(realTarget)) {
-      self.exit();
-    } else if (event.sk_keyName?.length) {
+    if (event.sk_keyName?.length) {
       keymap.handleKey(event, (last) => {
         // for insert mode to insert unmapped chars with preceding chars same as some mapkeys
         // such as, to insert `,m` in case of mapkey `,,` defined.

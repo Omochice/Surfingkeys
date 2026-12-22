@@ -631,6 +631,15 @@ describe("createInsert keydown event listener", () => {
     expect(exitSpy).toHaveBeenCalledOnce();
   });
 
+  it.each(["j", "о"])("leaves %s to the next mode when the page has taken focus away", (key) => {
+    const exitSpy = vi.spyOn(insert, "exit");
+    const event = new KeyboardEvent("keydown", { key });
+    document.body.addEventListener("keydown", getKeydownHandler(insert), { once: true });
+    document.body.dispatchEvent(event);
+    expect(exitSpy).toHaveBeenCalledOnce();
+    expect(event.sk_suppressed).toBeFalsy();
+  });
+
   it("sets sk_suppressed=true at end of handler for a mapped editable key", () => {
     const input = makeInput("hello", 0);
     const handler = getKeydownHandler(insert);
