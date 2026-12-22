@@ -844,6 +844,81 @@ describe("createHints — createInputLayer()", () => {
   });
 });
 
+describe("createHints — previousPage() and nextPage()", () => {
+  const { pageUrlRegex } = conf;
+  const { href } = window.location;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubMouseEventView();
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+    // jsdom has no hit testing, and a null hit leaves every link counted as uncovered.
+    Object.defineProperty(document, "elementFromPoint", { value: () => null, configurable: true });
+    history.replaceState(null, "", "#p5");
+  });
+
+  afterEach(() => {
+    leaveHintsPage();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, "elementFromPoint");
+    history.replaceState(null, "", href);
+    conf.pageUrlRegex = pageUrlRegex;
+  });
+
+  function makePageLink(text: string): HTMLElement {
+    const link = makeHintTarget();
+    link.textContent = text;
+    link.setAttribute("href", `/${text}`);
+    link.style.cursor = "pointer";
+    return link;
+  }
+
+  it.each([
+    { direction: "previousPage", index: 0 },
+    { direction: "nextPage", index: 2 },
+  ] as const)("$direction() clicks the link that names it", async ({ direction, index }) => {
+    conf.pageUrlRegex = [/(.*#p)(\d+)(.*)/];
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const links = ["previous", "archive", "next"].map(makePageLink);
+    const clicks = recordClicks();
+
+    expect(hints[direction]()).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(
+      indicesIn(
+        links,
+        clicks.map(({ target }) => target),
+      ),
+    ).toEqual([index]);
+    expect(window.location.hash).toBe("#p5");
+  });
+
+  it("counts the page number in the URL when no link matches", () => {
+    conf.pageUrlRegex = [/(.*#p)(\d+)(.*)/];
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+
+    expect(hints.nextPage()).toBe(true);
+    expect(window.location.hash).toBe("#p6");
+
+    expect(hints.previousPage()).toBe(true);
+    expect(window.location.hash).toBe("#p5");
+  });
+
+  it.each(["previousPage", "nextPage"] as const)(
+    "%s() reports failure and stays put without a link or a URL pattern",
+    (direction) => {
+      conf.pageUrlRegex = [];
+      const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+
+      expect(hints[direction]()).toBe(false);
+      expect(window.location.hash).toBe("#p5");
+    },
+  );
+});
+
 describe("createHints — events targeting an element in an open shadow root", () => {
   beforeEach(() => {
     initModeHub(makeEngineEnv());
