@@ -142,10 +142,7 @@ function registerYoutubeSearchAlias(api: SurfingkeysApi): void {
   });
 }
 
-/**
- * Register the `map`/`cmap` remaps and built-in search-alias engines, which stay imperative because
- * they delegate to `api` methods with their own side effects.
- */
+/** Register the built-in key remaps and search engines onto `api`. */
 export function registerDefaultExtras(api: SurfingkeysApi): void {
   registerGoToFirstTab(api);
   registerGoToLastTab(api);

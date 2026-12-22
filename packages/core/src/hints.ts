@@ -28,7 +28,7 @@ import {
   setSanitizedContent,
 } from "./utils";
 
-// Kept off the element so the hint node need not carry these as expandos.
+// Stored as an expando, the color index would mutate elements the page owns.
 const skColorIndices = new WeakMap<Element, number>();
 const zIndices = new WeakMap<HTMLElement, string>();
 
@@ -60,17 +60,11 @@ type Behaviours = {
 
 type RegionalHintsMode = { attach(elm: HTMLElement): void };
 
-/**
- * The hints controller wraps a private {@link ModeHandle} rather than being one: it does its own
- * prefix matching in its keydown listener and never assigns `mappings`.
- */
 type HintsMode = {
   setNumeric(): void;
   setCharacters(chars: string): void;
   getCharacters(): string;
-  // Hint target is polymorphic (a DOM element or a text-anchor tuple); callers register callbacks
-  // typed for their own specific target shape, which an `unknown`/union parameter would reject.
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- takes the same polymorphic hint target as the `onHintKey` of `create`
   dispatchMouseClick(element: any): void;
   click(links: string | Element[], force?: boolean): void;
   previousPage(): boolean;
@@ -81,9 +75,7 @@ type HintsMode = {
   getSelector(): string | Element[] | RegExp;
   create(
     cssSelector: string | Element[] | RegExp,
-    // Callers pass callbacks typed for their specific hint target (HTMLElement, anchor tuple, ...);
-    // a union/unknown parameter would make those per-callsite-typed callbacks unassignable.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- polymorphic hint target; `unknown` or a union would reject callbacks typed for one shape
     onHintKey: ((element: any) => void) | null,
     attrs?: Record<string, unknown>,
   ): Promise<number>;
@@ -289,30 +281,16 @@ div.hint-scrollable {
   const regionalHints = createRegionalHints(clipboard);
 
   let numeric = false;
-  /**
-   * Use digits as hint label, with it set you could type text to filter links, this API is to
-   * replace original setting like `Hints.numericHints = true;`.
-   *
-   * @example
-   *   Hints.setNumeric();
-   *
-   * @name Hints.setNumeric
-   */
+  /** Label hints with digits, so that any other typed character filters the hints by text. */
   const setNumeric = (): void => {
     numeric = true;
   };
   let characters = "asdfgqwertzxcvb";
   /**
-   * Set characters for generating hints, this API is to replace original setting like
-   * `Hints.characters = "asdgqwertzxcvb";`.
+   * Set the characters hints are labelled with.
    *
-   * @example
-   *   Hints.setCharacters("asdgqwertzxcvb");
-   *
-   * @param {string} characters The characters for generating hints.
    * @throws {RangeError} If the characters do not stay two or more distinct ones once uppercased,
    *   which is what labels are drawn from.
-   * @name Hints.setCharacters
    */
   const setCharacters = (chars: string): void => {
     const labels = [...chars.toUpperCase()];
@@ -391,7 +369,6 @@ div.hint-scrollable {
             handleHint(event);
           } else {
             if (normal.isScrollKeyInHints(key)) {
-              // pass on the key to normal mode to scroll page.
               event.sk_stopPropagation = false;
             } else {
               hide();
@@ -409,24 +386,8 @@ div.hint-scrollable {
     }
   });
 
-  /**
-   * The default `onHintKey` implementation.
-   *
-   * @example
-   *   mapkey(
-   *     "q",
-   *     function () {
-   *       Hints.create("div.media_box img", Hints.dispatchMouseClick);
-   *     },
-   *     { annotation: "click on images", domain: /weibo.com/i },
-   *   );
-   *
-   * @param {HTMLElement} element The element for which the pressed hint is targeted.
-   * @name Hints.dispatchMouseClick
-   * @see Hints.create
-   */
-  // The hint target is polymorphic; see the HintsMode type for why this is `any`.
-  // eslint-disable-next-line typescript/no-explicit-any
+  /** The default `onHintKey`: click the element, or enter insert mode when it is editable. */
+  // eslint-disable-next-line typescript/no-explicit-any -- polymorphic hint target, as declared on HintsMode
   const dispatchMouseClick = (element: any): void => {
     if (isEditable(element)) {
       mode.exit();
@@ -506,8 +467,7 @@ div.hint-scrollable {
     style: "display: block; opacity: 1;",
   });
   let lastCreateAttrs: { activeInput?: number; [key: string]: unknown } = {};
-  // Holds a caller-provided onHintKey typed for its own hint target shape (see create()'s parameter).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- holds a callback typed for its own hint target shape
   let lastOnHintKey: ((element: any) => void) | null = dispatchMouseClick;
   let lastCssSelector: string | Element[] | RegExp = "";
 
@@ -535,9 +495,7 @@ div.hint-scrollable {
   function handleHint(evt?: Event & { keyCode?: number }): void {
     const hints = holder.querySelectorAll<HTMLElement>("div:not(:empty)");
     const hintState = refreshHints(hints, prefix.toUpperCase());
-    // The matched hint payload is polymorphic (element, text-anchor array, or label) and branched on
-    // below via constructor checks; it is handed to the caller's onHintKey typed for that shape.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- polymorphic hint payload, handed to an onHintKey typed for its shape
     const elm: any = hintState.matched;
     if (elm) {
       normal.appendKeysForRepeat("Hints", prefix.toUpperCase());
@@ -600,7 +558,8 @@ div.hint-scrollable {
   }
 
   function hide(): void {
-    // To reset default behaviours here is necessary, as some hint my be hit without creation.
+    // Behaviours kept from the last create() would apply to a click dispatched without creating
+    // hints.
     behaviours = {
       mouseEvents: MOUSE_EVENTS,
     };
@@ -678,23 +637,10 @@ div.hint-scrollable {
   }
 
   /**
-   * Click element or create hints for elements to click.
+   * Click the only element, or show hints when there are several.
    *
-   * @example
-   *   mapkey(
-   *     "zz",
-   *     function () {
-   *       Hints.click(document.querySelectorAll("#less-replies:not([hidden])"), true);
-   *     },
-   *     { annotation: "Hide replies" },
-   *   );
-   *
-   * @param links `string or array of HTMLElement`, click on it if there is only one in the array or
-   *   `force` parameter is true, otherwise hints will be generated for them. If `links` is a
-   *   string, it will be used as css selector for `getClickableElements`.
-   * @param {boolean} [force=false] Force to click the first input element whether there are more
-   *   than one elements in `links` or not. Default is `false`
-   * @name Hints.click
+   * @param links A CSS selector for {@link getClickableElements}, or the elements themselves.
+   * @param force Clicks every element instead of showing hints.
    */
   const click = (links: string | Element[], force?: boolean): void => {
     let list: Element[];
@@ -1146,33 +1092,15 @@ div.hint-scrollable {
   };
 
   /**
-   * Create hints for elements to click.
+   * Show hints for the elements a selector matches, for the given elements, or for text matches.
    *
-   * @example
-   *   mapkey(
-   *     "yA",
-   *     function () {
-   *       Hints.create("*[href]", function (element) {
-   *         Clipboard.write("[" + element.innerText + "](" + element.href + ")");
-   *       });
-   *     },
-   *     { annotation: "Copy a link URL to the clipboard", group: "clipboard" },
-   *   );
-   *
-   * @param cssSelector `string or array of HTMLElement`, if `links` is a string, it will be used as
-   *   css selector.
-   * @param {function} onHintKey A callback function on hint keys pressed.
-   * @param {object} [attrs=null] `active`: whether to activate the new tab when a link is opened,
-   *   `tabbed`: whether to open a link in a new tab, `multipleHits`: whether to stay in hints mode
-   *   after one hint is triggered. Default is `null`
-   * @returns {Promise} Which will be resolved how many hints are created.
-   * @name Hints.create
-   * @see Hints.dispatchMouseClick
+   * @param attrs `active`: whether a new tab is activated, `tabbed`: whether a link opens in a new
+   *   tab, `multipleHits`: whether hints stay after one is triggered.
+   * @returns The number of hints created.
    */
   const create = (
     cssSelector: string | Element[] | RegExp,
-    // The hint target is polymorphic; see the HintsMode type for why this is `any`.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- polymorphic hint target, as declared on HintsMode
     onHintKey: ((element: any) => void) | null,
     attrs?: Record<string, unknown>,
   ): Promise<number> => {
@@ -1180,7 +1108,6 @@ div.hint-scrollable {
       characters = "1234567890";
     }
 
-    // save last used attributes, which will be reused if the user scrolls while the hints are still open
     lastCssSelector = cssSelector;
     lastOnHintKey = onHintKey;
     lastCreateAttrs = attrs || {};
@@ -1208,18 +1135,7 @@ div.hint-scrollable {
 
   let styleForText = "",
     styleForClick = "";
-  /**
-   * Set styles for hints.
-   *
-   * @example
-   *   Hints.style('border: solid 3px #552a48; color:#efe1eb; background: none; background-color: #552a48;');
-   *   Hints.style("div{border: solid 3px #707070; color:#efe1eb; background: none; background-color: #707070;} div.begin{color:red;}", "text");
-   *
-   * @param {string} css Styles for hints.
-   * @param {string} [mode=null] Sub mode for hints, use `text` for hints mode to enter visual mode.
-   *   Default is `null`
-   * @name Hints.style
-   */
+  /** Set the hint style; `text` as `mode` targets the hints that enter visual mode. */
   const style = (css: string, mode?: string): void => {
     if (!/^div\b/.test(css)) {
       css = `div{${css}}`;

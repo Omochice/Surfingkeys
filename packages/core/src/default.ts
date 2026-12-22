@@ -24,8 +24,8 @@ import {
 import { getWordUnderCursor } from "./wordUnderCursor";
 
 /**
- * A text-anchor hint match: the text node, the offset within it, and the matched text. An offset of
- * 0 means the whole node's data is the match; otherwise the third element holds the text.
+ * A text-anchor hint match: the text node, the offset within it, and the matched text, which is
+ * empty when the pattern has no `g` flag.
  */
 type TextAnchorMatch = [CharacterData, number, string];
 
@@ -48,8 +48,7 @@ export type MappingDef = {
   /** The help section this mapping is listed under. */
   group: FeatureGroup;
   annotation: string | string[];
-  // User keypress handler of arbitrary signature (same rationale as api.ts's jscode).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
   code: (...args: any[]) => void;
   options?: MapOptions;
 };
@@ -87,8 +86,6 @@ function getFormData(
 
     formData.forEach((value, key) => {
       if (Object.hasOwn(obj, key)) {
-        // Only non-empty string values collapse a repeated field into an array; file entries are
-        // skipped.
         if (typeof value === "string" && value.length) {
           const p = obj[key];
           if (Array.isArray(p)) {
@@ -198,8 +195,6 @@ function defineOpenWordTranslation(ctx: ModeContext): ModalMappingDef {
       group: "omnibar",
       annotation: "Open omnibar for word translation",
       code: () => {
-        // Built here rather than behind a front helper, because openOmnibar is the only member
-        // both the content front and the UI iframe front implement.
         ctx.front.openOmnibar({
           type: "OmniQuery",
           extra: getWordUnderCursor(),
@@ -559,8 +554,6 @@ function defineTranslateSelectedText(
     mode: "nmap",
     keys: ";t",
     def: {
-      // The only built-in that never carried a `#N`, so Misc is where the mode default already put
-      // it; picking a better section is a separate decision.
       group: "misc",
       annotation: "Translate selected text with google",
       code: () => {
