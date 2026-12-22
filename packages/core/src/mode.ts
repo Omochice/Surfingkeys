@@ -41,6 +41,10 @@ const listenedEvents: Record<string, (event: StackEvent) => void> = {
   keydown: (event) => {
     if (event instanceof KeyboardEvent) {
       event.sk_keyName = KeyboardUtils.getKeyChar(event);
+      const staleIndex = keysNeedKeyupSuppressed.indexOf(event.keyCode);
+      if (staleIndex !== -1 && !event.repeat) {
+        keysNeedKeyupSuppressed.splice(staleIndex, 1);
+      }
     }
     if (modeStack.length === 0 && window !== top) {
       // Boot the iframe on demand; its handler starts buffering synchronously, so this key falls
