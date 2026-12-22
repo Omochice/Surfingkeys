@@ -1,3 +1,4 @@
+import { issueReportURL } from "@sk/adapter/issueReport";
 import { notify, request } from "@sk/messaging/runtime";
 
 const disableAll = document.getElementById("disableAll")!;
@@ -32,8 +33,11 @@ disableAll.addEventListener("click", () => {
 
 document.getElementById("reportIssue")!.addEventListener("click", () => {
   window.close();
-  const description = `%23%23+Error+details%0A%0A${encodeURIComponent("")}%0A%0ASurfingKeys%3A+${chrome.runtime.getManifest().version}%0A%0ABrowser%3A+${encodeURIComponent(navigator.userAgent)}%0A%0AURL%3A+${encodeURIComponent("<The_URL_Where_You_Find_The_Issue>")}%0A%0A%23%23+Context%0A%0A%2A%2APlease+replace+this+with+a+description+of+how+you+were+using+SurfingKeys.%2A%2A`;
   window.open(
-    `https://github.com/Omochice/Surfingkeys/issues/new?title=${encodeURIComponent("")}&body=${description}`,
+    issueReportURL({
+      title: "",
+      description: "",
+      pageURL: "<The_URL_Where_You_Find_The_Issue>",
+    }),
   );
 });
