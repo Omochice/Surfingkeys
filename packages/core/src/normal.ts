@@ -425,7 +425,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       request<{ state: string; blocklist: Record<string, unknown>; url?: string }>(
         "toggleBlocklist",
         {
-          blocklistPattern: conf.blocklistPattern || "",
+          blocklistPattern: conf.blocklistPattern || undefined,
         },
       ).then((resp) => {
         if (resp.state === "disabled") {

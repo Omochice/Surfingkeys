@@ -814,6 +814,19 @@ describe("createNormal toggleBlocklist", () => {
     (globalThis as any).chrome.runtime.sendMessage = () => {};
   });
 
+  it.each([undefined, ""])("leaves a blocklistPattern of %j out of the request", (pattern) => {
+    const sendMessage = makeSendMessage({ state: "enabled", url: "http://example.com/" });
+    (globalThis as any).chrome.runtime.sendMessage = sendMessage;
+    (conf as any).blocklistPattern = pattern;
+
+    createNormal(insertStub, env).toggleBlocklist();
+
+    (globalThis as any).chrome.runtime.sendMessage = () => {};
+    conf.blocklistPattern = undefined;
+    const message = sendMessage.mock.calls.find(([m]) => m.action === "toggleBlocklist")![0];
+    expect(message.blocklistPattern).toBeUndefined();
+  });
+
   it("dispatches a banner with the url when state is enabled", async () => {
     const url = "http://example.com/page";
     const sendMessage = makeSendMessage({ state: "enabled", url });
