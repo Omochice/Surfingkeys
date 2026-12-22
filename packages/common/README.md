@@ -1,7 +1,7 @@
 # @sk/common
 
-Domain-agnostic building blocks shared by the other packages.
-It carries no Surfingkeys or WebExtension knowledge, so any layer may depend on it without inheriting heavier concerns.
+Small building blocks shared by the other packages.
+It owns the error vocabulary they share, `SkError`, whose variants name Surfingkeys and WebExtension failures, but it calls no browser API and imports no other `@sk/*` package, so any layer may depend on it without inheriting heavier concerns.
 
 ## Responsibilities
 
