@@ -1,8 +1,7 @@
 /**
  * The persisted settings bag exchanged with the background. It is deliberately distinct from the
- * engine's live conf: this is the wire/storage shape, so regex options arrive as their source
- * strings, and the index signature is honest because arbitrary user-snippet settings are merged
- * in.
+ * engine's live conf: this is the wire/storage shape, so a regex arrives as `{ source, flags }`,
+ * and the index signature is honest because arbitrary user-snippet settings are merged in.
  */
 export type StoredSettings = {
   showAdvanced?: boolean;
