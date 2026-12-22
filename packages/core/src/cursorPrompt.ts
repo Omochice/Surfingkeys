@@ -37,7 +37,7 @@ class CursorPrompt<T> {
   matchStart = -1;
   activator: string | undefined = "";
   data?: T[];
-  #suppressKeyup = false;
+  #renderedQuery = "";
 
   constructor({ renderer, picker, fetcher, matches }: CursorPromptOptions<T>) {
     this.element = createElementWithContent("div", "", {
@@ -131,8 +131,6 @@ class CursorPrompt<T> {
         });
     }
 
-    this.#suppressKeyup = false;
-
     this.mode.enter();
   }
 
@@ -149,7 +147,6 @@ class CursorPrompt<T> {
     if (next) {
       next.classList.add("selected");
     }
-    this.#suppressKeyup = true;
   }
 
   onEnter(): void {
@@ -206,7 +203,7 @@ class CursorPrompt<T> {
   }
 
   onKeyUp(): void {
-    if (!this.#suppressKeyup && this.matchStart !== -1) {
+    if (this.matchStart !== -1) {
       const [v, selectionStart] = this.#getValueAndSelectionStart();
       if (selectionStart < this.matchStart || v[this.matchStart - 1] !== this.activator) {
         this.element.remove();
@@ -214,7 +211,6 @@ class CursorPrompt<T> {
         this.#render();
       }
     }
-    this.#suppressKeyup = false;
   }
 
   // #render detaches the element without clearing it when nothing matches, so the stale children
@@ -238,6 +234,11 @@ class CursorPrompt<T> {
       const focus = this.#requireTextFocus(selection);
       query = focus.data.slice(this.matchStart, selection.focusOffset);
     }
+    // Rendering an unchanged query again would move the selection back to the first candidate.
+    if (this.#isShown() && query === this.#renderedQuery) {
+      return;
+    }
+    this.#renderedQuery = query;
     if (query.length < this.threshold || query[0] === " ") {
       this.element.remove();
     } else {

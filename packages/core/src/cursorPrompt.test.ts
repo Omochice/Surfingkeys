@@ -308,6 +308,25 @@ describe("CursorPrompt rotate", () => {
     expect(b.classList.contains("selected")).toBe(true);
   });
 
+  it("keeps the chosen candidate when Tab and then Shift are released", () => {
+    const restoreLayout = stubLayout();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.value = ":";
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["apple", "apricot", "grape"], threshold: 2 });
+    input.value = ":ap";
+    cp.onKeyUp();
+    cp.rotate(true);
+
+    cp.onKeyUp();
+    cp.onKeyUp();
+
+    expect(cp.element.querySelector(".selected")?.textContent).toBe("grape");
+    cp.close();
+    restoreLayout();
+  });
+
   it("calls onEnter immediately when only one item exists", () => {
     const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
     const input = document.createElement("input");
