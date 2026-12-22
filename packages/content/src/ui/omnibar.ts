@@ -235,6 +235,19 @@ function committedSetter<T>(write: (value: T) => unknown): (value: T) => void {
   };
 }
 
+function getUid(item: URLItem): string | undefined {
+  if (Object.hasOwn(item, "lastVisitTime")) {
+    return "H" + (item.url ?? "");
+  }
+  if (Object.hasOwn(item, "dateAdded")) {
+    return "B" + item.id;
+  }
+  if (Object.hasOwn(item, "width")) {
+    return "T" + item.windowId + ":" + item.id;
+  }
+  return item.uid;
+}
+
 function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): void }): OmnibarMode {
   const mode = new ModeHandle("Omnibar");
 
@@ -697,19 +710,15 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     const title = b.title && b.title !== "" ? b.title : unwrapOr(tryDecodeURI(url), url);
     let type = "🔥";
     let additional = "";
-    let uid = b.uid;
     if (Object.hasOwn(b, "lastVisitTime")) {
       type = "🕜";
       additional = `<span class=omnibar_timestamp># ${timeStampString(b.lastVisitTime ?? 0)}</span>`;
       additional += `<span class=omnibar_visitcount> (${b.visitCount})</span>`;
-      uid = "H" + url;
     } else if (Object.hasOwn(b, "dateAdded")) {
       type = "⭐";
       additional = `<span class=omnibar_folder>@ ${bookmarkFolders?.[b.parentId ?? ""]?.title || ""}</span> <span class=omnibar_timestamp># ${timeStampString(b.dateAdded ?? 0)}</span>`;
-      uid = "B" + b.id;
     } else if (Object.hasOwn(b, "width")) {
       type = "🔖";
-      uid = "T" + b.windowId + ":" + b.id;
       // } else if(b.type && /^\p{Emoji}$/u.test(b.type)) {
     } else if (b.type && b.type.length === 2 && b.type.charCodeAt(0) > 255) {
       type = b.type;
@@ -732,7 +741,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
         { class: "text-container" },
       ),
     );
-    return buildOmnibarResult(li, { uid, url: b.url });
+    return buildOmnibarResult(li, { uid: getUid(b), url: b.url });
   };
 
   const createItemFromRawHtml = ({
