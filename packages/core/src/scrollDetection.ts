@@ -45,9 +45,10 @@ function hasScroll(el: HTMLElement, direction: "x" | "y", barSize: number): bool
 }
 
 /**
- * Collect the page's scrollable elements, innermost-and-largest first, prefixed by the scrolling
- * element. This is heuristic, not exhaustive: only elements scrollable by ≥16px whose scroll size
- * exceeds 200px qualify, and the result is empty when the document has no `<body>`.
+ * Collect the page's scrollable elements, containers before their contents and larger ones first,
+ * led by the scrolling element when it overflows the viewport. This is heuristic, not exhaustive:
+ * only elements scrollable by ≥16px whose scroll size exceeds 200px qualify, and the result is
+ * empty when the document has no `<body>`.
  */
 function getScrollableElements(): HTMLElement[] {
   // The document may have no <body> yet (document_start) or at all (XML/SVG documents).

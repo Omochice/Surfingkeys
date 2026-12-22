@@ -1,10 +1,4 @@
-/**
- * The help sections a key mapping can be filed under, in the order the help popover shows them.
- *
- * Reordering this list reorders the popover and nothing else, because a mapping names its section
- * by key rather than by position. Adding a section means adding one entry, with no second table to
- * keep in step.
- */
+/** The help sections a key mapping can be filed under, in the order the help popover shows them. */
 export const featureGroups = [
   { key: "help", title: "Help" },
   { key: "mouseClick", title: "Mouse Click" },

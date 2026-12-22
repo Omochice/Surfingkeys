@@ -101,7 +101,6 @@ export function createKeymap(getRoot: () => Trie, opts?: KeymapOptions): Keymap 
       key <= "9" &&
       getRoot().getWords().length > 0
     ) {
-      // The digits are cleared only once the target action has run or been cancelled.
       repeats += key;
       isTrustedEvent && dispatchSKEvent("front", ["showKeystroke", key, keymap]);
       event.sk_stopPropagation = true;
@@ -171,7 +170,6 @@ export function createKeymap(getRoot: () => Trie, opts?: KeymapOptions): Keymap 
     finish,
     reset() {
       currentNode = null;
-      // The pending code and the counted digits belong to the replaced root.
       pendingMap = null;
       if (repeats) {
         repeats = "";
