@@ -940,6 +940,27 @@ describe("createVisual — keydown while seekDirection is active", () => {
     }
   });
 
+  it("keeps the selection in Range when the character is not found", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    enterRange(visual);
+    document.body.textContent = "hello world";
+    const text = document.body.firstChild!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(text, 5, text, 0);
+
+    const origFind = window.find;
+    window.find = () => false;
+    try {
+      fireEvent(visual, "keydown", { sk_keyName: "f" });
+      fireEvent(visual, "keydown", { sk_keyName: "z", keyCode: 90 });
+    } finally {
+      window.find = origFind;
+    }
+
+    expect([selection.anchorOffset, selection.focusOffset]).toEqual([5, 0]);
+    expect(visual.statusLine).toBe("Visual - Range");
+  });
+
   it("Esc while finding cancels find without throwing and restores the status line", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
     enterFindMode(visual);

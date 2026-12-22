@@ -529,6 +529,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   function visualSeek(dir: number, char: string): void {
     self.hideCursor();
     const lastPosBeforeF: [Node | null, number] = [selection.anchorNode, selection.anchorOffset];
+    const { focusNode, focusOffset } = selection;
     if (
       selection.focusNode &&
       selection.focusNode.textContent &&
@@ -549,6 +550,9 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       }
     } else {
       selection.setPosition(lastPosBeforeF[0], lastPosBeforeF[1]);
+      if (focusNode != null) {
+        selection.extend(focusNode, focusOffset);
+      }
     }
     self.showCursor();
   }
