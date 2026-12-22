@@ -416,7 +416,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       if (target == null || firstTabId == null) {
         return undefined;
       }
-      if (markInfo["scrollLeft"] || markInfo["scrollTop"]) {
+      if (markInfo["scrollLeft"] != null || markInfo["scrollTop"] != null) {
         tabMessages[firstTabId] = {
           scrollLeft: markInfo["scrollLeft"],
           scrollTop: markInfo["scrollTop"],

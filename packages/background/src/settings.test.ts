@@ -606,6 +606,38 @@ describe("createSettings — jumpVIMark", () => {
     expect(setScrollPos).toHaveBeenCalledWith(5);
   });
 
+  it("scrolls to a mark set at the top of the page", async () => {
+    const url = "https://target.com";
+    g.chrome.tabs = { query: vi.fn().mockResolvedValue([{ id: 5, url }]) };
+    const { unit, deps } = makeUnit({
+      browser: {
+        loadRawSettings: vi.fn().mockResolvedValue({
+          marks: { y: { url, scrollLeft: 0, scrollTop: 0 } },
+        }),
+      },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "y" }, { tab: { id: 5 } }, vi.fn());
+
+    expect(deps.tabMessages[5]).toEqual({ scrollLeft: 0, scrollTop: 0 });
+  });
+
+  it("leaves the scroll position alone for a mark without one", async () => {
+    const url = "https://target.com";
+    g.chrome.tabs = { query: vi.fn().mockResolvedValue([{ id: 5, url }]) };
+    const { unit, deps } = makeUnit({
+      browser: { loadRawSettings: vi.fn().mockResolvedValue({ marks: { y: { url } } }) },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "y" }, { tab: { id: 5 } }, vi.fn());
+
+    expect(deps.tabMessages).toEqual({});
+  });
+
   it("activates a different tab when the mark's URL is open but not focused", async () => {
     const tabsUpdate = vi.fn();
     g.chrome.tabs = {

@@ -225,7 +225,7 @@ type OmnibarMode = Omnibar & {
  * page, so no scroll position is captured.
  */
 function addVIMark(mark: string, url: string): void {
-  notify("addVIMark", { mark: { [mark]: { url, scrollLeft: 0, scrollTop: 0 } } });
+  notify("addVIMark", { mark: { [mark]: { url } } });
 }
 
 function committedSetter<T>(write: (value: T) => unknown): (value: T) => void {
