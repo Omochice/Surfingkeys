@@ -52,25 +52,16 @@ async function getLatestHistoryItem(
   text: string,
   maxResults: number,
 ): Promise<chrome.history.HistoryItem[]> {
-  let results: chrome.history.HistoryItem[] = [];
-  let endTime = Date.now();
-  // chrome.history.search has no substring filter, so widen the time window and
-  // re-filter locally, looping until enough matches are collected or history is
-  // exhausted.
-  while (true) {
-    const prefetch = maxResults * Math.pow(10, Math.min(2, text.length));
-    const items = await chrome.history.search({
-      startTime: 0,
-      endTime,
-      text: "",
-      maxResults: prefetch,
-    });
-    const filtered = filterByTitleOrUrl(items, text, false);
-    results = [...results, ...filtered];
-    if (items.length < maxResults || results.length >= maxResults) {
-      return results.slice(0, maxResults);
+  // chrome.history.search has no substring filter, so filter locally and widen the query until enough
+  // matches are found or history is exhausted.
+  // Paging by endTime could revisit the same pages forever: lastVisitTime is the URL's latest visit overall,
+  // which can be later than the page it was found in.
+  for (let limit = maxResults * Math.pow(10, Math.min(2, text.length)); ; limit *= 10) {
+    const items = await chrome.history.search({ startTime: 0, text: "", maxResults: limit });
+    const matches = filterByTitleOrUrl(items, text, false);
+    if (items.length < limit || matches.length >= maxResults) {
+      return matches.slice(0, maxResults);
     }
-    endTime = items.at(-1)!.lastVisitTime! - 0.01;
   }
 }
 
