@@ -49,10 +49,7 @@ export function createTabHistory(): TabHistory {
       });
     },
     previousTab(): number | undefined {
-      if (tabHistory.length > 1) {
-        return tabHistory.at(-2);
-      }
-      return undefined;
+      return activations.at(-2);
     },
     navigate(message: { index?: unknown; backward?: boolean | undefined }): number | undefined {
       if (tabHistory.length > 0) {

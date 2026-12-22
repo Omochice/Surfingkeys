@@ -25,6 +25,16 @@ describe("createTabHistory", () => {
     expect(h.previousTab()).toBeUndefined();
   });
 
+  it("reports the tab left by a history navigation as the previous one", () => {
+    const h = createTabHistory();
+    h.record(1);
+    h.record(2);
+    h.record(3);
+    expect(h.navigate({ backward: true })).toBe(2);
+    h.record(2);
+    expect(h.previousTab()).toBe(3);
+  });
+
   it("navigate by absolute index wraps, including negative indices", () => {
     const h = createTabHistory();
     h.record(1);
