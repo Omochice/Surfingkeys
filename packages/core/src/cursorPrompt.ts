@@ -279,7 +279,7 @@ class CursorPrompt<T> {
     const span = document.createElement("span");
     mask.style.font = css.font;
     mask.style.position = "fixed";
-    setSanitizedContent(mask, input.value);
+    mask.textContent = input.value;
     mask.style.left = input.clientLeft + bounds.left + "px";
     mask.style.top = input.clientTop + bounds.top + "px";
     mask.style.color = "red";

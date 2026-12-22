@@ -139,6 +139,20 @@ describe("CursorPrompt activate (native input)", () => {
     expect(() => cp.onKeyUp()).not.toThrow();
     cp.close();
   });
+
+  it("positions the candidates when the field holds HTML-like text after the caret", () => {
+    input.value = "a <b> tag : tail";
+    input.setSelectionRange(11, 11);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["smile"], threshold: 2 });
+
+    input.value = "a <b> tag :sm tail";
+    input.setSelectionRange(13, 13);
+    cp.onKeyUp();
+
+    expect(cp.element.style.position).toBe("fixed");
+    cp.close();
+  });
 });
 
 describe("CursorPrompt onEnter (native input)", () => {
