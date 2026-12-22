@@ -203,16 +203,35 @@ function start(injectedAdapter?: BrowserAdapter): void {
       request<{ index: number }>("tabURLAccessed", {
         title: document.title,
         url: window.location.href,
-      }).then((resp) => {
+      }).then(async (resp) => {
         if (resp.index > 0) {
-          const showTabIndexInTitle = () => {
+          let myTabIndex = resp.index;
+          let showTabIndexInTitle: (() => void) | undefined;
+          runtime.on("tabIndexChange", (msg) => {
+            if (msg.index !== myTabIndex) {
+              myTabIndex = msg.index;
+              showTabIndexInTitle?.();
+            }
+          });
+
+          if (document.querySelector("title") == null && document.readyState === "loading") {
+            // Creating the element right away would hide the title the parser has yet to reach.
+            await new Promise((resolve) => {
+              document.addEventListener("DOMContentLoaded", resolve, { once: true });
+            });
+          }
+          const titleElement = document.querySelector("title");
+          if (titleElement == null) {
+            return;
+          }
+
+          showTabIndexInTitle = () => {
             skipObserver = true;
             userConfPromise.then((conf) => {
               document.title = myTabIndex + conf.tabIndicesSeparator + originalTitle;
             });
           };
 
-          let myTabIndex = resp.index;
           let skipObserver = false;
           let originalTitle = document.title;
 
@@ -221,18 +240,11 @@ function start(injectedAdapter?: BrowserAdapter): void {
               skipObserver = false;
             } else {
               originalTitle = document.title;
-              showTabIndexInTitle();
+              showTabIndexInTitle?.();
             }
-          }).observe(document.querySelector("title")!, { childList: true });
+          }).observe(titleElement, { childList: true });
 
           showTabIndexInTitle();
-
-          runtime.on("tabIndexChange", (msg) => {
-            if (msg.index !== myTabIndex) {
-              myTabIndex = msg.index;
-              showTabIndexInTitle();
-            }
-          });
         }
       }, reportError);
     });
