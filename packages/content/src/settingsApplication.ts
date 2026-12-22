@@ -86,6 +86,7 @@ function restoreRegExp(value: unknown): unknown {
   return new RegExp(value.source, typeof flags === "string" ? flags : undefined);
 }
 
+/** Turn the named setting back into a RegExp when it holds a serialized `{ source, flags }`. */
 export function ensureRegex(regexName: string): void {
   const settings: Record<string, unknown> = conf;
   const value = settings[regexName];
