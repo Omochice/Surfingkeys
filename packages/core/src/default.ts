@@ -1609,20 +1609,9 @@ function defineFillForm(ctx: ModeContext): ModalMappingDef {
                     if (option) {
                       option.checked = true;
                     }
-                  } else if (Array.isArray(value)) {
-                    element
-                      .querySelectorAll<HTMLInputElement>(`input[name='${input.name}']`)
-                      .forEach((ip2) => {
-                        ip2.checked = false;
-                      });
-                    value.forEach((v) => {
-                      const option = element.querySelector<HTMLInputElement>(
-                        `input[name='${input.name}'][value='${v}']`,
-                      );
-                      if (option) {
-                        option.checked = true;
-                      }
-                    });
+                  } else if (input.type === "checkbox") {
+                    const saved: unknown[] = Array.isArray(value) ? value : [value];
+                    input.checked = saved.includes(input.value);
                   } else if (typeof value === "string") {
                     input.value = value;
                   }

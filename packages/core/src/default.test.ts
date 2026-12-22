@@ -1696,6 +1696,19 @@ describe(";pf fill-form skip arms", () => {
     expect(cb.checked).toBe(false);
   });
 
+  it("checks only the saved checkbox of a group and keeps every value", () => {
+    document.body.innerHTML = `<form action="/group"><input type="checkbox" name="o" value="a" checked><input type="checkbox" name="o" value="b"><input type="checkbox" name="o" value="c"></form>`;
+    const form = document.querySelector("form")!;
+
+    runFill(form, { "get::/group": { o: "b" } });
+
+    expect([...form.querySelectorAll("input")].map((box) => [box.value, box.checked])).toEqual([
+      ["a", false],
+      ["b", true],
+      ["c", false],
+    ]);
+  });
+
   it("ignores a non-string, non-array value (e.g. a number)", () => {
     const form = document.createElement("form");
     form.method = "get";
