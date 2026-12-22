@@ -1,52 +1,33 @@
-// Standalone popup bundle (not part of the module graph beyond this file).
-export {};
+import { notify, request } from "@sk/messaging/runtime";
 
 const disableAll = document.getElementById("disableAll")!;
 const version = "Surfingkeys " + chrome.runtime.getManifest().version;
 
-function RUNTIME<R = unknown>(
-  action: string,
-  args?: Record<string, unknown>,
-  callback?: (response: R) => void,
-) {
-  const a: Record<string, unknown> = args || {};
-  a["action"] = action;
-  a["needResponse"] = callback != null;
-  if (callback) {
-    chrome.runtime.sendMessage(a, callback);
-  } else {
-    chrome.runtime.sendMessage(a);
-  }
-}
-
 function updateStatus(blocklist: Record<string, unknown>) {
   const disabled = Object.hasOwn(blocklist, ".*");
   disableAll.textContent = (disabled ? "Enable " : "Disable ") + version;
-  RUNTIME("setSurfingkeysIcon", {
+  notify("setSurfingkeysIcon", {
     status: disabled ? "disabled" : "enabled",
   });
 }
 
-RUNTIME(
-  "getSettings",
-  {
-    key: "blocklist",
-  },
-  (response: { settings: { blocklist: Record<string, unknown> } }) => {
-    updateStatus(response.settings.blocklist);
-  },
-);
+function logError(error: unknown) {
+  // reportError would hide the failure: the popup has no frontend to draw its banner.
+  console.error(error);
+}
+
+request<{ settings: { blocklist: Record<string, unknown> } }>("getSettings", {
+  key: "blocklist",
+}).then((response) => {
+  updateStatus(response.settings.blocklist);
+}, logError);
 
 disableAll.addEventListener("click", () => {
-  RUNTIME(
-    "toggleBlocklist",
-    {
-      domain: ".*",
-    },
-    (response: { blocklist: Record<string, unknown> }) => {
-      updateStatus(response.blocklist);
-    },
-  );
+  request<{ blocklist: Record<string, unknown> }>("toggleBlocklist", {
+    domain: ".*",
+  }).then((response) => {
+    updateStatus(response.blocklist);
+  }, logError);
 });
 
 document.getElementById("reportIssue")!.addEventListener("click", () => {
