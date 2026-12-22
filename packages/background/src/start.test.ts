@@ -401,7 +401,10 @@ function bootWith(
   const browser = {
     getContainerName: () => () => {},
     setNewTabUrl: () => "about:newtab",
-    loadRawSettings: (_keys: any, cb: any) => cb({}),
+    loadRawSettings: async (_keys: unknown, defaults?: Record<string, unknown>) => ({
+      ...defaults,
+      ...(await g.chrome.storage.local.get(null)),
+    }),
     detectTabTitleChange: false,
     getLatestHistoryItem: () => Promise.resolve([]),
   };
@@ -432,18 +435,40 @@ function holdSessionGet(session: ReturnType<typeof sessionArea>): () => void {
 }
 
 describe("start — tab settings of the snippet across a worker restart", () => {
-  const updateSettings = (settings: Record<string, unknown>) => ({
+  const updateSettings = (settings: Record<string, unknown>, completed = true) => ({
     action: "updateSettings",
     scope: "snippets",
     settings,
+    completed,
   });
   const tabs = [1, 2, 3].map((id) => ({ id, index: id - 1, windowId: 1 }));
 
+  /** The storage and the registered snippet, which outlive a worker. */
+  function browserState(snippetConf?: Record<string, unknown>) {
+    const local = sessionArea({ showAdvanced: true, snippets: "settings.showTabIndices = true;" });
+    const session = sessionArea(snippetConf && { snippetConf });
+    let scripts = [{ id: "settingsSnippets" }];
+    const clear = async () => {
+      for (const key of Object.keys(local.stored)) {
+        delete local.stored[key];
+      }
+    };
+    return {
+      storage: { local: { ...local, clear }, sync: { ...sessionArea(), clear }, session },
+      userScripts: {
+        getScripts: async () => scripts,
+        unregister: async () => {
+          scripts = [];
+        },
+      },
+      tabs: { query: async () => [] },
+    };
+  }
+
   it("still focuses the left tab after closing one", async () => {
-    const session = sessionArea();
     const update = vi.fn();
     const chromeApis = {
-      storage: { session },
+      ...browserState(),
       tabs: { query: async () => tabs, remove: async () => {}, update },
     };
     bootWith(chromeApis)(updateSettings({ focusAfterClosed: "left" }), {}, vi.fn());
@@ -473,32 +498,146 @@ describe("start — tab settings of the snippet across a worker restart", () => 
     expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
   });
 
-  it("keeps both the restored values and those received before they are read", async () => {
-    const session = sessionArea({
-      snippetConf: { focusAfterClosed: "left", newTabPosition: "first" },
+  async function titleIndex(dispatch: MessageHandler): Promise<unknown> {
+    const sendResponse = vi.fn();
+    const page = { action: "tabURLAccessed", url: "https://example.com", title: "" };
+    dispatch({ ...page, needResponse: true }, { tab: tabs[1] }, sendResponse);
+    await flush();
+    return sendResponse.mock.calls[0]?.[0].index;
+  }
+
+  it("returns to the default of a setting that the report of a page lacks", async () => {
+    const chromeApis = browserState();
+    const dispatch = bootWith(chromeApis);
+    dispatch(updateSettings({ showTabIndices: true }), {}, vi.fn());
+    dispatch(updateSettings({ focusAfterClosed: "left" }), {}, vi.fn());
+    await flush();
+
+    expect(await titleIndex(dispatch)).toBe(0);
+    expect(await titleIndex(bootWith(chromeApis))).toBe(0);
+    expect(chromeApis.storage.session.stored["snippetConf"]).toMatchObject({
+      focusAfterClosed: "left",
+      showTabIndices: false,
     });
+  });
+
+  it("keeps the values that a snippet stopped by an error did not reach", async () => {
+    const chromeApis = browserState({ showTabIndices: true });
+    const dispatch = bootWith(chromeApis);
+    dispatch(updateSettings({ focusAfterClosed: "left" }, false), {}, vi.fn());
+    await flush();
+
+    expect(await titleIndex(dispatch)).toBe(2);
+    expect(chromeApis.storage.session.stored["snippetConf"]).toMatchObject({
+      focusAfterClosed: "left",
+      showTabIndices: true,
+    });
+  });
+
+  it("replaces the saved values with a report that arrives before they are read", async () => {
+    const chromeApis = browserState({ showTabIndices: true });
+    const { session } = chromeApis.storage;
     const release = holdSessionGet(session);
-    const dispatch = bootWith({ storage: { session } });
-    dispatch(updateSettings({ newTabPosition: "last" }), {}, vi.fn());
-    dispatch(updateSettings({ tabsMRUOrder: false }), {}, vi.fn());
+    const dispatch = bootWith(chromeApis);
+    dispatch(updateSettings({}), {}, vi.fn());
     await flush();
     release();
     await flush();
 
-    expect(session.stored["snippetConf"]).toMatchObject({
-      focusAfterClosed: "left",
-      newTabPosition: "last",
-      tabsMRUOrder: false,
-    });
+    expect(await titleIndex(dispatch)).toBe(0);
+    expect(session.stored["snippetConf"]).toMatchObject({ showTabIndices: false });
+  });
+
+  it.each([
+    ["the snippet is edited", { snippets: "settings.showTabIndices = true; // edited" }],
+    ["another setting is saved", { basicMappings: {} }],
+  ])("keeps the values until a page reports when %s", async (_name, settings) => {
+    const chromeApis = browserState({ showTabIndices: true });
+    const dispatch = bootWith(chromeApis);
+    dispatch({ action: "updateSettings", settings }, {}, vi.fn());
+    await flush();
+
+    expect(await titleIndex(dispatch)).toBe(2);
+    expect(await titleIndex(bootWith(chromeApis))).toBe(2);
+  });
+
+  it.each([
+    [
+      "Advanced mode is turned off",
+      { action: "updateSettings", settings: { showAdvanced: false } },
+    ],
+    [
+      "an empty snippet is saved",
+      { action: "updateSettings", settings: { snippets: "", localPath: "" } },
+    ],
+    [
+      "an empty snippet is loaded from a URL",
+      { action: "loadSettingsFromUrl", url: "https://example.com/settings.js" },
+    ],
+    ["all settings are reset", { action: "resetSettings" }],
+  ])("returns to the defaults when %s", async (_name, message) => {
+    mockRequest.mockResolvedValue(Result.succeed(""));
+    const chromeApis = browserState({ showTabIndices: true });
+    const { session } = chromeApis.storage;
+    const release = holdSessionGet(session);
+    const dispatch = bootWith(chromeApis);
+    dispatch(message, {}, vi.fn());
+    await flush();
+    release();
+    await flush();
+    dispatch({ action: "getSettings" }, {}, vi.fn());
+    await flush();
+
+    expect(await titleIndex(dispatch)).toBe(0);
+    expect(session.stored["snippetConf"]).toMatchObject({ showTabIndices: false });
+  });
+
+  it("returns to the defaults once user scripts are no longer allowed", async () => {
+    const chromeApis = { ...browserState({ showTabIndices: true }), userScripts: undefined };
+    const dispatch = bootWith(chromeApis);
+    for (let i = 0; i < 3; i++) {
+      dispatch({ action: "getSettings" }, {}, vi.fn());
+      await flush();
+    }
+
+    expect(await titleIndex(dispatch)).toBe(0);
+    expect(await titleIndex(bootWith(chromeApis))).toBe(0);
+    expect(chromeApis.storage.session.set).toHaveBeenCalledOnce();
+  });
+
+  it("ignores the report of a page that still runs a removed snippet", async () => {
+    const chromeApis = browserState({ showTabIndices: true });
+    chromeApis.storage.local.stored["showAdvanced"] = false;
+    const dispatch = bootWith(chromeApis);
+    dispatch({ action: "getSettings" }, {}, vi.fn());
+    await flush();
+    dispatch(updateSettings({ showTabIndices: true }), {}, vi.fn());
+    await flush();
+
+    expect(await titleIndex(dispatch)).toBe(0);
+    expect(await titleIndex(bootWith(chromeApis))).toBe(0);
+  });
+
+  it("writes the session storage only once when a removed snippet is noticed", async () => {
+    const chromeApis = browserState({ showTabIndices: true });
+    chromeApis.storage.local.stored["showAdvanced"] = false;
+    const dispatch = bootWith(chromeApis);
+    for (let i = 0; i < 3; i++) {
+      dispatch({ action: "getSettings" }, {}, vi.fn());
+      await flush();
+    }
+
+    expect(chromeApis.storage.session.set).toHaveBeenCalledOnce();
   });
 
   it("falls back to the defaults when the session storage fails", async () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const session = sessionArea();
+    const chromeApis = browserState();
+    const { session } = chromeApis.storage;
     session.get.mockRejectedValue(new Error("unavailable"));
     session.set.mockRejectedValue(new Error("unavailable"));
     const create = vi.fn(async () => ({}));
-    const dispatch = bootWith({ storage: { session }, tabs: { create } });
+    const dispatch = bootWith({ ...chromeApis, tabs: { create } });
     const link = { action: "openLink", url: "https://example.com", tab: { tabbed: true } };
     dispatch(link, { tab: tabs[1], frameId: 0 }, vi.fn());
     await flush();

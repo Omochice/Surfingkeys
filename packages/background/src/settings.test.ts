@@ -216,6 +216,9 @@ describe("createSettings — updateSettings", () => {
   it("mutates only known conf keys for the snippets scope, without broadcasting", async () => {
     const sendTabMessage = vi.fn();
     const conf: Record<string, any> = { tabsMRUOrder: true };
+    g.chrome.userScripts = {
+      getScripts: vi.fn().mockResolvedValue([{ id: "settingsSnippets" }]),
+    };
     const { unit } = makeUnit({ conf, sendTabMessage });
 
     const updateSettings = unit.handlers["updateSettings"];
@@ -669,6 +672,32 @@ describe("createSettings — resetSettings", () => {
     expect(result).toEqual(
       expect.objectContaining({ settings: expect.objectContaining({ theme: "dark" }) }),
     );
+  });
+
+  it("removes the snippet and the tab settings it had set", async () => {
+    const sessionSet = vi.fn();
+    const unregister = vi.fn();
+    g.chrome.storage = {
+      local: { clear: vi.fn() },
+      sync: { clear: vi.fn() },
+      session: { set: (items: unknown) => sessionSet(structuredClone(items)) },
+    };
+    g.chrome.tabs = { query: vi.fn().mockResolvedValue([]) };
+    g.chrome.userScripts = {
+      getScripts: vi.fn().mockResolvedValue([{ id: "settingsSnippets" }]),
+      unregister,
+    };
+    const { unit, deps } = makeUnit({ conf: { showTabIndices: false } });
+    const { updateSettings, resetSettings } = unit.handlers;
+    expectDefined(updateSettings);
+    expectDefined(resetSettings);
+    await updateSettings({ scope: "snippets", settings: { showTabIndices: true } });
+
+    await resetSettings({}, {}, vi.fn());
+
+    expect(unregister).toHaveBeenCalledWith({ ids: ["settingsSnippets"] });
+    expect(deps.conf.showTabIndices).toBe(false);
+    expect(sessionSet).toHaveBeenLastCalledWith({ snippetConf: { showTabIndices: false } });
   });
 
   it("waits for both storage clears to resolve before reloading defaults", async () => {
