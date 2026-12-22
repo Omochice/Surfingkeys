@@ -44,6 +44,28 @@ describe("nextNonWord", () => {
     expect(nextNonWord("", 1, 0)).toBe(0);
     expect(nextNonWord("", -1, 0)).toBe(0);
   });
+
+  it("steps over a surrogate pair as one character", () => {
+    expect(nextNonWord("😀 hi", 1, 0)).toBe(2);
+    expect(nextNonWord("hi 😀", -1, 5)).toBe(3);
+    expect(nextNonWord("a😀b", -1, 4)).toBe(1);
+    expect(nextNonWord("😀abc def", 1, 0)).toBe(5);
+  });
+
+  it.each([
+    { name: "a flag", emoji: "\u{1F1EF}\u{1F1F5}" },
+    { name: "a skin tone", emoji: "\u{1F44D}\u{1F3FD}" },
+    { name: "a ZWJ family", emoji: "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}" },
+  ])("steps over $name as one character", ({ emoji }) => {
+    expect(nextNonWord(`${emoji} hi`, 1, 0)).toBe(emoji.length);
+    expect(nextNonWord(`hi ${emoji}`, -1, 3 + emoji.length)).toBe(3);
+    expect(nextNonWord(`${emoji}${emoji}`, -1, 2 * emoji.length)).toBe(emoji.length);
+  });
+
+  it("does not end a word at a decomposed letter", () => {
+    expect(nextNonWord("cafe\u0301s x", 1, 0)).toBe(6);
+    expect(nextNonWord("x cafe\u0301s", -1, 8)).toBe(1);
+  });
 });
 
 describe("deleteNextWord", () => {
@@ -59,6 +81,17 @@ describe("deleteNextWord", () => {
 
   it("deletes nothing backward from the start of the string", () => {
     expect(deleteNextWord("a", -1, 0)).toEqual(["a", 0]);
+  });
+
+  it("deletes a surrogate pair whole", () => {
+    expect(deleteNextWord("hi 😀", -1, 5)).toEqual(["hi ", 3]);
+    expect(deleteNextWord("😀 hi", 1, 0)).toEqual([" hi", 0]);
+  });
+
+  it("deletes a ZWJ family whole", () => {
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    expect(deleteNextWord(`hi ${family}`, -1, 3 + family.length)).toEqual(["hi ", 3]);
+    expect(deleteNextWord(`${family} hi`, 1, 0)).toEqual([" hi", 0]);
   });
 });
 

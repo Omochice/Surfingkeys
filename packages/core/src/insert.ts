@@ -16,6 +16,7 @@ import { dispatchInputEvent, getRealEdit, isEditable, isTextInput } from "./util
  */
 export function nextNonWord(str: string, dir: number, cur: number): number {
   const nonWord = /\W/;
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(str);
   cur = cur + dir;
   while (true) {
     if (cur < 0) {
@@ -26,7 +27,7 @@ export function nextNonWord(str: string, dir: number, cur: number): number {
       break;
     } else {
       const char = str[cur];
-      if (char == null || nonWord.test(char)) {
+      if (char == null || (nonWord.test(char) && graphemes.containing(cur)?.index === cur)) {
         break;
       }
       cur = cur + dir;
