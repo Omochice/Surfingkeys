@@ -858,6 +858,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     resultsDiv.className = "";
     flush();
     handler.onOpen && handler.onOpen(args.extra);
+    lastInput = self.input.value;
     lastHandler = handler;
     setPrompt(handler.prompt ?? "");
     setResultPage("");

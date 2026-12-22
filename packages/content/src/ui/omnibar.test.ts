@@ -2559,6 +2559,22 @@ describe("createOmnibar — onShow with initialQuery", () => {
     expect(omnibar.input.value).toBe("https://example.com/path");
   });
 
+  it.each([{ initialQuery: "git" }, { extra: "git" }])(
+    "returns to the query prefilled by %o after cycling past the last result",
+    (args) => {
+      const { omnibar, ui } = makeOmnibar();
+      showUntilTestEnds(ui, { type: "History", ...args });
+      omnibar.listWords(["github"]);
+      const next = getMappingByAnnotation(omnibar, "Forward cycle through the candidates.");
+
+      next!();
+      next!();
+
+      expect(omnibar.focusedIndex()).toBe(-1);
+      expect(omnibar.input.value).toBe("git");
+    },
+  );
+
   it("opens the prefilled URL on Enter when no result is focused", () => {
     const { omnibar, ui } = makeOmnibar();
 
