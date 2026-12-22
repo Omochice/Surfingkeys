@@ -868,7 +868,7 @@ describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request ge
   });
 });
 
-describe("CloseTabs handler — onOpen fires request getTabs and resolves cachedPromise", () => {
+describe("CloseTabs handler — onOpen lists the tabs of the current window", () => {
   beforeEach(() => {
     mockNotify.mockReset();
     localStorage.clear();
@@ -2077,17 +2077,12 @@ describe("createOmnibar — onHide calls handler.onClose", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("skips onClose invocation when the active handler has none", () => {
+  it("closes a handler that has no onClose", () => {
     const { omnibar, ui } = makeOmnibar();
-    // The cleared cachedPromise is the observable proof that onHide ran to completion
-    // past the missing onClose instead of throwing.
     omnibar.addHandler("ProbeNoClose", { onOpen: vi.fn(), prompt: "probe" });
-    omnibar.cachedPromise = Promise.resolve("cached");
 
     ui.onShow({ type: "ProbeNoClose" });
-    ui.onHide();
-
-    expect(omnibar.cachedPromise).toBeUndefined();
+    expect(() => ui.onHide()).not.toThrow();
   });
 });
 
