@@ -84,6 +84,21 @@ function makeCtx() {
   return { clipboard, insert, normal, hints, visual, front };
 }
 
+/**
+ * Creates the API and returns a function that sends it a snippet's request.
+ *
+ * Dispatching on the document instead would reach the listeners of every API created by the other
+ * tests, and the first of them removes the action from the shared detail.
+ */
+function createSnippetRequest(ctx: ReturnType<typeof makeCtx>, engineEnv: EngineEnv = env) {
+  const add = vi.spyOn(document, "addEventListener");
+  createAPI(ctx as any, engineEnv);
+  const listener = add.mock.calls.find(([type]) => type === "surfingkeys:api")?.[1];
+  add.mockRestore();
+  return (detail: unknown[]) =>
+    (listener as EventListener)(new CustomEvent("surfingkeys:api", { detail }));
+}
+
 describe("createAPI mapkey", () => {
   it("adds the encoded key to normal.mappings with the supplied annotation", () => {
     const ctx = makeCtx();
@@ -692,6 +707,17 @@ describe("createAPI searchSelectedWith", () => {
     );
 
     vi.restoreAllMocks();
+  });
+});
+
+describe("createAPI tabOpenLink", () => {
+  it("opens the links a snippet asks for", () => {
+    const tabOpenLink = vi.fn();
+    const requestFromSnippet = createSnippetRequest(makeCtx(), { ...env, tabOpenLink });
+
+    requestFromSnippet(["tabOpenLink", ["https://a.example", "https://b.example"], 1]);
+
+    expect(tabOpenLink).toHaveBeenCalledWith(["https://a.example", "https://b.example"], 1);
   });
 });
 

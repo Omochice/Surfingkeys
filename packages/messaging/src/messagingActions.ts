@@ -3,6 +3,7 @@ import { reportError } from "@sk/core/report";
 
 import { notify, request } from "./runtime";
 
+/** Lists the URLs in newline-separated text, an array of URLs or anchor elements. */
 function toUrls(links: string | string[] | NodeList): string[] {
   let urls: string[];
   if (Array.isArray(links)) {
@@ -69,4 +70,4 @@ function httpRequest<R = unknown>(
   request<R>("request", args).then(onSuccess, reportError);
 }
 
-export { httpRequest, tabOpenLink };
+export { httpRequest, tabOpenLink, toUrls };

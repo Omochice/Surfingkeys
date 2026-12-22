@@ -10,7 +10,7 @@ import {
   showBanner,
   showPopup,
 } from "@sk/core/utils";
-import { httpRequest, tabOpenLink } from "@sk/messaging/messagingActions";
+import { httpRequest, toUrls } from "@sk/messaging/messagingActions";
 import { notify, request } from "@sk/messaging/runtime";
 
 import type {
@@ -263,7 +263,11 @@ const api = {
   searchSelectedWith: (searchUrl: string, options?: SearchSelectedWithOptions) => {
     dispatchSKEvent("api", ["searchSelectedWith", searchUrl, options]);
   },
-  tabOpenLink,
+  // Opening the links from here would send the confirmation dialog a callback, which cannot be
+  // cloned into the content script's world, so neither the dialog nor the links would appear.
+  tabOpenLink: (str: string | string[] | NodeList, simultaneousness?: number) => {
+    dispatchSKEvent("api", ["tabOpenLink", toUrls(str), simultaneousness]);
+  },
   Clipboard: {
     write: (text: string) => {
       dispatchSKEvent("api", ["clipboard:write", text]);

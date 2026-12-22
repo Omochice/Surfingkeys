@@ -588,6 +588,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     vunmap,
     removeSearchAlias,
     searchSelectedWith,
+    tabOpenLink,
     "clipboard:write": clipboard.write,
     "clipboard:read": () => {
       clipboard.read((resp) => {

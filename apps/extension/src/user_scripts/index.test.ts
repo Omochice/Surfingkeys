@@ -372,6 +372,32 @@ describe("removeSearchAlias (via api returned by factory)", () => {
   });
 });
 
+describe("tabOpenLink (via api returned by factory)", () => {
+  it("hands the links to the content script in a form that can cross worlds", () => {
+    let apiEvents: CustomEvent[] = [];
+    const frontEvents = captureEvents("surfingkeys:front", () => {
+      apiEvents = captureEvents("surfingkeys:api", () => {
+        capturedApi.tabOpenLink("https://a.example\n\nhttps://b.example", 1);
+      });
+    });
+
+    expect([...frontEvents, ...apiEvents].map((e) => structuredClone(e.detail) as unknown)).toEqual(
+      [["tabOpenLink", ["https://a.example", "https://b.example"], 1]],
+    );
+  });
+
+  it("sends the URLs of anchor elements", () => {
+    const container = document.createElement("div");
+    container.innerHTML = '<a href="https://a.example/"></a><a href="https://b.example/"></a>';
+
+    const [event] = captureEvents("surfingkeys:api", () => {
+      capturedApi.tabOpenLink(container.querySelectorAll("a"));
+    });
+
+    expect(event?.detail[1]).toEqual(["https://a.example/", "https://b.example/"]);
+  });
+});
+
 describe("Clipboard.write (via api returned by factory)", () => {
   it("dispatches a surfingkeys:api event with ['clipboard:write', text]", () => {
     const events = captureEvents("surfingkeys:api", () => {
