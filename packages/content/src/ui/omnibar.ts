@@ -4,8 +4,6 @@ import { attachFaviconToImgSrc } from "@sk/adapter/platform-utils";
 import { decodeError, unwrapOr } from "@sk/common/result";
 import { filterByTitleOrUrl, regexFromString } from "@sk/common/utils";
 import { conf, getCaseSensitive } from "@sk/core/conf";
-import { debounce } from "@sk/core/debounce";
-import type { DebouncedFunction } from "@sk/core/debounce";
 import type { FeatureGroup } from "@sk/core/featureGroup";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { createKeymap } from "@sk/core/keymap";
@@ -36,6 +34,8 @@ import type { PromptValue } from "./components/Prompt";
 import { ResultList } from "./components/ResultList";
 import { ResultPage } from "./components/ResultPage";
 import { SearchInput } from "./components/SearchInput";
+import { debounce } from "./debounce";
+import type { DebouncedFunction } from "./debounce";
 import { buildFolderResult, buildOmnibarResult, orderItemsForDisplay } from "./omnibarResult";
 import type { OmnibarResult } from "./omnibarResult";
 
