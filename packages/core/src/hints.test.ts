@@ -296,7 +296,7 @@ function pressKey(key: string): { sk_stopPropagation?: boolean } {
   return event;
 }
 
-describe("createHints — mouseEvents attribute", () => {
+describe("createHints — mouse events on the picked element", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     // Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
@@ -334,6 +334,23 @@ describe("createHints — mouseEvents attribute", () => {
     await vi.runAllTimersAsync();
 
     expect(fired).toEqual(["mouseover"]);
+  });
+
+  it("holds Shift only for the capital label it was typed with", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const targets = [makeHintTarget(), makeHintTarget()];
+    const shiftKeys: boolean[] = [];
+    for (const target of targets) {
+      target.addEventListener("click", (event) => shiftKeys.push(event.shiftKey));
+    }
+
+    await hints.create(targets, hints.dispatchMouseClick, { multipleHits: true });
+    pressKey("A");
+    pressKey("s");
+    pressKey("<Esc>");
+    await vi.runAllTimersAsync();
+
+    expect(shiftKeys).toEqual([true, false]);
   });
 });
 

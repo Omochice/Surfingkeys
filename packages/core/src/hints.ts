@@ -572,6 +572,7 @@ div.hint-scrollable {
       }
       if (behaviours.multipleHits) {
         prefix = "";
+        shiftKey = false;
         refreshHints(hints, prefix);
       } else {
         hide();
