@@ -926,6 +926,12 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       const borderStyle = elm.style.borderStyle;
       elm.style.borderStyle = "none";
       dispatchSKEvent("front", ["toggleStatus", false]);
+      const restore = (): void => {
+        dispatchSKEvent("front", ["toggleStatus", true]);
+        elm.style.overflowY = overflowY;
+        elm.style.overflowX = overflowX;
+        elm.style.borderStyle = borderStyle;
+      };
 
       let destinationX = 0;
       let destinationY = 0;
@@ -962,6 +968,11 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       const ctx = canvas.getContext("2d")!;
 
       const img = document.createElement("img");
+      const shoot = (): void => {
+        request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
+          img.src = response.dataUrl;
+        }, reportError);
+      };
 
       img.onload = function () {
         ctx.drawImage(
@@ -977,11 +988,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         );
         if (lastScrollTop === elm.scrollTop) {
           if (lastScrollLeft === elm.scrollLeft) {
-            dispatchSKEvent("front", ["toggleStatus", true]);
+            restore();
             showPopup(`<img src='${canvas.toDataURL("image/png")}' />`);
-            elm.style.overflowY = overflowY;
-            elm.style.overflowX = overflowX;
-            elm.style.borderStyle = borderStyle;
           } else {
             lastScrollTop = -1;
             elm.scrollTop = 0;
@@ -989,30 +997,18 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
             lastScrollLeft = elm.scrollLeft;
             elm.scrollLeft = Math.min(elm.scrollLeft + viewportWidth, contentWidth - viewportWidth);
             destinationX = elm.scrollLeft * scale;
-            setTimeout(() => {
-              request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-                img.src = response.dataUrl;
-              }, reportError);
-            }, 1000);
+            setTimeout(shoot, 1000);
           }
         } else {
           lastScrollTop = elm.scrollTop;
           elm.scrollTop = Math.min(elm.scrollTop + viewportHeight, contentHeight - viewportHeight);
           destinationY = elm.scrollTop * scale;
-          setTimeout(() => {
-            request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-              img.src = response.dataUrl;
-            }, reportError);
-          }, 1000);
+          setTimeout(shoot, 1000);
         }
       };
 
       // wait 500 millisecond for keystrokes of Surfingkeys to hide
-      setTimeout(() => {
-        request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-          img.src = response.dataUrl;
-        }, reportError);
-      }, 500);
+      setTimeout(shoot, 500);
     }, reportError);
   };
 
