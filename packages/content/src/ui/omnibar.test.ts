@@ -2033,6 +2033,52 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
     expect(omnibar.results().map((r: any) => r.data.uid)).toEqual(["u1", "u2"]);
   });
 
+  describe("in a tab list", () => {
+    async function closeRow(type: string, row: number) {
+      const { omnibar, ui } = makeOmnibar();
+      let tabs = [1, 2, 3].map((id) => ({
+        id,
+        windowId: 1,
+        width: 800,
+        title: `Tab ${id}`,
+        url: `https://t${id}.com`,
+      }));
+      mockRequest.mockImplementation((action: any, args: any) => {
+        if (action === "getTabs") return Promise.resolve({ tabs });
+        if (action === "removeURL") {
+          tabs = tabs.filter((t) => args.uid !== `T1:${t.id}`);
+          return Promise.resolve({ response: "Done" });
+        }
+        return new Promise(() => {});
+      });
+      showUntilTestEnds(ui, { type });
+      await flush();
+      omnibar.focusItem(row);
+      getMappingByAnnotation(omnibar, "Delete focused item from bookmark or history")!();
+      await flush();
+      return omnibar;
+    }
+
+    it.each([
+      { type: "Tabs", row: 0, left: ["T1:2", "T1:3"] },
+      { type: "Tabs", row: 2, left: ["T1:1", "T1:2"] },
+      { type: "CloseTabs", row: 2, left: ["T1:1", "T1:2"] },
+    ])("keeps closed row $row out of $type on further typing", async ({ type, row, left }) => {
+      const omnibar = await closeRow(type, row);
+
+      omnibar.triggerInput();
+      await flush();
+
+      expect(omnibar.results().map((r) => r.data.uid)).toEqual(left);
+    });
+
+    it("focuses the new last row after closing the last one", async () => {
+      const omnibar = await closeRow("Tabs", 2);
+
+      expect(omnibar.focusedResult()?.data.uid).toBe("T1:2");
+    });
+  });
+
   it("keeps the results unchanged when the backend does not report Done", async () => {
     const { omnibar } = makeOmnibar();
     runtime.conf.focusFirstCandidate = true;

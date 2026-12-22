@@ -290,6 +290,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
           if (ret.response !== "Done") {
             return;
           }
+          handler.getResults?.();
           const remaining = results().slice();
           remaining.splice(idx, 1);
           setResults(remaining);
@@ -786,7 +787,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     showFolderFlag = showFolder;
     listResultPage();
     if (savedFocused !== -1) {
-      self.focusItem(savedFocused);
+      self.focusItem(Math.min(savedFocused, results().length - 1));
       savedFocused = -1;
     }
   };
@@ -1528,8 +1529,7 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
 
   // A locally-typed view of the shared cache slot so onInput reads typed tabs.
   let tabsPromise: Promise<TabItem[]> | undefined;
-  self.onOpen = () => {
-    self.prompt = "close tabs";
+  self.getResults = () => {
     tabsPromise = new Promise<TabItem[]>((resolve) => {
       request<{ tabs: { title?: string; url?: string }[] }>("getTabs", {
         queryInfo: { currentWindow: true },
@@ -1538,6 +1538,10 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
       }, reportError);
     });
     omnibar.cachedPromise = tabsPromise;
+  };
+  self.onOpen = () => {
+    self.prompt = "close tabs";
+    self.getResults?.();
     self.onInput?.();
   };
   self.onInput = () => {
