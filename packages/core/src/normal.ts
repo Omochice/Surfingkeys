@@ -91,6 +91,11 @@ function htmlScrollingElement(): HTMLElement | null {
   return el instanceof HTMLElement ? el : null;
 }
 
+function isDisabledElementActive(): boolean {
+  const pattern = conf.disabledOnActiveElementPattern;
+  return Boolean(pattern && document.activeElement?.matches(pattern));
+}
+
 function createDisabled(normal: NormalMode): DisabledMode {
   const mode = new ModeHandle("Disabled");
   mode.statusLine = "";
@@ -109,13 +114,7 @@ function createDisabled(normal: NormalMode): DisabledMode {
   mode.addEventListener("keydown", (event) => {
     event.sk_suppressed = true;
     const keyName = event.sk_keyName ?? "";
-    if (
-      self.activatedOnElement &&
-      !(
-        conf.disabledOnActiveElementPattern &&
-        document.activeElement?.matches(conf.disabledOnActiveElementPattern)
-      )
-    ) {
+    if (self.activatedOnElement && !isDisabledElementActive()) {
       normal.enable();
       self.activatedOnElement = false;
     } else if (isSpecialKeyOf("<Alt-s>", keyName)) {
@@ -410,10 +409,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       insert.exit();
     }
 
-    if (
-      conf.disabledOnActiveElementPattern &&
-      document.activeElement?.matches(conf.disabledOnActiveElementPattern)
-    ) {
+    if (isDisabledElementActive()) {
       setTimeout(() => {
         self.disable(true);
       }, 100);
