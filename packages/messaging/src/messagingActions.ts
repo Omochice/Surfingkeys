@@ -3,6 +3,20 @@ import { reportError } from "@sk/core/report";
 
 import { notify, request } from "./runtime";
 
+function toUrls(links: string | string[] | NodeList): string[] {
+  let urls: string[];
+  if (Array.isArray(links)) {
+    urls = links;
+  } else if (links instanceof NodeList) {
+    urls = Array.from(links)
+      .filter((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement)
+      .map((n) => n.href);
+  } else {
+    urls = links.trim().split("\n");
+  }
+  return urls.map((u) => u.trim()).filter((u) => u.length > 0);
+}
+
 /**
  * Open links in new tabs.
  *
@@ -15,18 +29,7 @@ import { notify, request } from "./runtime";
  *   be queued and opened later whenever a tab is closed. Default is `5`
  */
 function tabOpenLink(str: string | string[] | NodeList, simultaneousness: number = 5): void {
-  let urls: string[];
-  if (Array.isArray(str)) {
-    urls = str;
-  } else if (str instanceof NodeList) {
-    urls = Array.from(str)
-      .filter((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement)
-      .map((n) => n.href);
-  } else {
-    urls = str.trim().split("\n");
-  }
-
-  urls = urls.map((u) => u.trim()).filter((u) => u.length > 0);
+  const urls = toUrls(str);
 
   if (urls.length > simultaneousness) {
     dispatchSKEvent("front", [
