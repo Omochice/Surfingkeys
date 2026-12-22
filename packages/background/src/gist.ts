@@ -4,8 +4,6 @@ import * as v from "valibot";
 import type { MessageHandler } from "./messageHandler";
 import { request } from "./request";
 
-// GitHub gist API responses are external data; each parsed body is validated so
-// the fields consumed below carry real types instead of any.
 const gistListSchema = v.array(
   v.object({
     id: v.string(),
@@ -26,9 +24,8 @@ const editCommentSchema = v.object({ index: v.number(), content: v.string() });
 type GistCommentResult = { status: number; content?: string; error?: string };
 
 const Gist = (() => {
-  // A 200 response with an empty or malformed body still throws in JSON.parse,
-  // which would skip the settle that each helper relies on and re-hang the
-  // runtime sender. Treat an unparsable body the same as a request failure.
+  // JSON.parse throws on a 200 response with an empty or malformed body, which would bypass the
+  // failure payload each helper reports.
   const parseGist = (text: string): unknown => {
     try {
       return JSON.parse(text);
@@ -41,8 +38,8 @@ const Gist = (() => {
     const auth = { Authorization: "token " + token };
     const r = await request("https://api.github.com/gists", auth);
     if (Result.isFailure(r)) {
-      // Signal failure with an empty gist id so the awaiting handler still
-      // settles instead of leaving the runtime sender hung forever.
+      // An empty id reports the failure.
+      // Throwing would answer `{ error }` in place of the `{ gist }` payload.
       return "";
     }
     const gists = v.safeParse(gistListSchema, parseGist(r.value));
@@ -63,8 +60,6 @@ const Gist = (() => {
       auth,
       `{ "description": "${magicWord}", "public": false, "files": { "${magicWord}": { "content": "${magicWord}" } } }`,
     );
-    // Same hang trap as above: resolve with an empty gist id on failure
-    // (request error or unparsable body) so the sender never waits.
     const created = Result.isSuccess(r2)
       ? v.safeParse(createdGistSchema, parseGist(r2.value))
       : undefined;
@@ -78,23 +73,18 @@ const Gist = (() => {
     if (cachedToken === token && cachedGist !== "") {
       return cachedGist;
     }
-    // Token changed (or first call): the new gist may have a completely different
-    // comment set, so discard any comment IDs cached from the previous gist to
-    // prevent them being passed to the wrong gist's API endpoints.
+    // Comment ids cached for the previous gist would be sent to the new gist's endpoints.
     cachedComments = [];
     cachedToken = token;
-    // Clear cachedGist before awaiting the new gist id: otherwise a readComment/
-    // editComment that interleaves during the await would see the new token paired
-    // with the previous gist and hit the wrong gist. An empty gist makes those
-    // helpers fall back to their "initGist first" guard until the new id resolves.
+    // Keeping the old gist id during the await would let an interleaved readComment or editComment
+    // query the previous gist with the new token.
     cachedGist = "";
     cachedGist = await createOrFindGist(cachedToken, "cloudboard");
     return cachedGist;
   };
 
-  // The Gist comment helpers below always resolve, even on request failure: their result reaches
-  // the dispatcher unchanged, so a rejected promise would hang the runtime sender forever. Each
-  // forwards the failure through a payload shaped like its success path.
+  // The comment helpers resolve even when the request fails.
+  // Rejecting would answer with a bare `{ error }` that lacks the shape of the success payload.
   async function newComment(text: string): Promise<string> {
     const r = await request(
       `https://api.github.com/gists/${cachedGist}/comments`,
@@ -114,10 +104,8 @@ const Gist = (() => {
     if (!comment.success) {
       return { status: 1, error: "malformed gist comment response" };
     }
-    // The body is an external, user-editable gist comment, so a malformed
-    // percent-encoding (e.g. a lone "%") makes decodeURIComponent throw. An
-    // unhandled throw here would re-hang the runtime sender, so report it like
-    // any other malformed response instead.
+    // The comment body is user-editable, so a stray "%" makes decodeURIComponent throw.
+    // Letting that escape would drop the `status` every other malformed response reports.
     let content: string;
     try {
       content = decodeURIComponent(comment.output.body);

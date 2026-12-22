@@ -9,8 +9,6 @@ import { loadSession, saveSession } from "./session";
 import type { BackgroundConf } from "./settings";
 import { createTabHistory, tabHistoryStateSchema } from "./tabHistory";
 
-// Repeat-count actions carry `repeats` (injected by the content-script senders);
-// validate it rather than trusting the cross-process payload.
 const repeatsSchema = v.object({ repeats: v.optional(v.number()) });
 const reloadTabSchema = v.object({
   repeats: v.optional(v.number()),
@@ -463,7 +461,6 @@ export function createTabs(deps: TabsDeps): TabsUnit {
           return b.id !== senderTabId;
         });
         tabs = tabs.toSorted((x, y) => {
-          // Shift tabs without "last access" data to the end
           const a = x.lastAccessed ?? tabActivated[x.id ?? -1];
           const b = y.lastAccessed ?? tabActivated[y.id ?? -1];
 
@@ -693,8 +690,6 @@ export function createTabs(deps: TabsDeps): TabsUnit {
           (sender?.frameId !== 0 && chrome.runtime.getURL("frontend.html") === sender?.url) ||
           !sender?.tab
         ) {
-          // if current call was made from Omnibar, the sender.tab may be stale,
-          // as sender was bound when port was created.
           await openUrlInNewTab(await getActiveTab(), url, forwarded);
         } else {
           await openUrlInNewTab(sender.tab, url, forwarded);

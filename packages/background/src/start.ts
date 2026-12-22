@@ -13,15 +13,11 @@ import { loadSession } from "./session";
 import { createSettings, type BackgroundConf } from "./settings";
 import { createTabs } from "./tabs";
 
-// Every runtime message carries an `action` to dispatch on (set by the
-// content-script senders); `needResponse` flags whether the sender awaits.
 const messageEnvelopeSchema = v.object({
   action: v.string(),
   needResponse: v.optional(v.boolean()),
 });
 
-// Request payloads for the standalone background handlers cross the
-// chrome.runtime boundary, so each is validated before its fields are used.
 const setIconSchema = v.object({ status: v.optional(v.string()) });
 const requestSchema = v.object({
   url: v.string(),
@@ -109,9 +105,7 @@ function start(browser: BrowserAdapter, extraHandlers?: Record<string, MessageHa
       return undefined;
     }
     const result = handler(rawMessage, sender, sendResponse);
-    // Asynchronous handlers resolve to the response value; bridge it to
-    // sendResponse and keep the channel open, settling even on rejection so a
-    // throwing handler never hangs the sender.
+    // Leaving a rejection unanswered would hang the sender.
     if (result instanceof Promise) {
       if (!envelope.output.needResponse) {
         void result.catch(() => {});
@@ -195,11 +189,9 @@ function start(browser: BrowserAdapter, extraHandlers?: Record<string, MessageHa
         return await new Promise<string | ArrayBuffer | null>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = (e) => resolve(e.target!.result);
-          // `readAsDataURL` reports failures via `onerror`/`onabort`. Without
-          // rejecting here the promise (and the awaiting `Result.try`) would
-          // stay pending forever, hanging the background response and leaking.
-          // `fr.error` is null on abort and may be null on error, so fall back
-          // to an Error rather than rejecting with null.
+          // Without the `onerror` and `onabort` handlers this promise would stay pending forever,
+          // hanging the response.
+          // `reader.error` may be null, so rejecting with it alone would lose the reason.
           reader.onerror = () =>
             reject(reader.error ?? new Error("FileReader failed to read blob"));
           reader.onabort = () => reject(reader.error ?? new Error("FileReader read aborted"));
