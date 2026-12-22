@@ -4,6 +4,7 @@ import { userCodeError } from "@sk/common/result";
 import type createAPI from "@sk/core/api";
 import type { StoredSettings } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
+import KeyboardUtils from "@sk/core/keyboardUtils";
 import { showModeStatus } from "@sk/core/mode";
 import type createNormal from "@sk/core/normal";
 import { reportError } from "@sk/core/report";
@@ -23,6 +24,7 @@ export function applyBasicMappings(
   normal: Normal,
   mappings: Record<string, string>,
 ): void {
+  const { encodeKeystroke } = KeyboardUtils;
   const originKeys = new Set(Object.keys(mappings));
   const originMappings: Record<string, TrieMeta> = {};
   for (const originKey in mappings) {
@@ -33,17 +35,17 @@ export function applyBasicMappings(
     // The new key is itself an original key that will be overridden later, so its
     // meta must be saved before the current map loses it (the `a` in the example).
     if (originKeys.has(newKey)) {
-      const target = normal.mappings.find(newKey);
+      const target = normal.mappings.find(encodeKeystroke(newKey));
       if (target?.meta) {
         originMappings[newKey] = target.meta;
       }
     }
     if (newKey === "") {
-      normal.mappings.remove(originKey);
+      normal.mappings.remove(encodeKeystroke(originKey));
     } else if (Object.hasOwn(originMappings, originKey)) {
       const meta = originMappings[originKey];
       if (meta != null) {
-        normal.mappings.add(newKey, meta);
+        normal.mappings.add(encodeKeystroke(newKey), meta);
       }
     } else {
       api.map(newKey, originKey);

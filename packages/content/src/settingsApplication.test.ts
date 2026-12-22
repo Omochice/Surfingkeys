@@ -1,4 +1,6 @@
+import KeyboardUtils from "@sk/core/keyboardUtils";
 import Trie from "@sk/core/trie";
+import { mapInMode } from "@sk/core/utils";
 import { runtime } from "@sk/messaging/runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +25,27 @@ function makeFakeNormal(trie = new Trie()): FakeNormal {
     disable: vi.fn(),
     enable: vi.fn(),
     startLurk: vi.fn(() => "lurking"),
+  };
+}
+
+function makeMappedModes(keys: string[]): {
+  api: FakeApi;
+  normal: FakeNormal;
+  actionOf: (key: string) => unknown;
+} {
+  const trie = new Trie();
+  for (const key of keys) {
+    trie.add(KeyboardUtils.encodeKeystroke(key), { annotation: `action of ${key}` });
+  }
+  const normal = makeFakeNormal(trie);
+  const api = makeFakeApi();
+  api.map.mockImplementation((newKeystroke: string, oldKeystroke: string) => {
+    mapInMode(normal, { newKeystroke, oldKeystroke }, true);
+  });
+  return {
+    api,
+    normal,
+    actionOf: (key) => trie.find(KeyboardUtils.encodeKeystroke(key))?.meta?.annotation,
   };
 }
 
@@ -93,6 +116,23 @@ describe("applyBasicMappings", () => {
 
     expect(trie.find("j")).toBeUndefined();
     expect(api.map).not.toHaveBeenCalled();
+  });
+
+  it("disables a key written with a modifier", () => {
+    const { api, normal, actionOf } = makeMappedModes(["<Ctrl-6>"]);
+
+    applyBasicMappings(api, normal, { "<Ctrl-6>": "" });
+
+    expect(actionOf("<Ctrl-6>")).toBeUndefined();
+  });
+
+  it("swaps a plain key with a key written with a modifier", () => {
+    const { api, normal, actionOf } = makeMappedModes(["d", "<Ctrl-6>"]);
+
+    applyBasicMappings(api, normal, { d: "<Ctrl-6>", "<Ctrl-6>": "d" });
+
+    expect(actionOf("d")).toBe("action of <Ctrl-6>");
+    expect(actionOf("<Ctrl-6>")).toBe("action of d");
   });
 
   it("handles a swap by preserving the meta of the key that would be overwritten", () => {
