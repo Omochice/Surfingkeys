@@ -8,7 +8,6 @@ import { createKeymap } from "./keymap";
 import { ModeHandle, showModeStatus } from "./mode";
 import { isSpecialKeyOf } from "./specialKeys";
 import Trie from "./trie";
-import type { TrieMeta } from "./trie";
 import type { BoundaryPoint } from "./utils";
 import {
   actionWithSelectionPreserved,
@@ -104,6 +103,13 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
         showModeStatus();
         seekDirection = 0;
       }
+    } else if (yankPending && keyName.length) {
+      event.sk_stopPropagation = true;
+      event.sk_suppressed = true;
+      if (!isSpecialKeyOf("<Esc>", keyName)) {
+        yankUnit(keyName);
+      }
+      onStateChange();
     } else if (keyName.length) {
       keymap.handleKey(event);
       if (event.sk_stopPropagation) {
@@ -351,19 +357,21 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       self.toggle();
     }
   }
-  const yankFunctions: Array<Omit<TrieMeta, "word">> = [
-    {},
-    {
-      annotation: "Yank a word(w) or line(l) or sentence(s) or paragraph(p)",
-      group: "visualMode",
-      code: yankUnit,
+  mappings.add("y", {
+    annotation: "Copy selected text, or yank a word(w) or line(l) or sentence(s) or paragraph(p)",
+    group: "visualMode",
+    stopPropagation: () => state !== 0,
+    // Taking the unit as a parameter would make y wait for another key in Range as well.
+    code: () => {
+      if (state === 2) {
+        yankSelection();
+      } else if (state === 1) {
+        mode.statusLine = mode.name + " - " + status[state] + " - yank";
+        showModeStatus();
+        yankPending = true;
+      }
     },
-    {
-      annotation: "Copy selected text",
-      group: "visualMode",
-      code: yankSelection,
-    },
-  ];
+  });
   mappings.add("*", {
     annotation: "Search word under the cursor",
     group: "visualMode",
@@ -514,6 +522,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   cursor.className = "surfingkeys_cursor";
   cursor.style.zIndex = "2147483299";
 
+  let yankPending = false;
   let seekDirection = 0;
   let lastF: [number, string] | null = null;
 
@@ -727,10 +736,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   function onStateChange(): void {
-    const yankFn = yankFunctions[state];
-    if (yankFn != null) {
-      mappings.add("y", yankFn);
-    }
+    yankPending = false;
     mode.statusLine = mode.name + " - " + (status[state] ?? "");
     showModeStatus();
   }

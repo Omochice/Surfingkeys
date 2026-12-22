@@ -702,20 +702,104 @@ describe("createVisual — restore()", () => {
   });
 });
 
-describe("createVisual — 'y' mapping is registered after state change", () => {
-  it("'y' has no code in the initial state=0 (yankFunctions[0] is empty)", () => {
-    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
-    // In state=0, yankFunctions[0] = {} which has no code. The mapping may
-    // exist but code should be undefined.
-    const yNode = visual.mappings.find("y");
-    expect(yNode?.meta?.code).toBeUndefined();
+describe("createVisual — 'y' mapping", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document.getSelection()!, "modify");
+    document.body.replaceChildren();
   });
 
-  it("'y' has a code function after entering state=1 (Caret)", () => {
+  it("keeps a user's replacement when the state changes", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
-    visual.onEnter!(); // advances to state=1, onStateChange adds yankFunctions[1]
-    const yNode = visual.mappings.find("y");
-    expect(yNode?.meta?.code).toBeTypeOf("function");
+    const replacement = vi.fn();
+    visual.mappings.remove("y");
+    visual.mappings.add("y", { code: () => replacement() });
+    visual.onEnter!();
+
+    fireEvent(visual, "keydown", { sk_keyName: "y" });
+
+    expect(replacement).toHaveBeenCalledOnce();
+  });
+
+  it("stays unmapped when the state changes", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.mappings.remove("y");
+    visual.onEnter!();
+
+    expect(visual.mappings.find("y")).toBeUndefined();
+  });
+
+  it("can be aliased before visual mode is entered", () => {
+    const clipboard = makeClipboard();
+    const visual = createVisual(clipboard, makeHints(), makeEnv());
+    mapInMode(visual, { newKeystroke: "Y", oldKeystroke: "y" }, false);
+    enterRange(visual);
+    document.body.textContent = "hello world";
+    document
+      .getSelection()!
+      .setBaseAndExtent(document.body.firstChild!, 0, document.body.firstChild!, 5);
+
+    fireEvent(visual, "keydown", { sk_keyName: "Y" });
+
+    expect(clipboard.write).toHaveBeenCalledWith("hello");
+  });
+
+  it("is left to the other modes once a click cleared the selection", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.onEnter!();
+    document.getSelection()!.removeAllRanges();
+    fireEvent(visual, "click");
+
+    const event = fireEvent(visual, "keydown", { sk_keyName: "y" });
+
+    expect(event.sk_stopPropagation).toBeFalsy();
+    expect(event.sk_suppressed).toBeFalsy();
+  });
+
+  function typeInCaret(...keys: string[]) {
+    document.body.textContent = "hello world";
+    const selection = document.getSelection()!;
+    selection.setPosition(document.body.firstChild, 0);
+    // jsdom does not implement Selection.modify.
+    selection.modify = vi.fn(() => selection.extend(document.body.firstChild!, 5));
+    const clipboard = makeClipboard();
+    const visual = createVisual(clipboard, makeHints(), makeEnv());
+    visual.onEnter!();
+    const statusLines = keys.map((key) => {
+      const event = fireEvent(visual, "keydown", { sk_keyName: key });
+      expect(event.sk_suppressed).toBe(true);
+      return visual.statusLine;
+    });
+    return { clipboard, modify: selection.modify, statusLines };
+  }
+
+  it("waits in Caret for the unit to copy", () => {
+    const { clipboard, modify, statusLines } = typeInCaret("y", "w");
+
+    expect(modify).toHaveBeenCalledExactlyOnceWith("extend", "forward", "word");
+    expect(clipboard.write).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(statusLines).toEqual(["Visual - Caret - yank", "Visual - Caret"]);
+  });
+
+  it("is no longer pending once a click changed the state", () => {
+    const clipboard = makeClipboard();
+    const visual = createVisual(clipboard, makeHints(), makeEnv());
+    const selection = document.getSelection()!;
+    selection.modify = vi.fn();
+    visual.onEnter!();
+    fireEvent(visual, "keydown", { sk_keyName: "y" });
+    selection.removeAllRanges();
+    fireEvent(visual, "click");
+
+    fireEvent(visual, "keydown", { sk_keyName: "w" });
+
+    expect(clipboard.write).not.toHaveBeenCalled();
+  });
+
+  it("is cancelled in Caret by <Esc>", () => {
+    const { clipboard, statusLines } = typeInCaret("y", KeyboardUtils.encodeKeystroke("<Esc>"));
+
+    expect(clipboard.write).not.toHaveBeenCalled();
+    expect(statusLines.at(-1)).toBe("Visual - Caret");
   });
 
   it("'y' in state=2 (Range) has a code function that writes selection to clipboard", () => {
