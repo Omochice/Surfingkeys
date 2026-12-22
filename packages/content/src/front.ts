@@ -1,4 +1,3 @@
-import { isInUIFrame } from "@sk/adapter/platform-utils";
 import { markSurfingKeysElement } from "@sk/core/domFlags";
 import { dispatchSKEvent } from "@sk/core/events";
 import { showModeStatus } from "@sk/core/mode";
@@ -11,7 +10,6 @@ import {
   getDocumentOrigin,
   initSKFunctionListener,
   regExpReplacer,
-  requireElement,
 } from "@sk/core/utils";
 import { tabOpenLink } from "@sk/messaging/messagingActions";
 import { notify, runtime } from "@sk/messaging/runtime";
@@ -327,8 +325,6 @@ function createFront({ insert, normal, visual }: FrontDeps) {
   };
 
   let inlineQuery = false;
-  // Called as both (result) and (pos, result) across the messaging paths.
-  let inlineQueryResult: ((...args: unknown[]) => void) | undefined;
   self.performInlineQuery = (
     query: string,
     pos: QueryPos,
@@ -370,20 +366,6 @@ function createFront({ insert, normal, visual }: FrontDeps) {
         showQueryResult(pos, res);
       };
       dispatchSKEvent("user", ["performInlineQuery", query, callbackId]);
-    } else if (isInUIFrame()) {
-      inlineQueryResult = (result) => {
-        showQueryResult(pos, result);
-      };
-      requireElement<HTMLIFrameElement>("#proxyFrame").contentWindow!.postMessage(
-        {
-          surfingkeysContentData: {
-            action: "performInlineQuery",
-            pos: pos,
-            query: query,
-          },
-        },
-        "*",
-      );
     } else {
       tabOpenLink("https://github.com/brookhong/Surfingkeys/wiki/Register-inline-query");
       hidePopup();
@@ -735,8 +717,6 @@ function createFront({ insert, normal, visual }: FrontDeps) {
             );
           },
         );
-      } else if (message.action === "performInlineQueryResult") {
-        inlineQueryResult?.(message.pos, message.result);
       } else if (message.action === "frontendDestroyed") {
         frontendPromise = undefined;
       } else if (frontActive) {
