@@ -774,7 +774,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         break;
       }
       case "bottom": {
-        helpers.skScrollBy(scrollNode.scrollLeft, scrollNode.scrollHeight - scrollNode.scrollTop);
+        helpers.skScrollBy(0, scrollNode.scrollHeight - scrollNode.scrollTop);
         break;
       }
       case "left": {

@@ -1679,12 +1679,12 @@ describe("createNormal scroll — bottom and rightmost scroll types", () => {
     Reflect.deleteProperty(document.documentElement, "scrollLeft");
   });
 
-  it("bottom scrolls to scrollHeight minus scrollTop (bringing element to bottom)", () => {
+  it("bottom scrolls to scrollHeight minus scrollTop and keeps the horizontal position", () => {
     const normal = createNormal(insertStub, env);
 
     normal.scroll("bottom");
 
-    expect(scrollBy).toHaveBeenCalledWith({ behavior: "instant", left: 50, top: 1900 });
+    expect(scrollBy).toHaveBeenCalledWith({ behavior: "instant", left: 0, top: 1900 });
   });
 
   it("rightmost scrolls right by scrollWidth minus scrollLeft minus viewport width plus 20", () => {
