@@ -1,9 +1,11 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { EngineEnv } from "./engineEnv";
+import { dispatchSKEvent } from "./events";
 import createHints from "./hints";
 import { getCurrentMode, initModeHub, releaseBufferedKeyEvents } from "./mode";
+import { initSKFunctionListener } from "./utils";
 
 function makeInsert() {
   return { enter: vi.fn(), exit: vi.fn() };
@@ -322,6 +324,60 @@ describe("createHints — mouseEvents attribute", () => {
     await vi.runAllTimersAsync();
 
     expect(fired).toEqual(["mouseover"]);
+  });
+});
+
+describe("createHints — events targeting an element in an open shadow root", () => {
+  beforeEach(() => {
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function makeShadowTarget(): HTMLElement {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const target = makeHintTarget();
+    host.attachShadow({ mode: "open" }).append(target);
+    return target;
+  }
+
+  function listenAsSnippet(handlers: Parameters<typeof initSKFunctionListener>[1]): void {
+    const add = vi.spyOn(document, "addEventListener");
+    initSKFunctionListener("user", handlers, true);
+    const registrations = add.mock.calls.slice();
+    add.mockRestore();
+    onTestFinished(() => {
+      for (const registration of registrations) {
+        document.removeEventListener(...registration);
+      }
+    });
+  }
+
+  it("reports the picked element to a snippet callback", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const target = makeShadowTarget();
+    const onHintClicked = vi.fn();
+    listenAsSnippet({ onHintClicked });
+
+    await hints.create([target, makeHintTarget()], null);
+    hints.feedkeys("a");
+    await vi.waitFor(() => expect(getCurrentMode()).toBeUndefined());
+
+    expect(onHintClicked).toHaveBeenCalledWith(false, target);
+  });
+
+  it("focuses the editable element a snippet dispatches a mouse click on", () => {
+    createHints(makeInsert(), makeNormal(), makeClipboard());
+    const input = document.createElement("input");
+    makeShadowTarget().replaceWith(input);
+
+    dispatchSKEvent("hints", ["dispatchMouseClick"], input);
+
+    expect(input.matches(":focus")).toBe(true);
   });
 });
 

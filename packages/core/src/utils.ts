@@ -277,7 +277,8 @@ function initSKFunctionListener(
       const args: unknown[] = evt.detail;
       const functionKey = args.shift();
       if (capture) {
-        const target = evt.target;
+        // evt.target would be the shadow host for an element inside a shadow root.
+        const target = evt.composedPath()[0];
         const first = args[0];
         if (args.length > 0 && Array.isArray(first) && first[0] === "__EVENT_TARGET__") {
           // the sentinel marks where the sender wanted evt.target restored into its args
