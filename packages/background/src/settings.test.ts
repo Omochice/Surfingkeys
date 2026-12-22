@@ -1025,6 +1025,30 @@ describe("createSettings — getSettings with null key", () => {
       expect.objectContaining({ settings: expect.objectContaining({ theme: "dark" }) }),
     );
   });
+
+  it("enables messaging in the user-script world before registering the stored snippet", async () => {
+    const calls: unknown[] = [];
+    g.chrome.userScripts = {
+      configureWorld: async (properties: { messaging?: boolean }) => {
+        calls.push(["configureWorld", properties.messaging]);
+      },
+      getScripts: vi.fn().mockResolvedValue([]),
+      register: async () => {
+        calls.push("register");
+      },
+    };
+    const { unit } = makeUnit({
+      browser: {
+        loadRawSettings: vi.fn().mockResolvedValue({ showAdvanced: true, snippets: "SNIP" }),
+      },
+    });
+
+    const getSettings = unit.handlers["getSettings"];
+    expectDefined(getSettings);
+    await getSettings({ key: null }, {}, vi.fn());
+
+    expect(calls).toEqual([["configureWorld", true], "register"]);
+  });
 });
 
 describe("createSettings — getSettings when user-script registration fails", () => {

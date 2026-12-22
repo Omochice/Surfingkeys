@@ -273,6 +273,10 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
         }
         await chrome.userScripts.unregister({ ids: [userScriptId] });
       }
+      await chrome.userScripts.configureWorld({
+        csp: "script-src 'self' 'unsafe-eval'",
+        messaging: true,
+      });
       await chrome.userScripts.register([script]);
     } else {
       const r = await chrome.userScripts.getScripts({ ids: [userScriptId] });
@@ -475,17 +479,11 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
         }
         return { error };
       }
-      if (settings["showAdvanced"] && isMV3) {
-        if (!isUserScriptsAvailable()) {
-          return {
-            error:
-              "Advanced mode is only available when Developer mode is turned on from chrome://extensions/.",
-          };
-        }
-        chrome.userScripts.configureWorld({
-          csp: "script-src 'self' 'unsafe-eval'",
-          messaging: true,
-        });
+      if (settings["showAdvanced"] && isMV3 && !isUserScriptsAvailable()) {
+        return {
+          error:
+            "Advanced mode is only available when Developer mode is turned on from chrome://extensions/.",
+        };
       }
       await updateAndPostSettings(settings);
       if (
