@@ -30,6 +30,7 @@ const keysNeedKeyupSuppressed: number[] = [];
 let settingsReady = true;
 let bufferedKeyEvents: { name: "keydown" | "keyup"; event: StackEvent }[] = [];
 let bufferReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+const keydownHeldBack = new Map<number, boolean>();
 
 // Safety net: release the buffer even if userSettingsApplied never arrives (e.g. the background
 // never responds), so keys can never be held indefinitely.
@@ -49,7 +50,11 @@ const listenedEvents: Record<string, (event: StackEvent) => void> = {
       dispatchSKEvent("iframeBoot");
     }
     if (!settingsReady) {
-      if (!isTyping(event)) {
+      const keyCode = event.keyCode ?? -1;
+      const typing = isTyping(event);
+      // Letting the last keydown decide would release a held-back key that repeats into an input.
+      keydownHeldBack.set(keyCode, !typing || keydownHeldBack.get(keyCode) === true);
+      if (!typing) {
         bufferKeyEvent("keydown", event);
       }
       return;
@@ -58,7 +63,12 @@ const listenedEvents: Record<string, (event: StackEvent) => void> = {
   },
   keyup: (event) => {
     if (!settingsReady) {
-      if (!isTyping(event)) {
+      const keyCode = event.keyCode ?? -1;
+      // Judging a keyup by its own target would replay a keydown that never ends when the focus
+      // moves into an input in between.
+      const heldBack = keydownHeldBack.get(keyCode) ?? !isTyping(event);
+      keydownHeldBack.delete(keyCode);
+      if (heldBack) {
         bufferKeyEvent("keyup", event);
       }
       return;
@@ -153,6 +163,7 @@ export function releaseBufferedKeyEvents(): void {
  * userSettingsApplied event or the safety timeout.
  */
 export function beginBufferingKeyEvents(): void {
+  keydownHeldBack.clear();
   settingsReady = false;
   bufferedKeyEvents = [];
   document.addEventListener("surfingkeys:userSettingsApplied", releaseBufferedKeyEvents, {

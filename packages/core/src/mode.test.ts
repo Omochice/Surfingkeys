@@ -501,6 +501,81 @@ describe("key buffering before user settings are applied", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  describe("when the focus moves while a key is down", () => {
+    let input: HTMLInputElement;
+    let replayed: string[];
+
+    beforeEach(() => {
+      initModeHub(makeTestEnv());
+      beginBufferingKeyEvents();
+      replayed = [];
+      const mode = new ModeHandle("Normal");
+      for (const name of ["keydown", "keyup"]) {
+        mode.addEventListener(name, (event) => {
+          replayed.push(`${name} ${event.keyCode}`);
+        });
+      }
+      mode.enter(1);
+      input = document.createElement("input");
+      document.body.append(input);
+    });
+
+    afterEach(() => {
+      input.remove();
+      releaseBufferedKeyEvents();
+    });
+
+    /** Dispatch a key event and tell whether it was held back from the page. */
+    function press(name: "keydown" | "keyup", keyCode: number, target: HTMLElement): boolean {
+      const event = new KeyboardEvent(name, { keyCode, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    it("holds back the keyup of a held-back keydown even if an input has the focus", () => {
+      press("keydown", 74, document.body);
+
+      expect(press("keyup", 74, input)).toBe(true);
+
+      releaseBufferedKeyEvents();
+      expect(replayed).toEqual(["keydown 74", "keyup 74"]);
+    });
+
+    it("holds back the keyup when the held key has repeated into the input", () => {
+      press("keydown", 74, document.body);
+
+      expect(press("keydown", 74, input)).toBe(false);
+      expect(press("keyup", 74, input)).toBe(true);
+
+      releaseBufferedKeyEvents();
+      expect(replayed).toEqual(["keydown 74", "keyup 74"]);
+    });
+
+    it("leaves other keys typed into the input to the page", () => {
+      press("keydown", 74, document.body);
+
+      expect(press("keydown", 75, input)).toBe(false);
+      expect(press("keyup", 75, input)).toBe(false);
+    });
+
+    it("leaves the key to the page again once its held-back press has ended", () => {
+      press("keydown", 74, document.body);
+      press("keyup", 74, input);
+
+      expect(press("keydown", 74, input)).toBe(false);
+      expect(press("keyup", 74, input)).toBe(false);
+    });
+
+    it("leaves the keyup of a key typed into an input to the page after the input loses focus", () => {
+      press("keydown", 74, input);
+
+      expect(press("keyup", 74, document.body)).toBe(false);
+
+      releaseBufferedKeyEvents();
+      expect(replayed).toEqual([]);
+    });
+  });
+
   it("buffers a keydown aimed at an editable body while editableBodyCare is on", () => {
     const savedCare = conf.editableBodyCare;
     conf.editableBodyCare = true;
