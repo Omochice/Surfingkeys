@@ -534,7 +534,7 @@ describe("createFront SKEvent front channel — removeMapkey", () => {
   });
 });
 
-describe("createFront applySettingsFromSnippets — enableEmojiInsertion propagates to insert", () => {
+describe("createFront applySettingsFromSnippets", () => {
   let savedEmoji: boolean;
 
   beforeEach(() => {
@@ -544,6 +544,7 @@ describe("createFront applySettingsFromSnippets — enableEmojiInsertion propaga
 
   afterEach(() => {
     runtime.conf.enableEmojiInsertion = savedEmoji;
+    vi.restoreAllMocks();
   });
 
   it("calls insert.enableEmojiInsertion when the snippet enables it", () => {
@@ -597,6 +598,15 @@ describe("createFront applySettingsFromSnippets — report to the background", (
 
     expect(reportsOf({})).toEqual([]);
     expect(reportsOf({ showTabIndices: true })).toEqual([]);
+  });
+
+  it("sends the background only the settings that are not conf keys", () => {
+    const userSettings = { enableEmojiInsertion: false, theme: "body { color: red; }" };
+
+    expect(reportsOf(userSettings)).toEqual([
+      expect.objectContaining({ settings: { theme: "body { color: red; }" } }),
+    ]);
+    expect(userSettings).toHaveProperty("enableEmojiInsertion", false);
   });
 });
 

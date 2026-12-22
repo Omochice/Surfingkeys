@@ -1,7 +1,7 @@
 /**
- * The live settings bag. User settings are merged in by copying only keys that already exist here,
- * so a new setting must be added both to this type and to the defaults below; the absent index
- * signature is deliberate, making an unknown `conf.foo` a type error rather than silently `any`.
+ * The live settings bag. {@link mergeConf} copies only keys that already exist here, so a new
+ * setting must be added both to this type and to the defaults below; the absent index signature is
+ * deliberate, making an unknown `conf.foo` a type error rather than silently `any`.
  */
 type RuntimeConf = {
   lastKeys: string[];
@@ -141,4 +141,18 @@ function getCaseSensitive(query: string): boolean {
   return conf.caseSensitive || (conf.smartCase && /[A-Z]/.test(query));
 }
 
-export { conf, getCaseSensitive };
+/** Copies the settings that name a conf key onto `conf` and returns the remaining ones. */
+function mergeConf(settings: Record<string, unknown>): Record<string, unknown> {
+  const target: Record<string, unknown> = conf;
+  const rest: Record<string, unknown> = {};
+  for (const key in settings) {
+    if (Object.hasOwn(conf, key)) {
+      target[key] = settings[key];
+    } else {
+      rest[key] = settings[key];
+    }
+  }
+  return rest;
+}
+
+export { conf, getCaseSensitive, mergeConf };

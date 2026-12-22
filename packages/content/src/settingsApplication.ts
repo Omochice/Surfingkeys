@@ -1,5 +1,5 @@
 import type createAPI from "@sk/core/api";
-import type { StoredSettings } from "@sk/core/conf";
+import { mergeConf, type StoredSettings } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { showModeStatus } from "@sk/core/mode";
@@ -128,12 +128,7 @@ function applyRuntimeConf(normal: Normal): Promise<void> {
  * under all of them, a pending snippet's included.
  */
 export function applySettings(api: Api, normal: Normal, stored: StoredSettings): Promise<void> {
-  const conf: Record<string, unknown> = runtime.conf;
-  for (const k in stored) {
-    if (Object.hasOwn(runtime.conf, k)) {
-      conf[k] = stored[k];
-    }
-  }
+  mergeConf(stored);
   if ("findHistory" in stored) {
     // Guard against a non-array findHistory from malformed stored settings.
     const findHistory = Array.isArray(stored.findHistory) ? stored.findHistory : [];
