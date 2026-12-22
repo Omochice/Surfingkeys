@@ -14,11 +14,12 @@ import createModeGraph, { type ModeContext } from "@sk/core/modeGraph";
 import createNormal from "@sk/core/normal";
 import startScrollNodeObserver from "@sk/core/observer";
 import { reportError } from "@sk/core/report";
-import { generateQuickGuid, getRealEdit, showBanner } from "@sk/core/utils";
+import { getRealEdit, showBanner } from "@sk/core/utils";
 import { request, runtime } from "@sk/messaging/runtime";
 
 import { createEngineEnv } from "./common/createEngineEnv";
 import { hasLayoutOffsets } from "./common/dom";
+import { generateQuickGuid } from "./common/frameMessaging";
 import createFront from "./front";
 import { applySettings } from "./settingsApplication";
 import type { StoredSettings } from "./storedSettings";

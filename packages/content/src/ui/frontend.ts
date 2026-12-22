@@ -12,7 +12,6 @@ import { isSpecialKeyOf, specialKeys } from "@sk/core/specialKeys";
 import type Trie from "@sk/core/trie";
 import {
   format,
-  generateQuickGuid,
   getAnnotations,
   getWordUnderCursor,
   hintLabel,
@@ -30,6 +29,7 @@ import * as v from "valibot";
 
 import { createEngineEnv } from "../common/createEngineEnv";
 import { requireElement } from "../common/dom";
+import { generateQuickGuid } from "../common/frameMessaging";
 import createCommands from "./command";
 import { Banner as BannerView } from "./components/Banner";
 import { Bubble as BubbleView } from "./components/Bubble";
