@@ -1,6 +1,16 @@
 import { notify, request, runtime } from "@sk/messaging/runtime";
 import { flush } from "@sk/test-support/helpers";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import createOmnibar from "./omnibar";
 
@@ -1393,6 +1403,10 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
   });
 
   describe("folder-only toggle", () => {
+    afterEach(() => {
+      localStorage.clear();
+    });
+
     async function openBookmarks() {
       const made = makeOmnibar();
       const bookmarks = [
@@ -1423,6 +1437,33 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
 
       expect(omnibar.results().map((r) => r.data.folderId)).toEqual(["1"]);
       expect(comma.defaultPrevented).toBe(true);
+    });
+
+    function expectAllBookmarksListed(omnibar: any): void {
+      expect(document.querySelector("span.prompt")?.textContent).not.toContain("folder");
+      expect(omnibar.results()).toHaveLength(2);
+    }
+
+    it("is off again after reopening", async () => {
+      const { omnibar, ui } = await openBookmarks();
+      await pressComma(omnibar);
+
+      ui.onHide();
+      ui.onShow({ type: "Bookmarks" });
+      await flush();
+
+      expectAllBookmarksListed(omnibar);
+    });
+
+    it("is off when reopening returns to a root left with it on", async () => {
+      localStorage.setItem(
+        "surfingkeys.lastOpenBookmark",
+        JSON.stringify([{ prompt: "bookmark folder", focused: 0 }]),
+      );
+
+      const { omnibar } = await openBookmarks();
+
+      expectAllBookmarksListed(omnibar);
     });
   });
 

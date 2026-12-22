@@ -1170,6 +1170,7 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
       }).then(self.onResponse, reportError);
     } else {
       currentFolderId = undefined;
+      folder.prompt = folderOnly ? "bookmark folder" : "bookmark";
       request<{ bookmarks: { url?: string }[] }>("getBookmarks").then(self.onResponse, reportError);
     }
     self.prompt = folder.prompt;
@@ -1254,6 +1255,7 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
   self.onClose = () => {
     self.inFolder = [];
     self.prompt = "bookmark";
+    folderOnly = false;
     currentFolderId = undefined;
   };
 
