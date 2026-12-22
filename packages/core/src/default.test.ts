@@ -818,6 +818,14 @@ describe("yQ response writes query history to clipboard", () => {
     await flush();
     expect(ctx.clipboard.write).toHaveBeenLastCalledWith("query1\nquery2");
   });
+
+  it("shows a banner and leaves the clipboard alone when there is no history", async () => {
+    seam.request.mockResolvedValueOnce({ settings: {} });
+    fire("yQ");
+    await flush();
+    expect(seam.utils.showBanner).toHaveBeenCalledWith("No query history of OmniQuery.");
+    expect(ctx.clipboard.write).not.toHaveBeenCalled();
+  });
 });
 
 describe("gp response focuses the playing tab", () => {

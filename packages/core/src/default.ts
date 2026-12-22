@@ -1553,11 +1553,16 @@ function defineCopyOmniQueryHistory(ctx: ModeContext, env: EngineEnv): ModalMapp
       annotation: "Copy all query history of OmniQuery.",
       code: () => {
         env
-          .request<{ settings: { OmniQueryHistory: string[] } }>("getSettings", {
+          .request<{ settings: { OmniQueryHistory?: string[] } }>("getSettings", {
             key: "OmniQueryHistory",
           })
           .then((response) => {
-            ctx.clipboard.write(response.settings.OmniQueryHistory.join("\n"));
+            const history = response.settings.OmniQueryHistory ?? [];
+            if (history.length === 0) {
+              showBanner("No query history of OmniQuery.");
+              return;
+            }
+            ctx.clipboard.write(history.join("\n"));
           }, reportError);
       },
     },
