@@ -329,37 +329,39 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       selection.modify("extend", "forward", unit);
     }
   }
+  function yankUnit(w: string): void {
+    const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
+    self.hideCursor();
+    selectUnit(w);
+    clipboard.write(selection.toString());
+    selection.collapseToStart();
+    selection.setPosition(pos[0], pos[1]);
+    self.showCursor();
+  }
+  function yankSelection(): void {
+    const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
+    clipboard.write(selection.toString());
+    if (conf.modeAfterYank === "Caret") {
+      selection.setPosition(pos[0], pos[1]);
+      self.showCursor();
+      state = 1;
+      onStateChange();
+    } else if (conf.modeAfterYank === "Normal") {
+      state = 2;
+      self.toggle();
+    }
+  }
   const yankFunctions: Array<Omit<TrieMeta, "word">> = [
     {},
     {
       annotation: "Yank a word(w) or line(l) or sentence(s) or paragraph(p)",
       group: "visualMode",
-      code: (w: string) => {
-        const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
-        self.hideCursor();
-        selectUnit(w);
-        clipboard.write(selection.toString());
-        selection.collapseToStart();
-        selection.setPosition(pos[0], pos[1]);
-        self.showCursor();
-      },
+      code: yankUnit,
     },
     {
       annotation: "Copy selected text",
       group: "visualMode",
-      code: () => {
-        const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
-        clipboard.write(selection.toString());
-        if (conf.modeAfterYank === "Caret") {
-          selection.setPosition(pos[0], pos[1]);
-          self.showCursor();
-          state = 1;
-          onStateChange();
-        } else if (conf.modeAfterYank === "Normal") {
-          state = 2;
-          self.toggle();
-        }
-      },
+      code: yankSelection,
     },
   ];
   mappings.add("*", {
