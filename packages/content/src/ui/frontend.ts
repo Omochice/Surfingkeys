@@ -20,7 +20,6 @@ import {
   htmlEncode,
   initSKFunctionListener,
   refreshHints,
-  requireElement,
   setSanitizedContent,
   mapInMode,
 } from "@sk/core/utils";
@@ -30,6 +29,7 @@ import { createSignal, flush as flushSolid } from "solid-js";
 import * as v from "valibot";
 
 import { createEngineEnv } from "../common/createEngineEnv";
+import { requireElement } from "../common/dom";
 import createCommands from "./command";
 import { Banner as BannerView } from "./components/Banner";
 import { Bubble as BubbleView } from "./components/Bubble";

@@ -970,14 +970,6 @@ function htmlEncode(str: string): string {
   return divForHtmlEncoder.innerHTML;
 }
 
-function show(el: HTMLElement): void {
-  el.style.display = "";
-}
-
-function hide(el: HTMLElement): void {
-  el.style.display = "none";
-}
-
 function removeAttributes(el: HTMLElement): void {
   for (const attr of Array.from(el.attributes)) {
     el.removeAttribute(attr.name);
@@ -1051,18 +1043,6 @@ function refreshHints(
   return result;
 }
 
-/**
- * Query a single element the page is statically known to contain, throwing when it is missing
- * because that signals a broken template rather than a condition the caller should branch on.
- */
-function requireElement<T extends Element = HTMLElement>(selector: string): T {
-  const el = document.querySelector<T>(selector);
-  if (el === null) {
-    throw new Error(`required element not found: ${selector}`);
-  }
-  return el;
-}
-
 export {
   actionWithSelectionPreserved,
   applyUserSettings,
@@ -1091,7 +1071,6 @@ export {
   getTextRect,
   getVisibleElements,
   getWordUnderCursor,
-  hide,
   hintLabel,
   hintLink,
   htmlEncode,
@@ -1107,11 +1086,9 @@ export {
   refreshHints,
   regExpReplacer,
   removeAttributes,
-  requireElement,
   scrollIntoViewIfNeeded,
   SAFE_HTML_OPTIONS,
   setSanitizedContent,
-  show,
   showBanner,
   showPopup,
   toggleQuote,

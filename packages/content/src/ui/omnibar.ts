@@ -16,7 +16,6 @@ import {
   createElementWithContent,
   htmlEncode,
   normalizeAnnotation,
-  requireElement,
   scrollIntoViewIfNeeded,
   showBanner,
   toggleQuote,
@@ -25,6 +24,7 @@ import { notify, request } from "@sk/messaging/runtime";
 import { registerDelegatedRoot, render } from "@solidjs/web";
 import { createEffect, createRoot, createSignal, flush } from "solid-js";
 
+import { requireElement } from "../common/dom";
 import { parseCommandLine } from "./commandLine";
 import { Prompt } from "./components/Prompt";
 import type { PromptValue } from "./components/Prompt";
