@@ -216,6 +216,42 @@ describe("createAPI imapkey", () => {
   });
 });
 
+describe("createAPI key callbacks of a snippet", () => {
+  it.each([
+    { action: "mapkey", mode: "normal", name: "normal:gx" },
+    { action: "imapkey", mode: "insert", name: "insert:gx" },
+    { action: "vmapkey", mode: "visual", name: "visual:gx" },
+  ] as const)("$action passes the next key to a callback that takes one", (testCase) => {
+    const { action, mode, name } = testCase;
+    const ctx = makeCtx();
+    const requestFromSnippet = createSnippetRequest(ctx);
+    const onUserEvent = vi.fn((e: Event) => (e as CustomEvent).detail);
+    document.addEventListener("surfingkeys:user", onUserEvent);
+
+    requestFromSnippet([action, "gx", { annotation: "x", codeHasParameter: 1 }]);
+    const code = ctx[mode].mappings.find("gx")?.meta?.code;
+    code?.("k");
+    document.removeEventListener("surfingkeys:user", onUserEvent);
+
+    // The keymap waits for a key only when the function declares a parameter.
+    expect(code).toHaveLength(1);
+    expect(onUserEvent).toHaveReturnedWith(["callUserFunction", name, "k"]);
+  });
+
+  it.each(["mapkey", "imapkey", "vmapkey"])(
+    "%s runs a callback without parameters at once",
+    (action) => {
+      const ctx = makeCtx();
+      const requestFromSnippet = createSnippetRequest(ctx);
+
+      requestFromSnippet([action, "gx", { annotation: "x", codeHasParameter: 0 }]);
+
+      const mode = { mapkey: ctx.normal, imapkey: ctx.insert, vmapkey: ctx.visual }[action];
+      expect(mode.mappings.find("gx")?.meta?.code).toHaveLength(0);
+    },
+  );
+});
+
 describe("createAPI unmap", () => {
   it("removes a previously mapped key from normal.mappings", () => {
     const ctx = makeCtx();

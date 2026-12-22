@@ -68,7 +68,7 @@ function imapkey(
 ) {
   if (!options || isDomainApplicable(options.domain)) {
     userDefinedFunctions[`insert:${keys}`] = jscode;
-    dispatchSKEvent("api", ["imapkey", keys, options]);
+    dispatchSKEvent("api", ["imapkey", keys, { ...options, codeHasParameter: jscode.length }]);
   }
 }
 function vmapkey(
@@ -79,7 +79,7 @@ function vmapkey(
 ) {
   if (!options || isDomainApplicable(options.domain)) {
     userDefinedFunctions[`visual:${keys}`] = jscode;
-    dispatchSKEvent("api", ["vmapkey", keys, options]);
+    dispatchSKEvent("api", ["vmapkey", keys, { ...options, codeHasParameter: jscode.length }]);
   }
 }
 

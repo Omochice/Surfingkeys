@@ -622,22 +622,10 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
       mapkey(keys, userFunctionCaller(`normal:${keys}`, options), options);
     },
     imapkey: (keys: string, options: MapOptions) => {
-      imapkey(
-        keys,
-        () => {
-          dispatchSKEvent("user", ["callUserFunction", `insert:${keys}`]);
-        },
-        options,
-      );
+      imapkey(keys, userFunctionCaller(`insert:${keys}`, options), options);
     },
     vmapkey: (keys: string, options: MapOptions) => {
-      vmapkey(
-        keys,
-        () => {
-          dispatchSKEvent("user", ["callUserFunction", `visual:${keys}`]);
-        },
-        options,
-      );
+      vmapkey(keys, userFunctionCaller(`visual:${keys}`, options), options);
     },
   });
   return {

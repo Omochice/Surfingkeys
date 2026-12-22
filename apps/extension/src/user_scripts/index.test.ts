@@ -164,6 +164,23 @@ describe("vmapkey (via api returned by factory)", () => {
   });
 });
 
+describe("callback arity (via api returned by factory)", () => {
+  it.each(["mapkey", "imapkey", "vmapkey"])(
+    "%s reports whether the callback takes a key",
+    (name) => {
+      const events = captureEvents("surfingkeys:api", () => {
+        capturedApi[name]("ga", (_key: string) => {}, { annotation: "x" });
+        capturedApi[name]("gb", () => {});
+      });
+
+      expect(events.map((e) => e.detail[2])).toEqual([
+        { annotation: "x", codeHasParameter: 1 },
+        { codeHasParameter: 0 },
+      ]);
+    },
+  );
+});
+
 describe("addCommand (via api returned by factory)", () => {
   it("dispatches a surfingkeys:front event with ['addCommand', name, description]", () => {
     const events = captureEvents("surfingkeys:front", () => {
