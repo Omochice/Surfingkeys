@@ -26,8 +26,8 @@ function isStorageGetHost(value: unknown): value is StorageGetHost {
 /**
  * Build a `chrome.storage.local.get` stub answering the given items.
  *
- * Only the promise form is answered: no call site uses the callback form, and a stub that also
- * answered it would keep a call shape alive that the browser would run differently.
+ * Only the promise form is answered, because also answering a callback would let tests pass on a
+ * call shape the browser runs differently.
  */
 export function storageGetStub(items: StoredItems) {
   return vi.fn((_keys?: unknown) => Promise.resolve(items));
