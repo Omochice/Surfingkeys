@@ -2467,6 +2467,26 @@ describe("createOmnibar — openFocused", () => {
     expect(mockNotify).toHaveBeenLastCalledWith("focusTab", { windowId: 3, tabId: 77 });
   });
 
+  it.each([
+    ["https://www.google.com/search?q=", "c# tutorial"],
+    ["https://www.google.com/search?q=", "a & b"],
+    ["https://www.google.com/search?q={0}&hl=en", "cats"],
+  ])("searches the default engine %s for the whole of %o", (url, query) => {
+    const { omnibar, front } = makeOmnibar();
+    front.actions["addSearchAlias"]({
+      alias: runtime.conf.defaultSearchEngine,
+      prompt: "Google",
+      url,
+      suggestionURL: undefined,
+    });
+    omnibar.input.value = query;
+
+    omnibar.openFocused({ tabbed: true, activeTab: true });
+
+    const opened = mockNotify.mock.calls.find((c) => c[0] === "openLink")?.[1];
+    expect(new URL(String(opened?.["url"])).searchParams.get("q")).toBe(query);
+  });
+
   it("calls notify openLink with URL when no focused result and input is a URL", () => {
     buildOmnibarDOM();
     const front = makeFront();

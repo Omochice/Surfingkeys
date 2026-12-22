@@ -904,8 +904,9 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       url = fi.data.url;
     } else {
       url = self.input.value;
-      if (!self.isUrl(url)) {
-        url = (searchEngine.aliases[runtime.conf.defaultSearchEngine]?.url ?? "") + url;
+      const engine = searchEngine.aliases[runtime.conf.defaultSearchEngine];
+      if (engine != null && !self.isUrl(url)) {
+        url = constructSearchURL(engine.url, encodeURIComponent(url));
       }
     }
     let type = "";
