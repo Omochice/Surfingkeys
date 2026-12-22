@@ -1026,7 +1026,7 @@ function defineCopyMultipleTableColumns(ctx: ModeContext): ModalMappingDef {
       group: "clipboard",
       annotation: "Copy multiple columns of a table",
       code: () => {
-        let rows: string[] | null = null;
+        const columns: string[][] = [];
         ctx.hints.create(
           getTableColumnHeads(),
           (element: HTMLTableCellElement) => {
@@ -1034,17 +1034,16 @@ function defineCopyMultipleTableColumns(ctx: ModeContext): ModalMappingDef {
             const tableRows = table
               ? Array.from(table.querySelectorAll<HTMLTableRowElement>("tr"))
               : [];
-            const column: string[] = tableRows.map((tr) => {
-              const cell = tr.children[element.cellIndex];
-              return cell instanceof HTMLElement ? cell.innerText : "";
-            });
-            if (!rows) {
-              rows = column;
-            } else {
-              column.forEach((c, i) => {
-                rows![i] += "\t" + c;
-              });
-            }
+            columns.push(
+              tableRows.map((tr) => {
+                const cell = tr.children[element.cellIndex];
+                return cell instanceof HTMLElement ? cell.innerText : "";
+              }),
+            );
+            const height = Math.max(...columns.map((column) => column.length));
+            const rows = Array.from({ length: height }, (_, i) =>
+              columns.map((column) => column[i] ?? "").join("\t"),
+            );
             ctx.clipboard.write(rows.join("\n"));
           },
           { multipleHits: true },

@@ -721,6 +721,16 @@ describe("ymc copies multiple columns of a table", () => {
     cb(table.rows[0]!.cells[1]!);
     expect(ctx.clipboard.write).toHaveBeenLastCalledWith("Name\tAge\nAlice\t30\nBob\t25");
   });
+
+  it("leaves missing cells empty when the picked columns differ in length", () => {
+    const heads = [[["a"]], [["b"]], [["x"], ["y"]]].map(
+      (rows) => buildTable(rows).rows[0]!.cells[0]!,
+    );
+    fire("ymc");
+    const pick = ctx.hints.create.mock.calls.at(-1)[1] as (el: any) => void;
+    heads.forEach((head) => pick(head));
+    expect(ctx.clipboard.write).toHaveBeenLastCalledWith("a\tb\tx\n\t\ty");
+  });
 });
 
 describe(";pp pastes HTML via clipboard callback", () => {
