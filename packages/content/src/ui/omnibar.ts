@@ -1627,9 +1627,6 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
       omnibar.listResults(filtered, (w: WindowItem) => {
         const li = createElementWithContent("li");
         li.classList.add("window");
-        if (w.isPreviousChoice) {
-          li.classList.add("focused");
-        }
         w.tabs.forEach((t: TabItem) => {
           const div = createElementWithContent("div", "", { class: "tab_in_window" });
           div.appendChild(
@@ -1648,6 +1645,10 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
         const url = w.tabs.map((t: TabItem) => t.url).join("\n");
         return buildOmnibarResult(li, { windowId: Number.parseInt(w.id), url });
       });
+      const previousChoice = cached.find((w) => w.isPreviousChoice)?.id;
+      omnibar.focusItem(
+        omnibar.results().findIndex((r) => String(r.data.windowId) === previousChoice),
+      );
     });
   };
   return self;

@@ -1,6 +1,6 @@
 import { notify, request, runtime } from "@sk/messaging/runtime";
 import { flush } from "@sk/test-support/helpers";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import createOmnibar from "./omnibar";
 
@@ -729,6 +729,11 @@ function makeOmnibar() {
   return { omnibar, front, clipboard, ui };
 }
 
+function showUntilTestEnds(ui: any, args: Record<string, unknown>): void {
+  ui.onShow(args);
+  onTestFinished(() => ui.onHide());
+}
+
 // Dispatch a synthetic Enter keydown on the omnibar input.  jsdom's KeyboardEvent
 // exposes `keyCode` as read-only after construction, so we supply it via the
 // constructor init dict and patch `sk_keyName` (the surfingkeys extension field)
@@ -960,6 +965,41 @@ describe("OpenWindows handler — onInput builds window results", () => {
 
     expect(moveToWindowArg).not.toBeNull();
     expect(moveToWindowArg.windowId).toBe(99);
+  });
+
+  describe("with a previous choice", () => {
+    const windows = [
+      { id: "10", tabs: [{ title: "Alpha", url: "https://a.com" }] },
+      { id: "20", isPreviousChoice: true, tabs: [{ title: "Beta", url: "https://b.com" }] },
+      { id: "30", tabs: [{ title: "Gamma", url: "https://c.com" }] },
+    ];
+
+    beforeEach(() => {
+      mockRequest.mockImplementation((action: any) =>
+        action === "getWindows" ? Promise.resolve({ windows }) : new Promise(() => {}),
+      );
+    });
+
+    it.each(["", "Beta"])("moves the tab to it on Enter for the query %o", async (query) => {
+      const { omnibar, ui } = makeOmnibar();
+      showUntilTestEnds(ui, { type: "Windows", initialQuery: query });
+      await flush();
+
+      fireEnter(omnibar);
+
+      expect(mockNotify).toHaveBeenCalledWith("moveToWindow", { windowId: 20 });
+    });
+
+    it("moves the highlight away from it on Tab", async () => {
+      const { omnibar, ui } = makeOmnibar();
+      showUntilTestEnds(ui, { type: "Windows" });
+      await flush();
+
+      getMappingByAnnotation(omnibar, "Forward cycle through the candidates.")!();
+
+      const highlighted = [...document.querySelectorAll("li.focused")].map((li) => li.textContent);
+      expect(highlighted).toEqual([expect.stringContaining("Gamma")]);
+    });
   });
 
   it("when zero windows are returned, calls notify moveToWindow(-1) and hides popup", async () => {
