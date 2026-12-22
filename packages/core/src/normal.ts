@@ -1154,6 +1154,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     annotation: "Scroll to percentage of current page",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("byRatio"),
   });
   mappings.add("cs", {

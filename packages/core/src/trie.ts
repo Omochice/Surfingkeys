@@ -7,6 +7,8 @@ export type TrieMeta = {
   group?: FeatureGroup;
   code?: (...args: string[]) => void;
   repeatIgnore?: boolean;
+  /** The code consumes the typed count itself, so a single run covers it. */
+  takesCount?: boolean;
   stopPropagation?: ((key: string) => boolean) | boolean;
 };
 
