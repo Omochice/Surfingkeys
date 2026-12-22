@@ -21,13 +21,8 @@ function toUrls(links: string | string[] | NodeList): string[] {
 /**
  * Open links in new tabs.
  *
- * @example
- *   tabOpenLink("https://github.com/brookhong/Surfingkeys");
- *
- * @param {string} str Links to be opened, the links should be split by `\n` if there are more than
- *   one.
- * @param {number} [simultaneousness=5] How many tabs will be opened simultaneously, the rest will
- *   be queued and opened later whenever a tab is closed. Default is `5`
+ * @param str Newline-separated URLs, a list of URLs, or anchor elements.
+ * @param simultaneousness How many tabs open at once; the rest wait for a tab to close.
  */
 function tabOpenLink(str: string | string[] | NodeList, simultaneousness: number = 5): void {
   const urls = toUrls(str);
