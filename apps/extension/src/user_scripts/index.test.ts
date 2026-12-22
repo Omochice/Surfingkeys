@@ -584,8 +584,8 @@ describe("Front.openOmnibar (via api returned by factory)", () => {
 });
 
 describe("default export factory", () => {
-  // jsdom's document.location.href is "about:blank", which does not start with
-  // any chrome-extension:// URL, so isInUIFrame() always returns false in jsdom.
+  // jsdom serves the document from http://localhost:3000/, so the UI-frame early return is never
+  // taken here.
 
   it("passes api and settings objects to the user function", () => {
     let receivedApi: any;

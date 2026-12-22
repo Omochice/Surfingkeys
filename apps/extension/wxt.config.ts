@@ -39,8 +39,8 @@ export default defineConfig({
   manifestVersion: 3,
   targetBrowsers: ["chrome", "firefox"],
   vite: () => ({
-    // Minifies more aggressively than the esbuild default, and resolves the
-    // nesting / @custom-media used by the stylesheets.
+    // The default transformer would leave the stylesheets' @custom-media rules unresolved on the
+    // dev server, where no minifier runs to resolve them.
     css: {
       transformer: "lightningcss",
       lightningcss: {
@@ -74,10 +74,8 @@ export default defineConfig({
       if (cs) {
         cs.css = [...(cs.css ?? []), "content.css"];
       }
-      // The old Chrome manifest opened the options page in a full tab
-      // (options_page); Firefox kept it embedded in about:addons. WXT
-      // generates options_ui with open_in_tab:false for both, so restore
-      // Chrome's tab behaviour while leaving Firefox embedded.
+      // WXT generates open_in_tab: false for both browsers, which would embed Chrome's options page
+      // instead of opening it in a full tab.
       if (manifest.options_ui) {
         manifest.options_ui.open_in_tab = wxt.config.browser === "chrome";
       }
@@ -138,10 +136,6 @@ export default defineConfig({
   },
   manifest: ({ browser, mode }) => {
     const permissions = [...basePermissions];
-    // Resources the content script / injected pages fetch by extension URL:
-    // the sandboxed iframe page and the emoji data. Chrome adds the
-    // built-in favicon endpoint and the user-scripts api bundle (emitted by
-    // the build:done hook above).
     const webResources = ["frontend.html", "pages/emoji.json"];
     // eslint-disable-next-line typescript/no-explicit-any -- heterogeneous manifest JSON handed straight back to wxt
     const manifest: Record<string, any> = {
@@ -172,20 +166,16 @@ export default defineConfig({
 
     if (browser === "firefox") {
       permissions.push("cookies", "contextualIdentities");
-      // The sanitizing Element.setHTML (used in place of DOMPurify) ships in
-      // Firefox 148, the binding floor — already past the Firefox 115 that first
-      // shipped the ES2023 array methods we also use directly (esbuild neither
-      // polyfills nor down-levels built-in methods). defu deep-merges this into
-      // WXT's base manifest, preserving any gecko fields WXT adds.
+      // A lower floor would admit Firefox versions without the sanitizing Element.setHTML, which
+      // ships in 148.
+      // defu deep-merges this into WXT's base manifest, preserving any gecko fields WXT adds.
       manifest["browser_specific_settings"] = { gecko: { strict_min_version: "148.0" } };
     } else {
       permissions.push("downloads.shelf", "favicon", "userScripts");
       webResources.push("_favicon/*", "api.js");
       manifest["incognito"] = "split";
-      // The Chrome counterpart of the Firefox floor above: the sanitizing
-      // Element.setHTML ships in Chrome 146 (Chrome 105-118 shipped an earlier,
-      // incompatible spec), past the Chrome 110 release that first shipped the
-      // non-mutating array methods also in use.
+      // A lower floor would admit Chrome versions without the sanitizing Element.setHTML, which
+      // ships in 146; Chrome 105-118 shipped an earlier, incompatible one.
       manifest["minimum_chrome_version"] = "146";
       if (mode === "development") {
         manifest["key"] = devKey;
