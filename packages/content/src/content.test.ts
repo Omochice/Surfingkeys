@@ -1,29 +1,200 @@
-import { runtime } from "@sk/messaging/runtime";
 import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-import { start } from "./content";
+vi.mock("./uiframe", () => ({ default: vi.fn() }));
 
-vi.mock("@sk/messaging/runtime", async (importOriginal) => {
-  const orig = await importOriginal<typeof import("@sk/messaging/runtime")>();
-  const responses: Record<string, unknown> = {
-    getSettings: { settings: {} },
-    getState: { state: "enabled" },
-    tabURLAccessed: { index: 3 },
+let registered: { target: EventTarget; args: Parameters<EventTarget["addEventListener"]> }[] = [];
+let savedRuntime: Record<string, unknown>;
+let responses: Record<string, unknown>;
+let sent: string[];
+let userEvents: string[];
+let answerGetSettings: (settings: Record<string, unknown>) => void;
+let failGetSettings: () => void;
+let receiveMessage: (message: Record<string, unknown>) => void;
+let releaseHeldKeys: (() => void) | undefined;
+
+beforeEach(() => {
+  responses = { getState: { state: "enabled" }, tabURLAccessed: { index: 0 } };
+  sent = [];
+  userEvents = [];
+
+  for (const target of [window, document]) {
+    const addEventListener = target.addEventListener.bind(target);
+    vi.spyOn(target, "addEventListener").mockImplementation((...args: any[]) => {
+      const [type, listener, options] = args;
+      registered.push({ target, args: [type, listener, options] });
+      addEventListener(type, listener, options);
+    });
+  }
+  document.addEventListener("surfingkeys:user", (event) => {
+    userEvents.push((event as CustomEvent).detail[0]);
+  });
+
+  const runtime = chrome.runtime as any;
+  savedRuntime = { ...runtime };
+  runtime.onMessage = {
+    addListener: (listener: any) => {
+      receiveMessage = (message) => listener(message, {}, () => {});
+    },
   };
-  return {
-    ...orig,
-    notify: vi.fn(),
-    request: vi.fn((action: string) =>
-      action in responses ? Promise.resolve(responses[action]) : new Promise(() => {}),
-    ),
+  runtime.sendMessage = (message: any, respond: (response: unknown) => void) => {
+    sent.push(message.action);
+    if (message.action === "getSettings") {
+      answerGetSettings = (settings) => respond({ settings });
+      failGetSettings = () => {
+        runtime.lastError = { message: "no background" };
+        respond(undefined);
+        runtime.lastError = undefined;
+      };
+    } else if (message.action in responses) {
+      respond(responses[message.action]);
+    }
   };
+});
+
+afterEach(() => {
+  // Without this, a test that fails while keys are held would leave the safety timer running.
+  releaseHeldKeys?.();
+  vi.restoreAllMocks();
+  for (const { target, args } of registered) {
+    target.removeEventListener(...args);
+  }
+  registered = [];
+  Object.assign(chrome.runtime, savedRuntime);
+  Reflect.deleteProperty(window, "frameId");
+});
+
+function messageTurn(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
+async function settle(): Promise<void> {
+  await flush();
+  for (let i = 0; i < 12; i++) {
+    await messageTurn();
+    await flush();
+  }
+}
+
+async function boot(): Promise<void> {
+  vi.resetModules();
+  const { start } = await import("./content");
+  ({ releaseBufferedKeyEvents: releaseHeldKeys } = await import("@sk/core/mode"));
+  start();
+  await settle();
+}
+
+function pressR(): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key: "R",
+    code: "KeyR",
+    keyCode: 82,
+    shiftKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  document.body.dispatchEvent(event);
+  return event;
+}
+
+const tabSwitches = (): string[] =>
+  sent.filter((action) => action === "nextTab" || action === "previousTab");
+
+describe("start — keys pressed while the page boots", () => {
+  it.each([
+    { mappings: "default", settings: {}, action: "nextTab" },
+    { mappings: "user's", settings: { basicMappings: { E: "R" } }, action: "previousTab" },
+  ])(
+    "holds a key until the settings arrive and runs it with the $mappings mappings",
+    async ({ settings, action }) => {
+      await boot();
+
+      expect(pressR().defaultPrevented).toBe(true);
+      expect(tabSwitches()).toEqual([]);
+
+      answerGetSettings(settings);
+      await settle();
+      expect(tabSwitches()).toEqual([action]);
+    },
+  );
+
+  it("holds a key until the pending snippet has been applied", async () => {
+    await boot();
+    pressR();
+
+    answerGetSettings({ showAdvanced: true, isMV3: true, snippets: "x" });
+    await settle();
+    expect(tabSwitches()).toEqual([]);
+
+    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    await settle();
+    expect(tabSwitches()).toEqual(["nextTab"]);
+  });
+
+  it.each(["disabled", "lurking"])(
+    "drops a held key on a page that turns out %s",
+    async (state) => {
+      responses["getState"] = { state };
+      await boot();
+      pressR();
+
+      answerGetSettings({});
+      await settle();
+
+      expect(tabSwitches()).toEqual([]);
+    },
+  );
+
+  it("runs the held key and the user script when the settings cannot be loaded", async () => {
+    await boot();
+    pressR();
+
+    failGetSettings();
+    await settle();
+
+    expect(tabSwitches()).toEqual(["nextTab"]);
+    expect(userEvents).toEqual(["runUserScript"]);
+  });
+});
+
+describe("start — user script", () => {
+  it("runs once the settings are applied and again when it loads later", async () => {
+    await boot();
+    expect(userEvents).toEqual([]);
+
+    answerGetSettings({});
+    await settle();
+    expect(userEvents).toEqual(["runUserScript"]);
+
+    document.dispatchEvent(new CustomEvent("surfingkeys:userScriptReady"));
+    expect(userEvents).toEqual(["runUserScript", "runUserScript"]);
+  });
+});
+
+describe("start — disabled page", () => {
+  it("leaves keys to the page", async () => {
+    responses["getState"] = { state: "disabled" };
+    await boot();
+    answerGetSettings({});
+    await settle();
+
+    expect(pressR().defaultPrevented).toBe(false);
+    expect(tabSwitches()).toEqual([]);
+  });
 });
 
 describe("start — tab index in the title", () => {
   let observe: MockInstance<MutationObserver["observe"]>;
 
   beforeEach(() => {
+    responses["tabURLAccessed"] = { index: 3 };
     observe = vi.spyOn(MutationObserver.prototype, "observe");
   });
 
@@ -34,31 +205,12 @@ describe("start — tab index in the title", () => {
     document.body.replaceChildren();
   });
 
-  const messageTurn = (): Promise<void> =>
-    new Promise((resolve) => {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => {
-        port1.close();
-        resolve();
-      };
-      port2.postMessage(null);
-    });
-
-  const settle = async (): Promise<void> => {
-    await flush();
-    for (let i = 0; i < 12; i++) {
-      await messageTurn();
-      await flush();
-    }
-  };
-
   const startAtIndex3 = async (): Promise<(index: number) => Promise<void>> => {
-    const on = vi.spyOn(runtime, "on");
-    start({});
+    await boot();
+    answerGetSettings({});
     await settle();
-    const onTabIndexChange = on.mock.calls.find(([subject]) => subject === "tabIndexChange")?.[1];
     return async (index) => {
-      onTabIndexChange?.({ index });
+      receiveMessage({ subject: "tabIndexChange", index });
       await settle();
     };
   };
@@ -202,11 +354,8 @@ describe("start — tab index in the title", () => {
   it("prefixes a title that is parsed only after the index has arrived", async () => {
     const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
 
-    start({});
-    await settle();
-    const title = document.createElement("title");
-    title.textContent = "Late";
-    document.head.append(title);
+    await startAtIndex3();
+    document.head.append(titleElement("Late"));
     readyState.mockReturnValue("interactive");
     document.dispatchEvent(new Event("DOMContentLoaded"));
     await settle();
@@ -215,18 +364,12 @@ describe("start — tab index in the title", () => {
   });
 
   it("shows the index the tab has moved to while the title was still being parsed", async () => {
-    const on = vi.spyOn(runtime, "on");
     const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
 
-    start({});
-    await settle();
-    const onTabIndexChange = on.mock.calls.find(([subject]) => subject === "tabIndexChange")?.[1];
-    onTabIndexChange?.({ index: 4 });
-    await settle();
+    const moveTo = await startAtIndex3();
+    await moveTo(4);
     expect(document.querySelector("title")).toBeNull();
-    const title = document.createElement("title");
-    title.textContent = "Late";
-    document.head.append(title);
+    document.head.append(titleElement("Late"));
     readyState.mockReturnValue("interactive");
     document.dispatchEvent(new Event("DOMContentLoaded"));
     await settle();
