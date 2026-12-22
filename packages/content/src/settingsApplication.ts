@@ -25,11 +25,17 @@ export function applyBasicMappings(
   mappings: Record<string, string>,
 ): void {
   const { encodeKeystroke } = KeyboardUtils;
+  // Removing a disabled key while mapping would also drop an action already moved onto it.
+  for (const originKey in mappings) {
+    if (mappings[originKey] === "") {
+      normal.mappings.remove(encodeKeystroke(originKey));
+    }
+  }
   const originKeys = new Set(Object.keys(mappings));
   const originMappings: Record<string, TrieMeta> = {};
   for (const originKey in mappings) {
     const newKey = mappings[originKey];
-    if (newKey == null) {
+    if (!newKey) {
       continue;
     }
     // The new key is itself an original key that will be overridden later, so its
@@ -40,9 +46,7 @@ export function applyBasicMappings(
         originMappings[newKey] = target.meta;
       }
     }
-    if (newKey === "") {
-      normal.mappings.remove(encodeKeystroke(originKey));
-    } else if (Object.hasOwn(originMappings, originKey)) {
+    if (Object.hasOwn(originMappings, originKey)) {
       const meta = originMappings[originKey];
       if (meta != null) {
         normal.mappings.add(encodeKeystroke(newKey), meta);

@@ -135,6 +135,14 @@ describe("applyBasicMappings", () => {
     expect(actionOf("<Ctrl-6>")).toBe("action of d");
   });
 
+  it("moves an action onto a key whose own action is disabled", () => {
+    const { api, normal, actionOf } = makeMappedModes(["E", "x"]);
+
+    applyBasicMappings(api, normal, { E: "x", x: "" });
+
+    expect(actionOf("x")).toBe("action of E");
+  });
+
   it("handles a swap by preserving the meta of the key that would be overwritten", () => {
     const trie = new Trie();
     const metaA = { annotation: "action-a" };
