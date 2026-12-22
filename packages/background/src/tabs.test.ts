@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 
-import { expectDefined } from "@sk/test-support/helpers";
+import { expectDefined, flush } from "@sk/test-support/helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTabs, fixTo, roundBase } from "./tabs";
@@ -899,16 +899,27 @@ describe("closeTabsToLeft", () => {
   });
 });
 
-describe("closeTabLeft", () => {
-  it("closes every tab on the left when the count exceeds them", async () => {
-    const remove = vi.fn();
-    const tabs = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];
-    const { unit } = tabUnitOver(tabs, {}, { remove });
-    const handler = unit.handlers["closeTabLeft"];
-    expectDefined(handler);
-    await handler({ repeats: 3 }, { tab: { id: 2, index: 1 } }, vi.fn());
-    expect(remove).toHaveBeenCalledWith([1]);
-  });
+describe("closing tabs with a repeat count", () => {
+  it.each([
+    { action: "closeTab", from: 2, repeats: 2, closed: [2, 3] },
+    { action: "closeTab", from: 4, repeats: 3, closed: [3, 4, 5] },
+    { action: "closeTab", from: 4, repeats: 9, closed: [1, 2, 3, 4, 5] },
+    { action: "closeTabLeft", from: 4, repeats: 2, closed: [2, 3] },
+    { action: "closeTabLeft", from: 2, repeats: 3, closed: [1] },
+    { action: "closeTabRight", from: 2, repeats: 2, closed: [3, 4] },
+    { action: "closeTabRight", from: 4, repeats: 3, closed: [5] },
+  ])(
+    "$action from tab $from of 5 closes $closed for a count of $repeats",
+    async ({ action, from, repeats, closed }) => {
+      const remove = vi.fn();
+      const tabs = [1, 2, 3, 4, 5].map((id) => ({ id, index: id - 1, windowId: 1 }));
+      const { handlers } = tabUnitOver(tabs, {}, { remove });
+
+      await handlers[action]({ repeats }, { tab: tabs[from - 1] }, vi.fn());
+
+      expect(remove.mock.calls).toEqual([[closed]]);
+    },
+  );
 });
 
 describe("closeTab — focusAfterClosed", () => {
@@ -1083,6 +1094,41 @@ describe("onUpdated listener — branch arms", () => {
   });
 });
 
+describe("tabIndexChange", () => {
+  const tabEvents = [
+    "onCreated",
+    "onRemoved",
+    "onActivated",
+    "onMoved",
+    "onDetached",
+    "onAttached",
+  ] as const;
+
+  async function indexMessagesAfter(event: (typeof tabEvents)[number], conf: Record<string, any>) {
+    const sendMessage = vi.fn();
+    const addListener = vi.fn();
+    const tabs = [
+      { id: 10, index: 0 },
+      { id: 20, index: 1 },
+    ];
+    tabUnitOver(tabs, conf, { sendMessage, [event]: { addListener } });
+    addListener.mock.calls[0]?.[0](event === "onActivated" ? { tabId: 20 } : 20);
+    await flush();
+    return sendMessage.mock.calls.filter(([, message]) => message.subject === "tabIndexChange");
+  }
+
+  it.each(tabEvents)("tells every tab its 1-based position after %s", async (event) => {
+    expect(await indexMessagesAfter(event, { showTabIndices: true })).toEqual([
+      [10, { subject: "tabIndexChange", index: 1 }, { frameId: 0 }],
+      [20, { subject: "tabIndexChange", index: 2 }, { frameId: 0 }],
+    ]);
+  });
+
+  it("is not sent unless showTabIndices is set", async () => {
+    expect(await indexMessagesAfter("onActivated", { showTabIndices: false })).toEqual([]);
+  });
+});
+
 describe("getActiveTab — no active tab", () => {
   it("does not call the callback when query returns an empty array", async () => {
     // togglePinTab serves as the entry point into getActiveTab.
@@ -1110,7 +1156,9 @@ describe("onCommand listener", () => {
       onActivated: noopListener,
       onDetached: noopListener,
       onAttached: noopListener,
-      query: vi.fn().mockResolvedValue(tabs),
+      query: vi.fn(async ({ active }: { active?: boolean }) =>
+        active ? tabs.filter((tab) => tab.active) : tabs,
+      ),
       update,
       reload,
       remove,
@@ -1146,6 +1194,18 @@ describe("onCommand listener", () => {
     const { onCommandCb, remove } = buildWithOnCommand(tabs);
     await onCommandCb()("closeTab");
     expect(remove).toHaveBeenCalledWith(7);
+  });
+
+  it.each([
+    { command: "previousTab", from: 3, to: 2 },
+    { command: "previousTab", from: 1, to: 3 },
+    { command: "nextTab", from: 1, to: 2 },
+    { command: "nextTab", from: 3, to: 1 },
+  ])("$command activates tab $to from tab $from of 3", async ({ command, from, to }) => {
+    const tabs = [1, 2, 3].map((id) => ({ id, index: id - 1, windowId: 1, active: id === from }));
+    const { onCommandCb, update } = buildWithOnCommand(tabs);
+    await onCommandCb()(command);
+    expect(update.mock.calls).toEqual([[to, { active: true }]]);
   });
 
   it("does not call any API for an unrecognized command", async () => {
