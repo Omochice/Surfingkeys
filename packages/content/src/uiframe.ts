@@ -140,7 +140,7 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
   );
 
   let lastStateOfPointerEvents = "none";
-  let origOverflowY: string | undefined;
+  let replacedOverflowY: string | null = null;
   // Dispatch registry: handlers are stored with their own response types then invoked with a parsed
   // message; an `unknown` parameter would reject those typed handlers (contravariance).
   // eslint-disable-next-line typescript/no-explicit-any
@@ -177,9 +177,10 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
           );
         }
       }
-      if (document.body) {
+      if (document.body && replacedOverflowY != null) {
         document.body.style.animationFillMode = "";
-        document.body.style.overflowY = origOverflowY ?? "";
+        document.body.style.overflowY = replacedOverflowY;
+        replacedOverflowY = null;
       }
     } else {
       if (adapter.focusFrontend) {
@@ -187,8 +188,8 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
       }
       if (document.body) {
         document.body.style.animationFillMode = "none";
-        if (origOverflowY == null) {
-          origOverflowY = document.body.style.overflowY;
+        if (replacedOverflowY == null) {
+          replacedOverflowY = document.body.style.overflowY;
         }
         document.body.style.overflowY = "visible";
       }

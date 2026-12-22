@@ -204,6 +204,65 @@ describe("createUiHost window message handler — setFrontFrame values", () => {
   });
 });
 
+describe("createUiHost window message handler — page scrolling", () => {
+  afterEach(() => {
+    document.body.removeAttribute("style");
+  });
+
+  const bootFrontFrame = (): ((pointerEvents: string) => void) => {
+    const onMessage = bootMessageHandler();
+    return (pointerEvents) => {
+      onMessage(
+        fakeEvent(
+          {
+            surfingkeysUiHostData: { action: "setFrontFrame", frameHeight: "100%", pointerEvents },
+          },
+          { postMessage: vi.fn() },
+        ),
+      );
+    };
+  };
+
+  it("leaves the page's inline styles alone when a non-interactive overlay shows", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+    document.body.style.animationFillMode = "forwards";
+
+    setFrontFrame("none");
+
+    expect(document.body.style.overflowY).toBe("hidden");
+    expect(document.body.style.animationFillMode).toBe("forwards");
+  });
+
+  it("gives back the overflow it replaced after repeated interactive messages", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+
+    setFrontFrame("all");
+    setFrontFrame("all");
+    expect(document.body.style.overflowY).toBe("visible");
+    setFrontFrame("none");
+
+    expect(document.body.style.overflowY).toBe("hidden");
+  });
+
+  it("does not bring back an overflow the page has dropped since", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+    setFrontFrame("all");
+    setFrontFrame("none");
+    document.body.style.overflowY = "";
+
+    setFrontFrame("none");
+    expect(document.body.style.overflowY).toBe("");
+
+    document.body.style.overflowY = "scroll";
+    setFrontFrame("all");
+    setFrontFrame("none");
+    expect(document.body.style.overflowY).toBe("scroll");
+  });
+});
+
 const ACTIVATION_ACTIONS = ["showStatus", "openOmnibar", "openFinder", "chooseTab"];
 
 const actionArb = fc.oneof(
