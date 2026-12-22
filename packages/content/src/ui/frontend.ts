@@ -692,7 +692,9 @@ const Front = (() => {
     banner,
   );
 
+  let bannerTimer: ReturnType<typeof setTimeout> | undefined;
   function showBanner(content: string, lingerTime?: number) {
+    clearTimeout(bannerTimer);
     setBannerText(content);
     banner.style.cssText = "";
     banner.style.display = "";
@@ -700,7 +702,7 @@ const Front = (() => {
     self.flush();
 
     const timems = lingerTime || 1600;
-    setTimeout(() => {
+    bannerTimer = setTimeout(() => {
       setBannerText("");
       banner.style.cssText = "";
       banner.style.display = "none";

@@ -477,6 +477,18 @@ describe("actions['showBanner']", () => {
     vi.advanceTimersByTime(200);
     expect(banner.style.display).toBe("none");
   });
+
+  it("keeps a second banner up for its own full lingerTime", () => {
+    vi.useFakeTimers();
+    const banner = document.getElementById("sk_banner")!;
+    Front.actions["showBanner"]({ content: "one", lingerTime: 1000 });
+    vi.advanceTimersByTime(900);
+    Front.actions["showBanner"]({ content: "two", lingerTime: 1000 });
+    vi.advanceTimersByTime(900);
+    expect(banner.style.display).not.toBe("none");
+    vi.advanceTimersByTime(200);
+    expect(banner.style.display).toBe("none");
+  });
 });
 
 describe("actions['hideBubble']", () => {
