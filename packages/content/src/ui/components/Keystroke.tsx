@@ -11,13 +11,7 @@ export type KeystrokeProps = {
   rich: boolean;
 };
 
-/**
- * Keystroke hint shown at the bottom-right of the frontend iframe.
- *
- * `expandRichHints` sits on the rendered child rather than the container; the CSS rules are
- * descendant selectors, so either position styles identically. The plain chord keys are rendered as
- * a text node so they never reach `innerHTML`; only the rich hint layout is sanitized.
- */
+/** Keystroke hint shown at the bottom-right of the frontend iframe. */
 export const Keystroke: Component<KeystrokeProps> = (props) => {
   return (
     <div class={{ expandRichHints: props.rich }}>

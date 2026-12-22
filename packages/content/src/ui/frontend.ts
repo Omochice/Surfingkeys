@@ -271,7 +271,6 @@ const Front = (() => {
   }
   function visualCommand(args: { action: string; query?: string | undefined }): void {
     if (usageElement.style.display !== "none") {
-      // Only the in-frame find dispatches here, so the three find actions are exhaustive.
       switch (args.action) {
         case "visualClear": {
           visual.visualClear();
@@ -586,8 +585,6 @@ const Front = (() => {
     omnibarCommand(message.name, proxyAction, { annotation: message.description });
   };
   actions["getUsage"] = (message: unknown) => {
-    // The ack flag the dispatcher may attach is irrelevant here; only metas and the correlation id
-    // are read, so validate just those and let the schema drop the rest.
     const { metas, id } = v.parse(
       v.object({ metas: v.array(usageMetaSchema), id: v.unknown() }),
       message,
@@ -986,7 +983,6 @@ const StatusBar = (() => {
   let timerHide: ReturnType<typeof setTimeout> | null = null;
   const ui = Front.statusBar;
 
-  // mode: 0, search: 1, searchResult: 2
   const [cells, setCells] = createSignal<StatusCell[]>(["", "", ""]);
   // No JSX in this file, so the component is invoked through a getter prop, which is what keeps
   // `cells` reactive.

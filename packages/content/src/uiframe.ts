@@ -170,7 +170,8 @@ function createUiHost(onload: (uiHost: UiHost) => void): void {
     if (response.pointerEvents === "none") {
       uiHost.blur();
       iframe.blur();
-      // test with https://docs.google.com/ and https://web.whatsapp.com/
+      // Giving focus back while the frame was already inactive would steal it from the page.
+      // https://docs.google.com/ and https://web.whatsapp.com/ are the sites to check this on.
       if (lastStateOfPointerEvents !== response.pointerEvents && activeContent) {
         activeContent.window.postMessage(
           {

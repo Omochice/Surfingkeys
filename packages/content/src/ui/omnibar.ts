@@ -395,7 +395,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     annotation: "Copy selected item url or all listed item urls",
     group: "omnibar",
     code: function () {
-      // hide Omnibar.input, so that we could use clipboard_holder to make copy
+      // With the input still visible, the copy would not go through the clipboard's own textarea.
       setInputVisible(false);
       flush();
 
@@ -748,7 +748,6 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       additional = `<span class=omnibar_folder>@ ${bookmarkFolders?.[b.parentId ?? ""]?.title || ""}</span> <span class=omnibar_timestamp># ${timeStampString(b.dateAdded ?? 0)}</span>`;
     } else if (Object.hasOwn(b, "width")) {
       type = "🔖";
-      // } else if(b.type && /^\p{Emoji}$/u.test(b.type)) {
     } else if (b.type && b.type.length === 2 && b.type.charCodeAt(0) > 255) {
       type = b.type;
     }
@@ -1015,7 +1014,6 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     if (getPosition() === "bottom" && built.length > 0) {
       const lis = resultsDiv.querySelectorAll("#sk_omnibarSearchResult>ul>li");
       if (lis.length) {
-        // querySelectorAll returns a NodeList, which has no Array#at; use NodeList#item.
         scrollIntoViewIfNeeded(lis.item(lis.length - 1));
       }
     }

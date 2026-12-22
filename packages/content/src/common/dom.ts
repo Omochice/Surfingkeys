@@ -1,9 +1,3 @@
-/**
- * `window.frameElement` belongs to the embedding parent document, which is a different realm, so
- * `instanceof HTMLElement` against this realm's constructor would be `false` even for a real
- * same-origin frame. This duck-typed guard probes for the layout-offset properties directly, which
- * is realm-agnostic.
- */
 type LayoutOffsetElement = Element & {
   offsetLeft: number;
   offsetTop: number;
@@ -11,6 +5,12 @@ type LayoutOffsetElement = Element & {
   offsetHeight: number;
 };
 
+/**
+ * Whether the element carries the HTMLElement layout offsets.
+ *
+ * Probed by property because `instanceof HTMLElement` would be false for an element of another
+ * realm, such as `window.frameElement`.
+ */
 function hasLayoutOffsets(el: Element | null): el is LayoutOffsetElement {
   return (
     el !== null &&
