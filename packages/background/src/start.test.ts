@@ -515,6 +515,146 @@ describe("start — tab settings of the snippet across a worker restart", () => 
   });
 });
 
+describe("start — queued URLs and tab history across a worker restart", () => {
+  function bootWorker(session: ReturnType<typeof sessionArea>, inIncognitoContext = false) {
+    const listeners: Record<string, (arg: unknown) => void> = {};
+    const event = (name: string) => ({
+      addListener: (fn: (arg: unknown) => void) => {
+        listeners[name] = fn;
+      },
+    });
+    const create = vi.fn();
+    const update = vi.fn();
+    const dispatch = bootWith({
+      extension: { inIncognitoContext },
+      storage: { session },
+      tabs: {
+        onActivated: event("activated"),
+        onRemoved: event("removed"),
+        query: async () => [],
+        create,
+        update,
+      },
+    });
+    return {
+      create,
+      update,
+      send: (message: Record<string, unknown>) => dispatch(message, { tab: { id: 1 } }, vi.fn()),
+      activate: (tabId: number) => listeners["activated"]?.({ tabId }),
+      close: (tabId: number) => listeners["removed"]?.(tabId),
+    };
+  }
+
+  it("opens the queued URLs as tabs are closed", async () => {
+    const session = sessionArea();
+    bootWorker(session).send({ action: "queueURLs", urls: ["https://a.com", "https://b.com"] });
+    await flush();
+
+    for (const url of ["https://a.com", "https://b.com"]) {
+      const restarted = bootWorker(session);
+      restarted.close(1);
+      await flush();
+      expect(restarted.create.mock.calls).toEqual([[{ active: false, url }]]);
+    }
+  });
+
+  it("opens no URL of a queue that was cleared", async () => {
+    const session = sessionArea();
+    const first = bootWorker(session);
+    first.send({ action: "queueURLs", urls: ["https://a.com"] });
+    first.send({ action: "clearQueueURLs" });
+    await flush();
+
+    const restarted = bootWorker(session);
+    restarted.close(1);
+    await flush();
+    expect(restarted.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps stepping back through the tab history", async () => {
+    const session = sessionArea();
+    const first = bootWorker(session);
+    first.activate(1);
+    first.activate(2);
+    first.activate(3);
+    await flush();
+
+    for (const tabId of [2, 1]) {
+      const restarted = bootWorker(session);
+      restarted.send({ action: "historyTab", backward: true });
+      await flush();
+      expect(restarted.update).toHaveBeenCalledWith(tabId, { active: true });
+      restarted.activate(tabId);
+      await flush();
+    }
+  });
+
+  it("shares neither the queue nor the history with the incognito worker", async () => {
+    const session = sessionArea();
+    const regular = bootWorker(session);
+    regular.activate(1);
+    regular.activate(2);
+    regular.send({ action: "queueURLs", urls: ["https://a.com"] });
+    await flush();
+    const saved = structuredClone(session.stored);
+
+    const incognito = bootWorker(session, true);
+    incognito.close(8);
+    incognito.send({ action: "goToLastTab" });
+    incognito.send({ action: "queueURLs", urls: ["https://secret.example"] });
+    incognito.activate(9);
+    await flush();
+
+    expect(incognito.create).not.toHaveBeenCalled();
+    expect(incognito.update).not.toHaveBeenCalled();
+    expect(session.stored).toEqual(saved);
+  });
+
+  it("goes to the last used tab", async () => {
+    const session = sessionArea();
+    const first = bootWorker(session);
+    first.activate(1);
+    first.activate(2);
+    await flush();
+
+    const restarted = bootWorker(session);
+    restarted.send({ action: "goToLastTab" });
+    await flush();
+    expect(restarted.update).toHaveBeenCalledWith(1, { active: true });
+  });
+
+  it("loses nothing to events that arrive before the saved state is read", async () => {
+    const session = sessionArea();
+    const first = bootWorker(session);
+    first.activate(1);
+    first.activate(2);
+    first.send({ action: "queueURLs", urls: ["https://a.com", "https://b.com"] });
+    await flush();
+
+    const release = holdSessionGet(session);
+    const woken = bootWorker(session);
+    woken.close(2);
+    woken.activate(3);
+    woken.send({ action: "queueURLs", urls: ["https://c.com"] });
+    await flush();
+    release();
+    await flush();
+    expect(woken.create.mock.calls).toEqual([[{ active: false, url: "https://a.com" }]]);
+
+    session.get.mockImplementation(() => Promise.resolve(structuredClone(session.stored)));
+    const restarted = bootWorker(session);
+    restarted.send({ action: "historyTab", backward: true });
+    restarted.close(3);
+    restarted.close(1);
+    await flush();
+    expect(restarted.update).toHaveBeenCalledWith(1, { active: true });
+    expect(restarted.create.mock.calls.map(([tab]) => tab.url)).toEqual([
+      "https://b.com",
+      "https://c.com",
+    ]);
+  });
+});
+
 describe("start — tab/window/download handlers delegate to chrome", () => {
   it("openIncognito opens an incognito window for the URL", () => {
     const create = vi.fn();
@@ -668,12 +808,12 @@ describe("start — handleMessage dispatch", () => {
   });
 
   it("sends the result synchronously when needResponse is true and the handler returns a truthy value", () => {
-    // getQueueURLs returns a value synchronously, so with needResponse=true it
+    // getTopURL returns a value synchronously, so with needResponse=true it
     // should call sendResponse immediately rather than pushing to pendingPorts.
     const dispatch = bootDispatch();
     const sendResponse = vi.fn();
-    dispatch({ action: "getQueueURLs", needResponse: true }, {}, sendResponse);
-    expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ queueURLs: [] }));
+    dispatch({ action: "getTopURL", needResponse: true }, {}, sendResponse);
+    expect(sendResponse).toHaveBeenCalledWith({ url: "" });
   });
 
   it("returns undefined when the handler has no needResponse flag", () => {

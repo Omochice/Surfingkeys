@@ -20,6 +20,7 @@ const chromeStub = {
     getManifest: () => ({ version: "0.0.0", manifest_version: 3 }),
     lastError: undefined,
   },
+  extension: { inIncognitoContext: false },
   storage: {
     local: { get: noop, set: noop, remove: noop },
     sync: { get: noop, set: noop, remove: noop },
