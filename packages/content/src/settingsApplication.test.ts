@@ -161,6 +161,48 @@ describe("applyBasicMappings", () => {
     expect(api.map).toHaveBeenCalledWith("b", "a");
   });
 
+  it("exchanges two keys when the swap is saved one key at a time", () => {
+    const { api, normal, actionOf } = makeMappedModes(["d", "e"]);
+
+    applyBasicMappings(api, normal, { d: "e" });
+    applyBasicMappings(api, normal, { d: "e", e: "d" });
+
+    expect(actionOf("d")).toBe("action of e");
+    expect(actionOf("e")).toBe("action of d");
+  });
+
+  it("keeps a finished swap when the same mappings are applied again", () => {
+    const { api, normal, actionOf } = makeMappedModes(["d", "e"]);
+
+    applyBasicMappings(api, normal, { d: "e", e: "d" });
+    applyBasicMappings(api, normal, { d: "e", e: "d" });
+
+    expect(actionOf("d")).toBe("action of e");
+    expect(actionOf("e")).toBe("action of d");
+  });
+
+  it("gives back every action a withdrawn mapping replaced", () => {
+    const { api, normal, actionOf } = makeMappedModes(["d", "x", "gg", "g0"]);
+
+    applyBasicMappings(api, normal, { d: "g", x: "" });
+    applyBasicMappings(api, normal, {});
+
+    expect(actionOf("g")).toBeUndefined();
+    expect(actionOf("gg")).toBe("action of gg");
+    expect(actionOf("g0")).toBe("action of g0");
+    expect(actionOf("x")).toBe("action of x");
+  });
+
+  it("leaves a key alone that was unmapped after its action was copied", () => {
+    const { api, normal, actionOf } = makeMappedModes(["sg"]);
+
+    applyBasicMappings(api, normal, { sg: "k" });
+    normal.mappings.remove("sg");
+    applyBasicMappings(api, normal, {});
+
+    expect(actionOf("sg")).toBeUndefined();
+  });
+
   it("skips entries where the new key is null/undefined", () => {
     const api = makeFakeApi();
     const normal = makeFakeNormal();

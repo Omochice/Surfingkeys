@@ -15,6 +15,8 @@ import { notify, request, runtime } from "@sk/messaging/runtime";
 type Api = ReturnType<typeof createAPI>;
 type Normal = ReturnType<typeof createNormal>;
 
+const replacedMetas = new WeakMap<Normal["mappings"], Map<string, TrieMeta[]>>();
+
 /*
  * Apply custom key mappings for basic users, the input is like
  * {"a": "b", "b": "a", "c": "d"}
@@ -25,6 +27,22 @@ export function applyBasicMappings(
   mappings: Record<string, string>,
 ): void {
   const { encodeKeystroke } = KeyboardUtils;
+  const trie = normal.mappings;
+  // Mapping on top of the previous application would move actions it already moved once more.
+  for (const [key, metas] of replacedMetas.get(trie) ?? []) {
+    trie.remove(key);
+    for (const meta of metas) {
+      trie.add(meta.word, meta);
+    }
+  }
+  const replaced = new Map<string, TrieMeta[]>();
+  for (const [originKey, newKey] of Object.entries(mappings)) {
+    if (newKey != null) {
+      const key = encodeKeystroke(newKey || originKey);
+      replaced.set(key, trie.find(key)?.getMetas(() => true) ?? []);
+    }
+  }
+  replacedMetas.set(trie, replaced);
   // Removing a disabled key while mapping would also drop an action already moved onto it.
   for (const originKey in mappings) {
     if (mappings[originKey] === "") {
