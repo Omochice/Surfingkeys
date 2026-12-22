@@ -657,6 +657,7 @@ const Front = (() => {
           hintLabel.set(okHint, hintLabels[0] ?? "");
           hintLink.set(cancelHint, "Cancel");
           hintLabel.set(cancelHint, hintLabels[1] ?? "");
+          refreshHints([okHint, cancelHint], "");
         }
       },
       (matched) => {

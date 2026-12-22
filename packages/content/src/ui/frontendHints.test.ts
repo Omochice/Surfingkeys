@@ -92,3 +92,23 @@ describe("tab chooser hints", () => {
     expect(notify).toHaveBeenCalledWith("focusTab", { windowId: 1, tabId });
   });
 });
+
+describe("confirmation dialog hints", () => {
+  it("shows both labels again when the same question is repeated", () => {
+    const ask = (): void => Front.actions["showDialog"]({ question: "Repeat 50 times?" });
+    const visibleLabels = (): (string | null)[] =>
+      hintsIn("#sk_popup")
+        .filter((hint) => hint.style.opacity !== "0")
+        .map((hint) => hint.textContent);
+
+    ask();
+    const labels = visibleLabels();
+    expect(labels).toHaveLength(2);
+    press(labels[1]!.toLowerCase(), labels[1]!.charCodeAt(0));
+    expect(document.getElementById("sk_popup")!.style.display).toBe("none");
+
+    ask();
+
+    expect(visibleLabels()).toEqual(labels);
+  });
+});
