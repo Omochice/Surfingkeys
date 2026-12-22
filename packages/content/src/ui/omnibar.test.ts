@@ -773,15 +773,36 @@ function showUntilTestEnds(ui: any, args: Record<string, unknown>): void {
 // exposes `keyCode` as read-only after construction, so we supply it via the
 // constructor init dict and patch `sk_keyName` (the surfingkeys extension field)
 // via Object.defineProperty.
-function fireEnter(omnibar: any) {
+function fireEnter(omnibar: any, modifiers: KeyboardEventInit = {}) {
   const enterEvent = new KeyboardEvent("keydown", {
     bubbles: true,
     keyCode: 13,
     ctrlKey: false,
     shiftKey: false,
+    ...modifiers,
   } as KeyboardEventInit);
   Object.defineProperty(enterEvent, "sk_keyName", { value: "", writable: false });
   omnibar.input.dispatchEvent(enterEvent);
+}
+
+function pressKey(omnibar: any, keyCode: number): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, keyCode });
+  omnibar.input.dispatchEvent(event);
+  return event;
+}
+
+async function typeText(omnibar: any, text: string): Promise<void> {
+  omnibar.input.value = text;
+  omnibar.input.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush();
+}
+
+function promptText(): string | undefined {
+  return document.querySelector("#sk_omnibarSearchArea>span.prompt")?.textContent;
+}
+
+function openedLinks(): unknown[] {
+  return mockNotify.mock.calls.filter((c) => c[0] === "openLink").map((c) => c[1]);
 }
 
 describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request getTabs", () => {
@@ -1653,6 +1674,99 @@ describe("OpenURLs handler — Enter opens a typed URL in the current tab", () =
     const tabbed =
       typeof tab === "object" && tab !== null && "tabbed" in tab ? tab.tabbed : undefined;
     expect(typeof tabbed).toBe("boolean");
+  });
+});
+
+describe("SearchEngine handler — onEnter searches with the engine", () => {
+  beforeEach(() => {
+    mockNotify.mockReset();
+    localStorage.clear();
+  });
+
+  function openWithEngine(args: Record<string, unknown>) {
+    const made = makeOmnibar();
+    made.front.actions["addSearchAlias"]({
+      alias: "g",
+      prompt: "google",
+      url: "https://g.com/?q=",
+      suggestionURL: undefined,
+    });
+    showUntilTestEnds(made.ui, args);
+    return made;
+  }
+
+  it.each([
+    { key: "Enter", modifiers: {}, tab: { tabbed: true, active: true }, timesHidden: 1 },
+    {
+      key: "Ctrl-Enter",
+      modifiers: { ctrlKey: true },
+      tab: { tabbed: true, active: false },
+      timesHidden: 0,
+    },
+    {
+      key: "Shift-Enter",
+      modifiers: { shiftKey: true },
+      tab: { tabbed: false, active: true },
+      timesHidden: 1,
+    },
+  ])("searches for the whole typed text on $key", async ({ modifiers, tab, timesHidden }) => {
+    const { omnibar, front } = openWithEngine({ type: "SearchEngine", extra: "g" });
+    await typeText(omnibar, "c++ & x");
+
+    fireEnter(omnibar, modifiers);
+
+    expect(openedLinks()).toEqual([{ tab, url: "https://g.com/?q=c%2B%2B%20%26%20x" }]);
+    expect(front.hidePopup).toHaveBeenCalledTimes(timesHidden);
+  });
+
+  it("searches for the focused suggestion instead of the typed text", async () => {
+    const { omnibar } = openWithEngine({ type: "SearchEngine", extra: "g" });
+    await typeText(omnibar, "c");
+    omnibar.listWords(["c# primer"]);
+    omnibar.focusItem(0);
+
+    fireEnter(omnibar);
+
+    expect(openedLinks()).toEqual([
+      { tab: { tabbed: true, active: true }, url: "https://g.com/?q=c%23%20primer" },
+    ]);
+  });
+
+  it("opens the focused URL instead of searching for it", async () => {
+    const { omnibar } = openWithEngine({ type: "SearchEngine", extra: "g" });
+    await typeText(omnibar, "example.com");
+    omnibar.focusItem(0);
+
+    fireEnter(omnibar);
+
+    expect(openedLinks()).toEqual([
+      { tab: { tabbed: true, active: true }, url: "http://example.com" },
+    ]);
+  });
+
+  it("takes over the URL omnibar on alias and Space until Backspace on the empty input", async () => {
+    const { omnibar } = openWithEngine({ type: "URLs" });
+    await typeText(omnibar, "g");
+    omnibar.input.setSelectionRange(1, 1);
+
+    const space = pressKey(omnibar, 32);
+
+    expect(space.defaultPrevented).toBe(true);
+    expect(promptText()).toBe("google➤");
+    expect(omnibar.input.value).toBe("");
+
+    await typeText(omnibar, "cat");
+    fireEnter(omnibar);
+
+    expect(openedLinks()).toEqual([
+      { tab: { tabbed: true, active: true }, url: "https://g.com/?q=cat" },
+    ]);
+
+    await typeText(omnibar, "");
+    const backspace = pressKey(omnibar, 8);
+
+    expect(backspace.defaultPrevented).toBe(true);
+    expect(promptText()).toBe("➤");
   });
 });
 
