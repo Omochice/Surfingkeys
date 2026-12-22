@@ -51,9 +51,7 @@ const frontendMessageEnvelopeSchema = v.looseObject({
   }),
 });
 
-// Dispatch registry entry: handlers are stored with their own concrete message types then invoked
-// with a parsed message; an `unknown` parameter would reject those typed handlers (contravariance).
-// eslint-disable-next-line typescript/no-explicit-any
+// eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own message type, which an `unknown` parameter would reject
 type FrontActionFn = (message?: any) => any;
 
 type FrontMode = {
@@ -80,8 +78,7 @@ const Front = (() => {
   const { clipboard, insert, normal, hints, visual } = createModeGraph(engineEnv);
 
   const actions: Record<string, FrontActionFn> = {};
-  // Response callbacks are stored with their callers' concrete message types (see FrontActionFn).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- callbacks declare their own message type, as for FrontActionFn
   const callbacks: Record<string, (msg: any) => unknown> = {};
   const destroyListeners: (() => void)[] = [];
   const topSize: [number, number] = [0, 0];
@@ -578,8 +575,7 @@ const Front = (() => {
     modes[mode]?.mappings.remove(KeyboardUtils.encodeKeystroke(keystroke));
   };
   actions["addCommand"] = (message: { name: string; description: string }) => {
-    // User command callback: forwards whatever arguments the user-defined command was invoked with.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- user command callback of arbitrary signature
     const proxyAction = (...args: any[]) => {
       self.contentCommand({
         action: "executeUserCommand",

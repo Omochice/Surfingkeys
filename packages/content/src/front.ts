@@ -63,9 +63,7 @@ type FrontDeps = {
 };
 
 function createFront({ insert, normal, visual }: FrontDeps) {
-  // Structural self: the dynamic front stub is built up with dozens of expando methods across this
-  // factory and consumed untyped across the postMessage boundary; typing it needs a full rewrite.
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- expando methods are added across this factory and consumed untyped by the postMessage handlers
   const self: any = {};
 
   const uiUserSettings: Record<string, unknown>[] = [];
@@ -159,9 +157,7 @@ function createFront({ insert, normal, visual }: FrontDeps) {
     });
   };
 
-  // Dispatch registry: handlers are stored with their own concrete message types then invoked with a
-  // parsed message; an `unknown` parameter would reject those typed handlers (contravariance).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own message type, which an `unknown` parameter would reject
   const actions: Record<string, (message: any) => any> = {};
   let skCallbacks: Record<string, (res: unknown) => void> = {};
 

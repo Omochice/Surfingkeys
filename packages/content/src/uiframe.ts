@@ -151,9 +151,7 @@ function createUiHost(onload: (uiHost: UiHost) => void): void {
       replacedOverflow = null;
     }
   };
-  // Dispatch registry: handlers are stored with their own response types then invoked with a parsed
-  // message; an `unknown` parameter would reject those typed handlers (contravariance).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own response type, which an `unknown` parameter would reject
   const actions: Record<string, (response: any) => void> = {};
   let activeContent: ActiveContent = null;
   actions["initFrontendAck"] = () => {

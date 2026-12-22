@@ -143,9 +143,7 @@ export default defineConfig({
     // built-in favicon endpoint and the user-scripts api bundle (emitted by
     // the build:done hook above).
     const webResources = ["frontend.html", "pages/emoji.json"];
-    // Heterogeneous manifest JSON handed straight back to wxt; constraining the values adds no
-    // runtime type safety.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- heterogeneous manifest JSON handed straight back to wxt
     const manifest: Record<string, any> = {
       name: "Surfingkeys",
       short_name: "Surfingkeys",
