@@ -1,9 +1,6 @@
 /** The origin to name in a `postMessage` about this document, or `"*"` when it has no usable one. */
 function getDocumentOrigin(): string {
-  // https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
-  // Lastly, posting a message to a page at a file: URL currently requires that the targetOrigin argument be "*".
-  // file:// cannot be used as a security restriction; this restriction may be modified in the future.
-  // Firefox provides window.origin instead of document.origin.
+  // postMessage would throw on "null" and never deliver to "file://" as a target origin.
   let origin = window.location.origin || "*";
   if (origin === "file://" || origin === "null") {
     origin = "*";
