@@ -1,11 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/refs/tags/oxlint_v1.98.0/npm/oxlint/configuration_schema.json",
   "ignorePatterns": ["src/content_scripts/gist.js", "src/content_scripts/common/debug_utils.js"],
-  "plugins": ["typescript", "unicorn", "oxc"],
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
   "categories": {
     "correctness": "error"
   },
   "rules": {
+    "import/no-cycle": ["error", { "ignoreTypes": false }],
     "typescript/no-this-alias": "off",
     "typescript/consistent-type-assertions": ["warn", { "assertionStyle": "never" }],
     "typescript/no-explicit-any": "error",
