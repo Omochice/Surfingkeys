@@ -532,6 +532,31 @@ describe("surfingkeys:defaultSettingsLoaded event", () => {
     const mappingsDiv = document.getElementById("basicMappings") as HTMLElement;
     expect(mappingsDiv.innerHTML).toContain("scroll down");
   });
+
+  it.each([
+    { annotation: "Scroll down", description: "Scroll down" },
+    { annotation: ["Close current tab"], description: "Close current tab" },
+    {
+      annotation: ["Search selected with {0}", "Google"],
+      description: "Search selected with Google",
+    },
+    { annotation: undefined, description: "" },
+  ])("describes a key annotated with $annotation", ({ annotation, description }) => {
+    initOptions();
+
+    document.dispatchEvent(
+      new CustomEvent("surfingkeys:defaultSettingsLoaded", {
+        detail: {
+          normal: {
+            mappings: { find: (key: string) => (key === "x" ? { meta: { annotation } } : null) },
+          },
+        },
+      }),
+    );
+    fireUserSettingsLoaded({});
+
+    expect(document.querySelector("#basicMappings .annotation")?.textContent).toBe(description);
+  });
 });
 
 // A Mode factory that records every created instance so tests can retrieve

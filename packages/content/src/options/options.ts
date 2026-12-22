@@ -2,7 +2,7 @@ import type { StoredSettings } from "@sk/core/conf";
 // Type-only: the ModeHandle constructor itself is injected through optionsMain's parameters.
 import type { ModeHandle } from "@sk/core/mode";
 import { reportError } from "@sk/core/report";
-import { hide, requireElement, show } from "@sk/core/utils";
+import { format, hide, requireElement, show } from "@sk/core/utils";
 
 type NotifyFn = (action: string, args?: Record<string, unknown>) => void;
 type RequestFn = <R = unknown>(action: string, args?: Record<string, unknown>) => Promise<R>;
@@ -375,9 +375,9 @@ export default function optionsMain(deps: OptionsDeps): void {
       if (settings.basicMappings && Object.hasOwn(settings.basicMappings, w.origin)) {
         newKey = settings.basicMappings[w.origin];
       }
-      const annotation = typeof w.annotation === "string" ? w.annotation : "";
+      const [template = "", ...args] = [w.annotation ?? ""].flat();
       return `<div>
-                    <span class=annotation>${annotation}</span>
+                    <span class=annotation>${format(template, ...args)}</span>
                     <span class=kbd-span><kbd data-origin="${w.origin}" data-custom="${newKey ?? ""}">${newKey ? htmlEncode(newKey) : "🚫"}</kbd></span>
                 </div>`;
     });
