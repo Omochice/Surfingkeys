@@ -336,6 +336,55 @@ describe("createHints — mouse events on the picked element", () => {
     expect(fired).toEqual(["mouseover"]);
   });
 
+  it("clicks only the drawn elements among those a snippet marked", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const undrawn = document.createElement("button");
+    document.body.append(undrawn);
+    const scrolledOut = makeHintTarget();
+    scrolledOut.getBoundingClientRect = () => new DOMRect(10, -500, 50, 20);
+    const hidden = makeHintTarget();
+    hidden.style.visibility = "hidden";
+    const inHiddenDialog = makeHintTarget();
+    const inClosedDialog = makeHintTarget();
+    const revealedOnHover = makeHintTarget();
+    for (const [target, style] of [
+      [inHiddenDialog, "visibility: hidden"],
+      [inClosedDialog, "opacity: 0; pointer-events: none"],
+      [revealedOnHover, "opacity: 0"],
+    ] as const) {
+      const wrapper = document.createElement("div");
+      wrapper.style.cssText = style;
+      document.body.append(wrapper);
+      wrapper.append(target);
+    }
+    const styledCheckbox = document.createElement("input");
+    styledCheckbox.type = "checkbox";
+    styledCheckbox.style.opacity = "0";
+    styledCheckbox.getBoundingClientRect = scrolledOut.getBoundingClientRect;
+    document.body.append(styledCheckbox);
+    const clicked: string[] = [];
+    const targets = {
+      undrawn,
+      hidden,
+      inHiddenDialog,
+      inClosedDialog,
+      revealedOnHover,
+      styledCheckbox,
+      scrolledOut,
+      drawn: makeHintTarget(),
+    };
+    for (const [name, target] of Object.entries(targets)) {
+      target.classList.add("surfingkeys--hints--clicking");
+      target.addEventListener("click", () => clicked.push(name));
+    }
+
+    hints.click(".surfingkeys--hints--clicking", true);
+    await vi.runAllTimersAsync();
+
+    expect(clicked).toEqual(["scrolledOut", "revealedOnHover", "styledCheckbox", "drawn"]);
+    expect(document.querySelectorAll(".surfingkeys--hints--clicking")).toHaveLength(0);
+  });
+
   it("holds Shift only for the capital label it was typed with", async () => {
     const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
     const targets = [makeHintTarget(), makeHintTarget()];

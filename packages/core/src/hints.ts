@@ -711,7 +711,12 @@ div.hint-scrollable {
     let list: Element[];
     if (links === `.${CLICKING_MARK}`) {
       // getClickableElements would drop the marked elements that have no pointer cursor.
-      list = takeMarkedElements();
+      list = takeMarkedElements().filter(
+        (element) =>
+          isElementDrawn(element) &&
+          element.checkVisibility({ visibilityProperty: true }) &&
+          getComputedStyle(element).pointerEvents !== "none",
+      );
     } else {
       list = typeof links === "string" ? getClickableElements(links) : links;
     }
