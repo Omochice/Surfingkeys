@@ -118,8 +118,13 @@ function getFormData(
   }
 }
 
+// `form.action` would return the control named "action" when the form has one.
+function getFormProperty(form: HTMLFormElement, name: "action" | "method"): string {
+  return String(Reflect.get(HTMLFormElement.prototype, name, form));
+}
+
 function generateFormKey(form: HTMLFormElement): string {
-  return (form.method || "get") + "::" + new URL(form.action).pathname;
+  return getFormProperty(form, "method") + "::" + new URL(getFormProperty(form, "action")).pathname;
 }
 
 function openGoogleTranslate(env: EngineEnv, searchSelectedWith: SearchSelectedWith): void {
@@ -1644,7 +1649,8 @@ function defineCopyFormDataForPost(ctx: ModeContext): ModalMappingDef {
         const formsData: Record<string, unknown>[] = [];
         document.querySelectorAll("form").forEach((form) => {
           const formEntry: Record<string, unknown> = {
-            [(form.method || "get") + "::" + form.action]: getFormData(form),
+            [getFormProperty(form, "method") + "::" + getFormProperty(form, "action")]:
+              getFormData(form),
           };
           formsData.push(formEntry);
         });

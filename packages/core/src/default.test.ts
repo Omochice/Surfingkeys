@@ -897,6 +897,26 @@ describe("yp copies POST form data", () => {
     expect(key).toContain("post::");
     expect(entry[key]).toContain("field=value");
   });
+
+  it.each([
+    ["yf", "post::/post"],
+    ["yp", "post::http://localhost:3000/post"],
+  ])(
+    "%s keys a form by its own action and method when controls share those names",
+    (key, expected) => {
+      document.body.innerHTML = `<form action="/post" method="post"><input name="action"><input name="method"></form>`;
+      const form = document.querySelector("form")!;
+      // jsdom lacks the [LegacyOverrideBuiltIns] named properties a browser gives a form.
+      for (const name of ["action", "method"]) {
+        Object.defineProperty(form, name, { value: form.elements.namedItem(name) });
+      }
+
+      fire(key);
+
+      const written = JSON.parse(ctx.clipboard.write.mock.calls.at(-1)![0]);
+      expect(Object.keys(Array.isArray(written) ? written[0] : written)).toEqual([expected]);
+    },
+  );
 });
 
 describe("ab bookmarks the current page", () => {
