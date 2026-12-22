@@ -280,6 +280,26 @@ describe("createInsert mapping codes", () => {
     expect(seen).toEqual([input.value]);
   });
 
+  describe("on an input that exposes no caret", () => {
+    const keyToBOL = KeyboardUtils.platform === "Windows" ? "<Ctrl-f>" : "<Ctrl-a>";
+
+    it.each([keyToBOL, "<Ctrl-u>", "<Alt-b>", "<Alt-f>", "<Alt-w>", "<Alt-d>"])(
+      "%s leaves the text alone and does not throw",
+      (keystroke) => {
+        const input = document.createElement("input");
+        input.type = "email";
+        input.value = "user@example.com";
+        document.body.append(input);
+        input.focus();
+        const onInput = vi.fn();
+        input.addEventListener("input", onInput);
+        expect(() => getCode(insert, keystroke)!()).not.toThrow();
+        expect(input.value).toBe("user@example.com");
+        expect(onInput).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   describe("exit (<Esc>)", () => {
     it("blurs the active element and exits the mode", () => {
       const input = makeInput("hello", 0);

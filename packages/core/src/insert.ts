@@ -125,6 +125,9 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
+        if (element.selectionStart == null) {
+          return;
+        }
         element.setSelectionRange(0, 0);
       } else {
         const selection = document.getSelection()!;
@@ -138,7 +141,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        element.value = element.value.slice(element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        element.value = element.value.slice(element.selectionStart);
         element.setSelectionRange(0, 0);
       } else {
         const selection = document.getSelection()!;
@@ -156,7 +162,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = nextNonWord(element.value, -1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = nextNonWord(element.value, -1, element.selectionStart);
         element.setSelectionRange(pos, pos);
       } else {
         document.getSelection()!.modify("move", "backward", "word");
@@ -169,7 +178,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = nextNonWord(element.value, 1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = nextNonWord(element.value, 1, element.selectionStart);
         element.setSelectionRange(pos, pos);
       } else {
         document.getSelection()!.modify("move", "forward", "word");
@@ -182,7 +194,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = deleteNextWord(element.value, -1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = deleteNextWord(element.value, -1, element.selectionStart);
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
@@ -197,7 +212,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = deleteNextWord(element.value, 1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = deleteNextWord(element.value, 1, element.selectionStart);
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
