@@ -987,13 +987,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
             elm.scrollTop = 0;
             destinationY = 0;
             lastScrollLeft = elm.scrollLeft;
-            if (elm.scrollLeft + 2 * viewportWidth < contentWidth) {
-              elm.scrollLeft += viewportWidth;
-              destinationX += viewportWidth * scale;
-            } else {
-              elm.scrollLeft += contentWidth % viewportWidth;
-              destinationX = elm.scrollLeft * scale;
-            }
+            elm.scrollLeft = Math.min(elm.scrollLeft + viewportWidth, contentWidth - viewportWidth);
+            destinationX = elm.scrollLeft * scale;
             setTimeout(() => {
               request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
                 img.src = response.dataUrl;
@@ -1002,13 +997,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
           }
         } else {
           lastScrollTop = elm.scrollTop;
-          if (elm.scrollTop + 2 * viewportHeight < contentHeight) {
-            elm.scrollTop += viewportHeight;
-            destinationY += viewportHeight * scale;
-          } else {
-            elm.scrollTop += contentHeight % viewportHeight;
-            destinationY = elm.scrollTop * scale;
-          }
+          elm.scrollTop = Math.min(elm.scrollTop + viewportHeight, contentHeight - viewportHeight);
+          destinationY = elm.scrollTop * scale;
           setTimeout(() => {
             request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
               img.src = response.dataUrl;
