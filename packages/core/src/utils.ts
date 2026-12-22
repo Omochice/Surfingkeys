@@ -1051,25 +1051,6 @@ function refreshHints(
   return result;
 }
 
-function rotateInput(
-  inputs: string[],
-  curr: number,
-  options: { backward: boolean; prefix?: string | undefined },
-): [string | undefined, number] {
-  const { backward, prefix } = options;
-  let list = inputs;
-  if (prefix) {
-    list = inputs.filter((l) => l.indexOf(prefix) === 0 && l !== prefix);
-    if (curr > list.length) {
-      curr = list.length;
-    }
-  }
-  const delta = backward ? -1 : 1;
-  const length = list.length + 1; // +1 for empty input
-  curr = (curr + length + delta) % length;
-  return [curr < list.length ? list[curr] : prefix, curr];
-}
-
 /**
  * Query a single element the page is statically known to contain, throwing when it is missing
  * because that signals a broken template rather than a condition the caller should branch on.
@@ -1127,7 +1108,6 @@ export {
   regExpReplacer,
   removeAttributes,
   requireElement,
-  rotateInput,
   scrollIntoViewIfNeeded,
   SAFE_HTML_OPTIONS,
   setSanitizedContent,

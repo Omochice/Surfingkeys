@@ -21,7 +21,6 @@ import {
   initSKFunctionListener,
   refreshHints,
   requireElement,
-  rotateInput,
   setSanitizedContent,
   mapInMode,
 } from "@sk/core/utils";
@@ -41,6 +40,7 @@ import type { StatusCell } from "./components/StatusBar";
 import { Tabs as TabsView, type TabsTab } from "./components/Tabs";
 import { Usage as UsageView } from "./components/Usage";
 import createOmnibar from "./omnibar";
+import { rotateInput } from "./rotateInput";
 
 // Any page can postMessage to this window, so the envelope from the content
 // side is external data; validate its shape before dispatching. looseObject
