@@ -603,7 +603,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     },
     "hints:click": hints.click,
     "hints:create": hints.create,
-    "hints:setCharacters": hints.setCharacters,
+    "hints:setCharacters": setHintsCharacters,
     "hints:setNumeric": hints.setNumeric,
     "hints:style": hints.style,
     "front:registerInlineQuery": registerInlineQuery,
