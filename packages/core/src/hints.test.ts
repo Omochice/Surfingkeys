@@ -5,7 +5,7 @@ import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import { dispatchSKEvent } from "./events";
 import createHints from "./hints";
-import { getCurrentMode, initModeHub, releaseBufferedKeyEvents } from "./mode";
+import { getCurrentMode, initModeHub, ModeHandle, releaseBufferedKeyEvents } from "./mode";
 import { initSKFunctionListener } from "./utils";
 
 function makeInsert() {
@@ -568,6 +568,224 @@ describe("createHints — mouse events on the picked element", () => {
   });
 });
 
+// A double that entered no mode would hide a hints teardown that takes insert mode down with it.
+function makeModalInsert() {
+  const mode = new ModeHandle("Insert");
+  return { enter: vi.fn((_element: HTMLElement) => void mode.enter()), exit: vi.fn() };
+}
+
+function hintHosts(): NodeListOf<Element> {
+  return document.querySelectorAll(".surfingkeys_hints_host");
+}
+
+function leaveHintsPage(): void {
+  for (let mode = getCurrentMode(); mode != null; mode = getCurrentMode()) {
+    mode.exit();
+  }
+  hintHosts().forEach((host) => host.remove());
+  document.body.replaceChildren();
+}
+
+// toEqual would accept any other element with the same markup, so elements are compared by index.
+function indicesIn(targets: Element[], elements: (EventTarget | null)[]): number[] {
+  return elements.map((element) => targets.findIndex((target) => target === element));
+}
+
+type Click = { target: EventTarget | null; modifiers: boolean[] };
+
+function recordClicks(): Click[] {
+  const clicks: Click[] = [];
+  document.body.addEventListener("click", record);
+  onTestFinished(() => document.body.removeEventListener("click", record));
+  function record(event: MouseEvent): void {
+    event.preventDefault();
+    clicks.push({
+      target: event.target,
+      modifiers: [event.ctrlKey, event.metaKey, event.shiftKey],
+    });
+  }
+  return clicks;
+}
+
+describe("createHints — picking a target by its label", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubMouseEventView();
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    leaveHintsPage();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function makeLabelledHints(insert = makeInsert()) {
+    const hints = createHints(insert, makeNormal(), makeClipboard());
+    hints.setCharacters("asdf");
+    return hints;
+  }
+
+  function makeTargets(count: number): HTMLElement[] {
+    return Array.from({ length: count }, () => makeHintTarget());
+  }
+
+  it("takes the hints down at once and clicks only the labelled link after the flash", async () => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(2);
+    const clicks = recordClicks();
+    await hints.create(targets, hints.dispatchMouseClick);
+
+    pressKey("s");
+    expect(hintHosts()).toHaveLength(0);
+    expect(getCurrentMode()).toBeUndefined();
+    expect(clicks).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(
+      indicesIn(
+        targets,
+        clicks.map(({ target }) => target),
+      ),
+    ).toEqual([1]);
+  });
+
+  it.each([
+    { platform: "Linux x86_64", key: "s", attrs: {}, held: [false, false, false] },
+    { platform: "Linux x86_64", key: "S", attrs: {}, held: [false, false, true] },
+    {
+      platform: "Linux x86_64",
+      key: "s",
+      attrs: { tabbed: true, active: false },
+      held: [true, false, false],
+    },
+    {
+      platform: "Linux x86_64",
+      key: "s",
+      attrs: { tabbed: true, active: true },
+      held: [true, false, true],
+    },
+    {
+      platform: "MacIntel",
+      key: "s",
+      attrs: { tabbed: true, active: false },
+      held: [false, true, false],
+    },
+    {
+      platform: "MacIntel",
+      key: "s",
+      attrs: { tabbed: true, active: true },
+      held: [false, true, true],
+    },
+  ])(
+    "clicks with [ctrl, meta, shift] = $held for $key with $attrs on $platform",
+    async ({ platform, key, attrs, held }) => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+      const hints = makeLabelledHints();
+      const clicks = recordClicks();
+      await hints.create(makeTargets(2), hints.dispatchMouseClick, attrs);
+
+      pressKey(key);
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(clicks.map(({ modifiers }) => modifiers)).toEqual([held]);
+    },
+  );
+
+  it("forgets the shift of a capital label once the hints are gone", async () => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(2);
+    const clicks = recordClicks();
+
+    for (const key of ["S", "s"]) {
+      await hints.create(targets, hints.dispatchMouseClick);
+      pressKey(key);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+
+    expect(clicks.map(({ modifiers }) => modifiers)).toEqual([
+      [false, false, true],
+      [false, false, false],
+    ]);
+  });
+
+  it("focuses a labelled input and leaves it in insert mode", async () => {
+    const insert = makeModalInsert();
+    const hints = makeLabelledHints(insert);
+    const input = makeHintTarget("input");
+    await hints.create([makeHintTarget(), input], hints.dispatchMouseClick);
+
+    pressKey("s");
+
+    expect(document.activeElement).toBe(input);
+    expect(insert.enter).toHaveBeenCalledExactlyOnceWith(input);
+    expect(getCurrentMode()?.name).toBe("Insert");
+  });
+
+  it("stays in hints mode to pick one target after another with multipleHits", async () => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(3);
+    const picked: Element[] = [];
+    await hints.create(targets, (element: Element) => picked.push(element), {
+      multipleHits: true,
+    });
+
+    pressKey("a");
+    pressKey("s");
+
+    expect(indicesIn(targets, picked)).toEqual([0, 1]);
+    expect(getCurrentMode()?.name).toBe("Hints");
+  });
+
+  it.each([
+    { typed: "a then s", keys: [["a"], ["s"]], index: 4 },
+    { typed: "a, Backspace, then s", keys: [["a"], ["", 8], ["s"]], index: 0 },
+  ] as const)("picks target $index of five by typing $typed", async ({ keys, index }) => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(5);
+    const picked: Element[] = [];
+    await hints.create(targets, (element: Element) => picked.push(element));
+
+    for (const [key, keyCode] of keys) {
+      expect(picked).toEqual([]);
+      pressKey(key, keyCode == null ? {} : { keyCode });
+    }
+
+    expect(indicesIn(targets, picked)).toEqual([index]);
+    expect(getCurrentMode()).toBeUndefined();
+  });
+
+  it("picks the only target without a key press", async () => {
+    const hints = makeLabelledHints();
+    const target = makeHintTarget();
+    const picked: Element[] = [];
+
+    await hints.create([target], (element: Element) => picked.push(element));
+
+    expect(indicesIn([target], picked)).toEqual([0]);
+    expect(getCurrentMode()).toBeUndefined();
+  });
+
+  it("narrows numeric hints by the typed text until one target is left", async () => {
+    const hints = makeLabelledHints();
+    hints.setNumeric();
+    const targets = ["alpha", "beta", "bravo"].map((innerText) =>
+      Object.assign(makeHintTarget(), { innerText }),
+    );
+    const picked: Element[] = [];
+    await hints.create(targets, (element: Element) => picked.push(element));
+
+    pressKey("b");
+    expect(picked).toEqual([]);
+
+    pressKey("e");
+    expect(indicesIn(targets, picked)).toEqual([1]);
+    expect(getCurrentMode()).toBeUndefined();
+  });
+});
+
 describe("createHints — events targeting an element in an open shadow root", () => {
   beforeEach(() => {
     initModeHub(makeEngineEnv());
@@ -678,10 +896,6 @@ describe("createHints — scroll keys while hints are shown", () => {
     const found = await hints.create([makeHintTarget(), makeHintTarget()], () => {});
     expect(found).toBe(2);
     expect(getCurrentMode()?.name).toBe("Hints");
-  }
-
-  function hintHosts(): NodeListOf<Element> {
-    return document.querySelectorAll(".surfingkeys_hints_host");
   }
 
   it("takes the hints off the document and leaves hints mode on Esc", async () => {
