@@ -253,36 +253,84 @@ describe("createSettings — updateSettings", () => {
     expect(localSet).toHaveBeenCalled();
   });
 
-  it("registers the user script with the snippets when saving advanced settings with a localPath", async () => {
-    // The bug: save synchronously deletes snippets from the shared settings
-    // object before registerUserScript reads message.settings.snippets, so the
-    // snippet code was lost and the script unregistered.
-    mockRequest.mockResolvedValue(Result.succeed("FETCHED"));
-    const register = vi.fn();
-    g.chrome.userScripts = {
-      configureWorld: vi.fn(),
-      getScripts: vi.fn().mockResolvedValue([]),
-      register,
-      unregister: vi.fn(),
-    };
-    g.chrome.storage = {
-      local: { set: vi.fn() },
-      sync: { set: vi.fn() },
-    };
-    g.chrome.tabs = { query: vi.fn().mockResolvedValue([]) };
-    const { unit } = makeUnit();
+  describe("with user scripts available", () => {
+    /** Reads back what has been saved on top of `initial`, with a script already registered. */
+    function stubStoredSettings(initial: Record<string, unknown>) {
+      const stored = { ...initial };
+      const userScripts = {
+        configureWorld: vi.fn(),
+        getScripts: vi.fn().mockResolvedValue([{ js: [{ code: "/* stale code */" }] }]),
+        register: vi.fn(),
+        unregister: vi.fn(),
+      };
+      g.chrome.userScripts = userScripts;
+      g.chrome.storage = {
+        local: { set: async (diff: Record<string, unknown>) => void Object.assign(stored, diff) },
+        sync: { set: vi.fn() },
+      };
+      g.chrome.tabs = { query: vi.fn().mockResolvedValue([]) };
+      const { unit } = makeUnit({ browser: { loadRawSettings: async () => ({ ...stored }) } });
+      const updateSettings = unit.handlers["updateSettings"];
+      expectDefined(updateSettings);
+      return {
+        userScripts,
+        update: (settings: Record<string, unknown>) => updateSettings({ settings }, {}, vi.fn()),
+      };
+    }
 
-    const updateSettings = unit.handlers["updateSettings"];
-    expectDefined(updateSettings);
-    await updateSettings(
-      { settings: { showAdvanced: true, localPath: "/snips.js", snippets: "SNIPPET_MARKER" } },
-      {},
-      vi.fn(),
-    );
+    function registeredCode(register: ReturnType<typeof vi.fn>): string | undefined {
+      return register.mock.calls.at(-1)?.[0][0].js[0].code;
+    }
 
-    expect(register).toHaveBeenCalled();
-    const code = register.mock.calls.at(-1)?.[0][0].js[0].code;
-    expect(code).toContain("SNIPPET_MARKER");
+    it("registers the fetched snippets when saving advanced settings with a localPath", async () => {
+      mockRequest.mockResolvedValue(Result.succeed("FETCHED"));
+      const { userScripts, update } = stubStoredSettings({});
+
+      await update({ showAdvanced: true, localPath: "/snips.js", snippets: "SNIPPET_MARKER" });
+
+      expect(registeredCode(userScripts.register)).toContain("FETCHED");
+    });
+
+    it("registers a saved snippet when Advanced mode is already on", async () => {
+      const { userScripts, update } = stubStoredSettings({ showAdvanced: true, snippets: "OLD" });
+
+      await update({ snippets: "FRESH", localPath: "" });
+
+      expect(registeredCode(userScripts.register)).toContain("FRESH");
+    });
+
+    it("registers the stored snippet when Advanced mode is turned on", async () => {
+      const { userScripts, update } = stubStoredSettings({ snippets: "STORED" });
+
+      await update({ showAdvanced: true });
+
+      expect(registeredCode(userScripts.register)).toContain("STORED");
+    });
+
+    it("unregisters the snippet when Advanced mode is turned off", async () => {
+      const { userScripts, update } = stubStoredSettings({ showAdvanced: true, snippets: "OLD" });
+
+      await update({ showAdvanced: false });
+
+      expect(userScripts.unregister).toHaveBeenCalled();
+      expect(userScripts.register).not.toHaveBeenCalled();
+    });
+
+    it("leaves the registered script alone when saving an unrelated setting", async () => {
+      const { userScripts, update } = stubStoredSettings({ showAdvanced: true, snippets: "OLD" });
+
+      await update({ marks: {} });
+
+      expect(userScripts.unregister).not.toHaveBeenCalled();
+      expect(userScripts.register).not.toHaveBeenCalled();
+    });
+
+    it("rejects when the snippet cannot be registered", async () => {
+      const { userScripts, update } = stubStoredSettings({ snippets: "STORED" });
+      userScripts.register.mockRejectedValue(new Error("registration failed"));
+
+      await expect(update({ showAdvanced: true })).rejects.toThrow("registration failed");
+    });
   });
 
   it("returns an error when showAdvanced is requested but userScripts API is unavailable", async () => {

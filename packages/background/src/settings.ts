@@ -487,11 +487,15 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
           csp: "script-src 'self' 'unsafe-eval'",
           messaging: true,
         });
-        await updateAndPostSettings(settings);
-        await registerUserScript(settings["snippets"]);
-        return { error };
       }
       await updateAndPostSettings(settings);
+      if (
+        isUserScriptsAvailable() &&
+        ["showAdvanced", "snippets", "localPath"].some((key) => Object.hasOwn(settings, key))
+      ) {
+        const stored = await loadSettings(null);
+        await registerUserScript(stored["showAdvanced"] ? stored["snippets"] : null);
+      }
       return { error };
     },
     updateInputHistory: async (message: unknown) => {
