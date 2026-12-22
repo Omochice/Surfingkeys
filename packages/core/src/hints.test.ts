@@ -286,6 +286,16 @@ function makeHintTarget(): HTMLElement {
   return element;
 }
 
+function pressKey(key: string): { sk_stopPropagation?: boolean } {
+  const event = new Event("keydown") as Event & {
+    sk_keyName?: string;
+    sk_stopPropagation?: boolean;
+  };
+  event.sk_keyName = key;
+  window.dispatchEvent(event);
+  return event;
+}
+
 describe("createHints — mouseEvents attribute", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -404,16 +414,6 @@ describe("createHints — scroll keys while hints are shown", () => {
     const found = await hints.create([makeHintTarget(), makeHintTarget()], () => {});
     expect(found).toBe(2);
     expect(getCurrentMode()?.name).toBe("Hints");
-  }
-
-  function pressKey(key: string): { sk_stopPropagation?: boolean } {
-    const event = new Event("keydown") as Event & {
-      sk_keyName?: string;
-      sk_stopPropagation?: boolean;
-    };
-    event.sk_keyName = key;
-    window.dispatchEvent(event);
-    return event;
   }
 
   function hintHosts(): NodeListOf<Element> {
