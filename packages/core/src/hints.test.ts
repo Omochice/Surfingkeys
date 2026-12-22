@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import { dispatchSKEvent } from "./events";
 import createHints from "./hints";
@@ -400,6 +401,106 @@ describe("createHints — mouse events on the picked element", () => {
     await vi.runAllTimersAsync();
 
     expect(shiftKeys).toEqual([true, false]);
+  });
+
+  function pressBackspace(): void {
+    window.dispatchEvent(Object.assign(new Event("keydown"), { keyCode: 8 }));
+  }
+
+  function scrollPage(): void {
+    dispatchSKEvent("hints", ["scrollStarted"]);
+    dispatchSKEvent("hints", ["scrollDone"]);
+  }
+
+  async function clickWithLabel(type: (hints: ReturnType<typeof createHints>) => void) {
+    const normal = makeNormal();
+    normal.isScrollKeyInHints.mockImplementation((key: string) => key === "G");
+    const hints = createHints(makeInsert(), normal, makeClipboard());
+    hints.setCharacters("as");
+    const clicks: { shiftKey: boolean; ctrlKey: boolean }[] = [];
+    const targets = Array.from({ length: 5 }, makeHintTarget);
+    for (const target of targets) {
+      target.addEventListener("click", ({ shiftKey, ctrlKey }) =>
+        clicks.push({ shiftKey, ctrlKey }),
+      );
+    }
+
+    await hints.create(targets, hints.dispatchMouseClick);
+    type(hints);
+    await vi.runAllTimersAsync();
+
+    return clicks;
+  }
+
+  it.each([
+    { typed: "a capital first character", keys: ["A", "s"] },
+    { typed: "a capital last character", keys: ["a", "S"] },
+  ])("holds Shift for a label with $typed", async ({ keys }) => {
+    const clicks = await clickWithLabel(() => keys.forEach(pressKey));
+
+    expect(clicks).toEqual([{ shiftKey: true, ctrlKey: false }]);
+  });
+
+  it("holds Shift for a capital that Backspace left in the label", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("A");
+      pressKey("a");
+      pressBackspace();
+      pressKey("s");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: true, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a capital that Backspace erased", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("A");
+      pressBackspace();
+      pressKey("s");
+      pressKey("a");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a capital that scrolling cleared", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("A");
+      scrollPage();
+      pressKey("s");
+      pressKey("a");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a capital scroll key", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("G");
+      scrollPage();
+      pressKey("s");
+      pressKey("a");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a label that is fed rather than typed", async () => {
+    const clicks = await clickWithLabel((hints) => hints.feedkeys("AS"));
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("opens a new tab for a capital label when hintShiftNonActive is set", async () => {
+    const { hintShiftNonActive } = conf;
+    onTestFinished(() => {
+      conf.hintShiftNonActive = hintShiftNonActive;
+    });
+    conf.hintShiftNonActive = true;
+
+    const clicks = await clickWithLabel(() => ["S", "a"].forEach(pressKey));
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: true }]);
   });
 });
 

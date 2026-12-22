@@ -379,9 +379,6 @@ div.hint-scrollable {
         }
       } else {
         const key = event.sk_keyName ?? "";
-        if (isCapital(key)) {
-          shiftKey = true;
-        }
         if (key !== "") {
           if (numeric) {
             if (key >= "0" && key <= "9") {
@@ -392,7 +389,7 @@ div.hint-scrollable {
             }
             handleHint(event);
           } else if (characters.toLowerCase().includes(key.toLowerCase())) {
-            prefix = prefix + key.toUpperCase();
+            prefix += key;
             handleHint(event);
           } else {
             if (normal.isScrollKeyInHints(key)) {
@@ -457,8 +454,8 @@ div.hint-scrollable {
         altKey?: boolean | undefined;
         shiftKey?: boolean | undefined;
         metaKey?: boolean | undefined;
-      } = { shiftKey: shiftKey || active };
-      if (shiftKey && conf.hintShiftNonActive) {
+      } = { shiftKey: hasCapital(prefix) || active };
+      if (hasCapital(prefix) && conf.hintShiftNonActive) {
         tabbed = true;
         mouseEventModifiers.shiftKey = false;
       }
@@ -510,18 +507,14 @@ div.hint-scrollable {
   const holder = createElementWithContent("section", "", {
     style: "display: block; opacity: 1;",
   });
-  let shiftKey = false;
   let lastCreateAttrs: { activeInput?: number; [key: string]: unknown } = {};
   // Holds a caller-provided onHintKey typed for its own hint target shape (see create()'s parameter).
   // eslint-disable-next-line typescript/no-explicit-any
   let lastOnHintKey: ((element: any) => void) | null = dispatchMouseClick;
   let lastCssSelector: string | Element[] | RegExp = "";
 
-  function isCapital(key: string): boolean {
-    return (
-      key === key.toUpperCase() && key !== key.toLowerCase()
-      // in case key is a symbol or special character
-    );
+  function hasCapital(keys: string): boolean {
+    return keys !== keys.toLowerCase();
   }
 
   function getZIndex(node: Node | null): number {
@@ -543,13 +536,13 @@ div.hint-scrollable {
 
   function handleHint(evt?: Event & { keyCode?: number }): void {
     const hints = holder.querySelectorAll<HTMLElement>("div:not(:empty)");
-    const hintState = refreshHints(hints, prefix);
+    const hintState = refreshHints(hints, prefix.toUpperCase());
     // The matched hint payload is polymorphic (element, text-anchor array, or label) and branched on
     // below via constructor checks; it is handed to the caller's onHintKey typed for that shape.
     // eslint-disable-next-line typescript/no-explicit-any
     const elm: any = hintState.matched;
     if (elm) {
-      normal.appendKeysForRepeat("Hints", prefix);
+      normal.appendKeysForRepeat("Hints", prefix.toUpperCase());
       if (typeof lastOnHintKey === "function") {
         if (behaviours.regionalHints) {
           setTimeout(() => {
@@ -567,12 +560,11 @@ div.hint-scrollable {
           elm[0] = "__EVENT_TARGET__";
           dispatchSKEvent("user", ["onHintClicked", elm], target);
         } else {
-          dispatchSKEvent("user", ["onHintClicked", shiftKey], elm);
+          dispatchSKEvent("user", ["onHintClicked", hasCapital(prefix)], elm);
         }
       }
       if (behaviours.multipleHits) {
         prefix = "";
-        shiftKey = false;
         refreshHints(hints, prefix);
       } else {
         hide();
@@ -622,7 +614,6 @@ div.hint-scrollable {
     hintsHost.remove();
     prefix = "";
     textFilter = "";
-    shiftKey = false;
     mode.exit();
   }
 
@@ -1245,7 +1236,8 @@ div.hint-scrollable {
 
   const feedkeys = (keys: string): void => {
     setTimeout(() => {
-      prefix = keys.toUpperCase();
+      // Keeping the capitals that recorded labels consist of would click with Shift.
+      prefix = keys.toLowerCase();
       handleHint();
     }, 1);
   };
