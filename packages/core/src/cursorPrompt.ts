@@ -154,7 +154,7 @@ class CursorPrompt<T> {
 
   onEnter(): void {
     const d = this.picker(this.element.querySelector("div.selected")!);
-    const newPos = this.matchStart + d.length;
+    const newPos = this.matchStart + this.insertOffset + d.length;
 
     if (this.isNativeInput) {
       const input = this.#requireNativeInput();

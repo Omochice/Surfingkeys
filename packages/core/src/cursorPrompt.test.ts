@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CursorPrompt from "./cursorPrompt";
 import type { EngineEnv } from "./engineEnv";
-import { initModeHub } from "./mode";
+import { getCurrentMode, initModeHub } from "./mode";
 
 const renderer = (choice: string) => `<div class="item">${choice}</div>`;
 const picker = (el: Element) => el.textContent ?? "";
@@ -16,17 +16,19 @@ describe("CursorPrompt constructor", () => {
   });
 });
 
-// jsdom has no layout engine, so scrollIntoView and getBoundingClientRect, which
+// jsdom has no layout engine, so scrollIntoView, getBoundingClientRect and getClientRects, which
 // activate() reaches through its render path, are not functional.
 function stubLayout(): () => void {
   const origGetBCR = Element.prototype.getBoundingClientRect;
   const origScrollIntoView = Element.prototype.scrollIntoView;
-  Element.prototype.getBoundingClientRect = () =>
-    ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+  const rect = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+  Element.prototype.getBoundingClientRect = () => rect;
   Element.prototype.scrollIntoView = () => {};
+  Range.prototype.getClientRects = () => [rect] as unknown as DOMRectList;
   return () => {
     Element.prototype.getBoundingClientRect = origGetBCR;
     Element.prototype.scrollIntoView = origScrollIntoView;
+    Reflect.deleteProperty(Range.prototype, "getClientRects");
   };
 }
 
@@ -371,7 +373,14 @@ describe("CursorPrompt onKeyUp", () => {
 });
 
 describe("CursorPrompt insertOffset", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubLayout();
+  });
+
   afterEach(() => {
+    restoreLayout();
     document.body.replaceChildren();
   });
 
@@ -395,6 +404,43 @@ describe("CursorPrompt insertOffset", () => {
     cp.onEnter();
 
     expect(input.value).toBe("bar");
+  });
+
+  it("puts the caret right after a choice inserted before other text", () => {
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.value = "a :";
+    input.setSelectionRange(3, 3);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["smile"], threshold: 2, insertOffset: -1 });
+    input.value = "a :sm b";
+    input.setSelectionRange(5, 5);
+    cp.onKeyUp();
+
+    cp.onEnter();
+
+    expect(input.value).toBe("a smile b");
+    expect(input.selectionStart).toBe("a smile".length);
+  });
+
+  it("closes the prompt after inserting at the end of a contenteditable", () => {
+    const host = document.createElement("div");
+    const text = document.createTextNode("a :");
+    host.append(text);
+    document.body.append(host);
+    document.getSelection()!.setPosition(text, 3);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(host, { data: ["smile"], threshold: 2, insertOffset: -1 });
+    text.data = "a :sm";
+    document.getSelection()!.setPosition(text, 5);
+    cp.onKeyUp();
+
+    cp.onEnter();
+
+    expect(text.data).toBe("a smile");
+    expect(document.getSelection()!.focusOffset).toBe("a smile".length);
+    expect(cp.element.isConnected).toBe(false);
+    expect(getCurrentMode()).not.toBe(cp.mode);
   });
 });
 
