@@ -1467,6 +1467,36 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
     });
   });
 
+  it("goes up on the first Backspace after opening a subfolder's bookmarks", async () => {
+    const { omnibar, ui } = makeOmnibar();
+    const children: Record<string, unknown[]> = {
+      top: [{ id: "1", title: "Outer" }],
+      "1": [{ id: "2", title: "Inner" }],
+      "2": [{ id: "3", title: "Page", url: "https://page.com" }],
+    };
+    mockRequest.mockImplementation((action: any, args: any) => {
+      if (action === "getBookmarkFolders") return Promise.resolve({ folders: [] });
+      if (action === "getBookmarks") {
+        return Promise.resolve({ bookmarks: children[args?.parentId ?? "top"] });
+      }
+      return new Promise(() => {});
+    });
+    showUntilTestEnds(ui, { type: "Bookmarks" });
+    await flush();
+    const press = async (init: KeyboardEventInit): Promise<void> => {
+      omnibar.input.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+      );
+      await flush();
+    };
+    await press({ keyCode: 13 });
+
+    await press({ keyCode: 13, ctrlKey: true });
+    await press({ keyCode: 8 });
+
+    expect(omnibar.results().map((r: any) => r.data.folderId)).toEqual(["1"]);
+  });
+
   it("onResponse populates results from the getBookmarks response bookmarks", async () => {
     const { omnibar, ui } = makeOmnibar();
 

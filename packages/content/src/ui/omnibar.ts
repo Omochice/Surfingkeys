@@ -1200,12 +1200,16 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
         },
         reportError,
       );
-      self.inFolder.push({
+      // Pushing to inFolder would cost an extra Backspace, as the omnibar stays in this folder.
+      const reopenAt = {
         prompt: self.prompt,
         folderId: currentFolderId,
         focused: omnibar.focusedIndex(),
-      });
-      localStorage.setItem("surfingkeys.lastOpenBookmark", JSON.stringify(self.inFolder));
+      };
+      localStorage.setItem(
+        "surfingkeys.lastOpenBookmark",
+        JSON.stringify([...self.inFolder, reopenAt]),
+      );
     } else if (folderId) {
       self.inFolder.push({
         prompt: self.prompt,
