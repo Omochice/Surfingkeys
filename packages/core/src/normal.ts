@@ -29,7 +29,11 @@ type ScrollHelpers = {
   lastScrollLeft?: number;
 };
 
-type InsertLike = { enter(elm: HTMLElement, keepCursor?: boolean): void; exit(): void };
+type InsertLike = {
+  enter(elm: HTMLElement, keepCursor?: boolean): void;
+  exit(): void;
+  handleKeydown?(event: Event): void;
+};
 
 type DisabledMode = {
   activatedOnElement: boolean;
@@ -347,6 +351,10 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
           } else {
             // keep cursor where it is
             insert.enter(realTarget, true);
+            if (!event.sk_stopPropagation) {
+              // Insert now sits above Normal, so leaving this key to the mode stack would skip Insert.
+              insert.handleKeydown?.(event);
+            }
           }
         }
       }
