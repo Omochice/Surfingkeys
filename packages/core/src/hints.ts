@@ -449,10 +449,12 @@ div.hint-scrollable {
         const modKey = navigator.platform.includes("Mac") ? "metaKey" : "ctrlKey";
         mouseEventModifiers[modKey] = true;
       }
+      // Reading behaviours once the flash is over would click, as hide() has reset them by then.
+      const { mouseEvents } = behaviours;
       flashPressedLink(element, () => {
         {
           self.mouseoutLastElement();
-          dispatchMouseEvent(element, behaviours.mouseEvents, mouseEventModifiers);
+          dispatchMouseEvent(element, mouseEvents, mouseEventModifiers);
           dispatchSKEvent("observer", ["turnOn"]);
           lastMouseTarget = element;
           if (

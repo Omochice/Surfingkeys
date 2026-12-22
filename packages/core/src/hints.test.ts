@@ -284,6 +284,47 @@ function makeHintTarget(): HTMLElement {
   return element;
 }
 
+describe("createHints — mouseEvents attribute", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
+    const NativeMouseEvent = MouseEvent;
+    vi.stubGlobal(
+      "MouseEvent",
+      class extends NativeMouseEvent {
+        constructor(type: string, { view: _view, ...init }: MouseEventInit) {
+          super(type, init);
+        }
+      },
+    );
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  it("dispatches only the requested mouse events on the picked element", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const target = makeHintTarget();
+    const fired: string[] = [];
+    for (const name of ["mouseover", "mousedown", "click"]) {
+      target.addEventListener(name, () => fired.push(name));
+    }
+
+    await hints.create([target, makeHintTarget()], hints.dispatchMouseClick, {
+      mouseEvents: ["mouseover"],
+    });
+    hints.feedkeys("a");
+    await vi.runAllTimersAsync();
+
+    expect(fired).toEqual(["mouseover"]);
+  });
+});
+
 describe("createHints — scroll keys while hints are shown", () => {
   // The mode hub's stack and listeners are module-level, so they carry over between tests.
   beforeEach(() => {
