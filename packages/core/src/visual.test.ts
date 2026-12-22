@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import KeyboardUtils from "./keyboardUtils";
+import { mapInMode } from "./utils";
 import createVisual from "./visual";
 
 // visual reaches the seam only via notify (find-history update); the rest are inert stubs.
@@ -121,6 +122,57 @@ describe("createVisual — mapping registrations", () => {
     const encoded = KeyboardUtils.encodeKeystroke("<Shift-Enter>");
     const node = visual.mappings.find(encoded);
     expect(node?.meta?.annotation).toContain("Click");
+  });
+});
+
+describe("createVisual — motion mappings", () => {
+  let modify: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    document.body.textContent = "hello world";
+    const selection = document.getSelection()!;
+    selection.setPosition(document.body.firstChild, 0);
+    // jsdom does not implement Selection.modify.
+    modify = vi.fn();
+    selection.modify = modify;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document.getSelection()!, "modify");
+    document.body.replaceChildren();
+  });
+
+  it("moves by the mapped unit once a count above the repeat threshold is confirmed", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.onEnter!();
+    let confirmRepeat: (() => void) | undefined;
+    const onFront = (e: Event) => {
+      const [action, , onAccept] = (e as CustomEvent).detail;
+      if (action === "showDialog") {
+        confirmRepeat = onAccept;
+      }
+    };
+    document.addEventListener("surfingkeys:front", onFront);
+    // isTrusted cannot be set on a real Event, so the typed keys are bare objects.
+    for (const key of "20j") {
+      visual.eventListeners["keydown"]!({ isTrusted: true, sk_keyName: key } as Event);
+    }
+    document.removeEventListener("surfingkeys:front", onFront);
+
+    confirmRepeat!();
+
+    expect(modify.mock.calls.filter((call) => call[2] === "line")).toHaveLength(20);
+    expect(modify.mock.calls[0]).toEqual(["move", "forward", "line"]);
+  });
+
+  it("moves by the source mapping's unit when remapped with an annotation", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    mapInMode(visual, { newKeystroke: "J", oldKeystroke: "j", annotation: "down" }, false);
+    visual.onEnter!();
+
+    fireEvent(visual, "keydown", { sk_keyName: "J" });
+
+    expect(modify.mock.calls[0]).toEqual(["move", "forward", "line"]);
   });
 });
 

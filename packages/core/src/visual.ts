@@ -194,67 +194,67 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   mappings.add("l", {
     annotation: "forward character",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "character"),
   });
   mappings.add("h", {
     annotation: "backward character",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "character"),
   });
   mappings.add("j", {
     annotation: "forward line",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "line"),
   });
   mappings.add("k", {
     annotation: "backward line",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "line"),
   });
   mappings.add("w", {
     annotation: "forward word",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "word"),
   });
   mappings.add("e", {
     annotation: "forward word",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "word"),
   });
   mappings.add("b", {
     annotation: "backward word",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "word"),
   });
   mappings.add(")", {
     annotation: "forward sentence",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "sentence"),
   });
   mappings.add("(", {
     annotation: "backward sentence",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "sentence"),
   });
   mappings.add("}", {
     annotation: "forward paragraphboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "paragraphboundary"),
   });
   mappings.add("{", {
     annotation: "backward paragraphboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "paragraphboundary"),
   });
   mappings.add("0", {
     annotation: "backward lineboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "lineboundary"),
   });
   mappings.add("$", {
     annotation: "forward lineboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "lineboundary"),
   });
   mappings.add("G", {
     annotation: "forward documentboundary",
@@ -262,7 +262,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
     code: () => {
       document.scrollingElement!.scrollTop = document.scrollingElement!.scrollHeight;
       if (getBrowserName() !== "Firefox") {
-        modifySelection();
+        modifySelection("forward", "documentboundary");
       } else {
         self.hideCursor();
         selection.setPosition(document.body.lastChild, 0);
@@ -294,7 +294,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       }
 
       if (getBrowserName() !== "Firefox") {
-        modifySelection();
+        modifySelection("backward", "documentboundary");
       } else {
         self.hideCursor();
         selection.setPosition(document.body.firstChild, 0);
@@ -598,16 +598,14 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
     self.showCursor();
   }
 
-  function modifySelection(): void {
-    const annotation = keymap.getCurrentNode().meta?.annotation;
-    const sel = (typeof annotation === "string" ? annotation : "").split(" ");
+  function modifySelection(direction: "forward" | "backward", granularity: string): void {
     const alter = state === 2 ? "extend" : "move";
     self.hideCursor();
     const prevPos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
-    selection.modify(alter, sel[0], sel[1]);
+    selection.modify(alter, direction, granularity);
 
     if (prevPos[0] === selection.focusNode && prevPos[1] === selection.focusOffset) {
-      selection.modify(alter, sel[0], "word");
+      selection.modify(alter, direction, "word");
     }
     self.showCursor();
   }
