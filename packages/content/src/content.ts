@@ -21,6 +21,7 @@ import { createEngineEnv } from "./common/createEngineEnv";
 import { hasLayoutOffsets } from "./common/dom";
 import createFront from "./front";
 import { applySettings } from "./settingsApplication";
+import { keepTitlePrefix } from "./titlePrefix";
 
 // The injected browser adapter (createFront / plugin hook) is untyped JS.
 type BrowserAdapter = {
@@ -214,37 +215,14 @@ function start(injectedAdapter?: BrowserAdapter): void {
             }
           });
 
-          if (document.querySelector("title") == null && document.readyState === "loading") {
-            // Creating the element right away would hide the title the parser has yet to reach.
+          if (document.title === "" && document.readyState === "loading") {
+            // Writing right away would mix the index into the title the parser has yet to finish.
             await new Promise((resolve) => {
               document.addEventListener("DOMContentLoaded", resolve, { once: true });
             });
           }
-          const titleElement = document.querySelector("title");
-          if (titleElement == null) {
-            return;
-          }
-
-          showTabIndexInTitle = () => {
-            skipObserver = true;
-            userConfPromise.then((conf) => {
-              document.title = myTabIndex + conf.tabIndicesSeparator + originalTitle;
-            });
-          };
-
-          let skipObserver = false;
-          let originalTitle = document.title;
-
-          new MutationObserver(() => {
-            if (skipObserver) {
-              skipObserver = false;
-            } else {
-              originalTitle = document.title;
-              showTabIndexInTitle?.();
-            }
-          }).observe(titleElement, { childList: true });
-
-          showTabIndexInTitle();
+          const conf = await userConfPromise;
+          showTabIndexInTitle = keepTitlePrefix(() => myTabIndex + conf.tabIndicesSeparator);
         }
       }, reportError);
     });
