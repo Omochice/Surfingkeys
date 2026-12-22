@@ -426,6 +426,78 @@ describe("createInsert mapping codes — contenteditable (no setSelectionRange) 
     getCode(insert, "<Ctrl-u>")!();
     expect(text.data).toBe("world");
   });
+
+  describe("deleting a word", () => {
+    // jsdom has no Selection.modify, so the word motion lands on a position chosen by the test.
+    function stubWordMotion(node: Text, offset: number): void {
+      const selection = document.getSelection()!;
+      Object.assign(selection, {
+        modify: (alter: string) => {
+          if (alter === "extend") {
+            selection.extend(node, offset);
+          } else {
+            selection.setPosition(node, offset);
+          }
+        },
+      });
+    }
+
+    function makeParagraphs(): { host: HTMLElement; first: Text; second: Text } {
+      const host = makeEditableDiv();
+      const [first, second] = ["hello world", "foo bar baz qux quux"].map((content) => {
+        const text = document.createTextNode(content);
+        const paragraph = document.createElement("p");
+        paragraph.append(text);
+        host.append(paragraph);
+        return text;
+      });
+      return { host, first: first!, second: second! };
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document.getSelection()!, "modify");
+    });
+
+    it("<Alt-w> removes the text between the caret and the previous word start", () => {
+      const { host, first } = makeParagraphs();
+      document.getSelection()!.setPosition(first, 11);
+      stubWordMotion(first, 6);
+      getCode(insert, "<Alt-w>")!();
+      expect(host.textContent).toBe("hello foo bar baz qux quux");
+    });
+
+    it("<Alt-d> removes the text between the caret and the next word end", () => {
+      const { host, second } = makeParagraphs();
+      document.getSelection()!.setPosition(second, 0);
+      stubWordMotion(second, 3);
+      getCode(insert, "<Alt-d>")!();
+      expect(host.textContent).toBe("hello world bar baz qux quux");
+    });
+
+    it("<Alt-w> duplicates no text when the motion ends in the previous paragraph", () => {
+      const { host, first, second } = makeParagraphs();
+      document.getSelection()!.setPosition(second, 0);
+      stubWordMotion(first, 11);
+      getCode(insert, "<Alt-w>")!();
+      expect(host.textContent).toBe("hello worldfoo bar baz qux quux");
+    });
+
+    it("<Alt-d> duplicates no text when the motion ends in the next paragraph", () => {
+      const { host, first, second } = makeParagraphs();
+      document.getSelection()!.setPosition(first, 11);
+      stubWordMotion(second, 0);
+      getCode(insert, "<Alt-d>")!();
+      expect(host.textContent).toBe("hello worldfoo bar baz qux quux");
+    });
+
+    it("measures the word from the focus of a selected range", () => {
+      const { host, first } = makeParagraphs();
+      document.getSelection()!.setBaseAndExtent(first, 0, first, 11);
+      stubWordMotion(first, 6);
+      getCode(insert, "<Alt-w>")!();
+      expect(host.textContent).toBe("hello foo bar baz qux quux");
+    });
+  });
 });
 
 describe("createInsert moveCursorEOL — setSelectionRange failure handling", () => {

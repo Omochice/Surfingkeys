@@ -47,6 +47,13 @@ export function deleteNextWord(str: string, dir: number, cur: number): [string, 
   return [s, dir > 0 ? cur : pos];
 }
 
+function deleteWordInSelection(direction: "backward" | "forward"): void {
+  const selection = document.getSelection()!;
+  selection.setPosition(selection.focusNode, selection.focusOffset);
+  selection.modify("extend", direction, "word");
+  selection.deleteFromDocument();
+}
+
 /**
  * The Insert-mode controller. It wraps a private ModeHandle rather than being one, because its
  * `enter(elm, keepCursor)` would otherwise shadow the handle's `enter(priority, reentrant)`.
@@ -178,16 +185,7 @@ function createInsert(env: EngineEnv): InsertMode {
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
-        const selection = document.getSelection()!;
-        const p0 = selection.focusOffset;
-        selection.modify("move", "backward", "word");
-        const focus = selection.focusNode;
-        if (focus instanceof Text) {
-          const v = focus.data;
-          const p1 = selection.focusOffset;
-          focus.data = v.slice(0, p1) + v.slice(p0);
-          selection.setPosition(focus, p1);
-        }
+        deleteWordInSelection("backward");
       }
     },
   });
@@ -201,16 +199,7 @@ function createInsert(env: EngineEnv): InsertMode {
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
-        const selection = document.getSelection()!;
-        const p0 = selection.focusOffset;
-        selection.modify("move", "forward", "word");
-        const focus = selection.focusNode;
-        if (focus instanceof Text) {
-          const v = focus.data;
-          const p1 = selection.focusOffset;
-          focus.data = v.slice(0, p0) + v.slice(p1);
-          selection.setPosition(focus, p0);
-        }
+        deleteWordInSelection("forward");
       }
     },
   });
