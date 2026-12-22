@@ -1634,8 +1634,9 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
               class: "title",
             }),
           );
+          const origin = URL.parse(t.url ?? "")?.origin ?? "";
           div.appendChild(
-            createElementWithContent("div", omnibar.highlight(regex, new URL(t.url ?? "").origin), {
+            createElementWithContent("div", omnibar.highlight(regex, origin), {
               class: "url",
             }),
           );

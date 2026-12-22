@@ -911,6 +911,22 @@ describe("OpenWindows handler — onInput builds window results", () => {
     expect(windowIds).toContain(20);
   });
 
+  it("lists a window holding a tab that has not committed a URL", async () => {
+    const { omnibar, ui } = makeOmnibar();
+    const windows = [
+      { id: "10", tabs: [{ title: "Pending", url: "" }] },
+      { id: "20", tabs: [{ title: "Beta", url: "https://b.com" }] },
+    ];
+    mockRequest.mockImplementation((action: any) =>
+      action === "getWindows" ? Promise.resolve({ windows }) : new Promise(() => {}),
+    );
+
+    showUntilTestEnds(ui, { type: "Windows" });
+    await flush();
+
+    expect(omnibar.results().map((r) => r.data.windowId)).toEqual([10, 20]);
+  });
+
   it("window result carries joined tab URLs in data.url", async () => {
     const { omnibar, ui } = makeOmnibar();
 
