@@ -280,15 +280,6 @@ describe("createNormal scroll — skScrollBy reaches the scrolling element", () 
 
     expect(scrollBy).toHaveBeenCalledTimes(2);
   });
-
-  it("takes the smooth-scroll path when smoothScroll is on", () => {
-    conf.smoothScroll = true;
-    const normal = createNormal(insertStub, env);
-
-    normal.scroll("down");
-
-    expect(scrollTarget().style.scrollBehavior).toBe("auto");
-  });
 });
 
 describe("createNormal scroll — all non-smooth scroll types dispatch correct arguments", () => {
@@ -1622,13 +1613,41 @@ describe("createNormal smoothScrollBy — requestAnimationFrame path", () => {
     expect(document.documentElement.style.scrollBehavior).toBe("auto");
   });
 
-  it("schedules a requestAnimationFrame step when smooth scrolling begins", () => {
-    // Running every pending frame would never finish, because each step requests another one until a keyup.
+  function releaseKey(normal: ReturnType<typeof createNormal>): void {
+    normal.eventListeners["keyup"]!(new Event("keyup"));
+  }
+
+  it.each([
+    ["down", 0, conf.scrollStepSize],
+    ["up", 200, 200 - conf.scrollStepSize],
+    ["down", 2000 - window.innerHeight - 10, 2000 - window.innerHeight],
+  ])("a single press of %s at %i ends at %i", (type, from, to) => {
+    const page = document.documentElement;
+    page.scrollTop = from;
+    const normal = createNormal(insertStub, env);
+
+    normal.scroll(type);
+    releaseKey(normal);
+    vi.advanceTimersByTime(1000);
+
+    expect(page.scrollTop).toBe(to);
+    expect(page.style.scrollBehavior).toBe("");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps scrolling while the key is held and stops once it is released", () => {
+    const page = document.documentElement;
     const normal = createNormal(insertStub, env);
 
     normal.scroll("down");
+    vi.advanceTimersByTime(1000);
+    const held = page.scrollTop;
+    releaseKey(normal);
+    vi.advanceTimersByTime(1000);
 
-    expect(document.documentElement.style.scrollBehavior).toBe("auto");
+    expect(held).toBeGreaterThan(2 * conf.scrollStepSize);
+    expect(page.scrollTop - held).toBeLessThanOrEqual(conf.scrollStepSize);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
