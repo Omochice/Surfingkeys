@@ -13,8 +13,6 @@ import {
   suppressKeyUp,
 } from "./mode";
 
-// A complete EngineEnv whose chrome-facing members are inert stubs; mode.ts only exercises
-// isInUIFrame and reportIssue, so tests override just those.
 function makeTestEnv(overrides: Partial<EngineEnv> = {}): EngineEnv {
   return {
     notify: () => {},
@@ -85,8 +83,6 @@ describe("suppressKeyUp", () => {
 });
 
 describe("ModeHandle enter / exit / getCurrentMode", () => {
-  // Each test must leave the mode_stack clean.  We do this by explicitly
-  // exiting every mode entered during the test.
   it("getCurrent returns the mode at the top of the stack after enter", () => {
     const mode = makeMode("A");
     mode.enter(10);
@@ -95,10 +91,6 @@ describe("ModeHandle enter / exit / getCurrentMode", () => {
   });
 
   it("getCurrent returns undefined once the stack is fully cleared", () => {
-    // Deterministically drain any modes left on the shared stack by prior tests,
-    // then assert the empty-stack contract. exit() removes the current mode and
-    // every mode above it, so this loop terminates; the final assertion fails
-    // loudly if any mode is still present.
     let guard = 0;
     while (getCurrentMode() !== undefined && guard < 100) {
       getCurrentMode()!.exit();
@@ -248,8 +240,6 @@ describe("ModeHandle.enter — reentrant=false re-entry reports an issue and lea
     upper.enter(2);
     expect(getCurrentMode()).toBe(upper);
 
-    // Re-enter the lower (non-top, pos > 0) mode without reentrant=true: the else
-    // branch must call reportIssue and must NOT slice the stack down to `lower`.
     lower.enter(1, false);
 
     expect(reportIssue).toHaveBeenCalledTimes(1);
@@ -283,7 +273,6 @@ describe("ModeHandle.addEventListener — registers a new global listened event"
 
 describe("handleStack dispatch — suppression, stopPropagation and Disabled break", () => {
   afterEach(() => {
-    // Pop any modes left on the stack between tests.
     for (let i = 0; i < 5; i++) {
       getCurrentMode()?.exit();
     }

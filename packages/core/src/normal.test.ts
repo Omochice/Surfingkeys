@@ -12,9 +12,7 @@ import createNormal from "./normal";
 import { repeatCount } from "./repeatCount";
 import { getScrollableElements } from "./scrollDetection";
 
-// normal asserts real seam behaviour (chrome.runtime.sendMessage spies, extension-URL checks), so its
-// stub env forwards notify to chrome.runtime.sendMessage and resolves getExtensionURL via
-// chrome.runtime.getURL, keeping those assertions intact without depending on the chrome seams.
+// The assertions below observe chrome.runtime.sendMessage, so an inert notify would hide what they check.
 const env: EngineEnv = {
   notify: (action, args) => {
     chrome.runtime.sendMessage({ ...args, action, needResponse: false });
@@ -393,7 +391,6 @@ describe("createNormal scroll — all non-smooth scroll types dispatch correct a
   });
 
   it("leftmost scrolls left past the current scrollLeft position", () => {
-    // scrollLeft is 0 so delta is -(0 + 10) = -10
     const normal = createNormal(insertStub, env);
 
     normal.scroll("leftmost");
@@ -957,7 +954,6 @@ describe("createNormal rotateFrame", () => {
 });
 
 describe("createNormal toggleBlocklist", () => {
-  // Helper: make sendMessage synchronously invoke the callback with the given response.
   function makeSendMessage(response: unknown): ReturnType<typeof vi.fn> {
     return vi.fn((_msg: any, cb?: (r: unknown) => void) => {
       if (typeof cb === "function") {
@@ -1091,7 +1087,6 @@ describe("createPassThrough auto-exit via timeout", () => {
 
     vi.advanceTimersByTime(600);
 
-    // We verify indirectly: calling passThrough again should work (mode is off the stack).
     const pt2 = normal.passThrough(500);
     expect(pt2.name).toBe("PassThrough");
   });
@@ -1099,8 +1094,6 @@ describe("createPassThrough auto-exit via timeout", () => {
   it("does not tear down a re-entered session when a prior session's auto-exit timer is still pending", () => {
     const normal = createNormal(insertStub, env);
 
-    // First ephemeral session arms an auto-exit timer. Identity (not name) is asserted below because
-    // other tests share the module-level mode stack and may leave their own PassThrough handles on it.
     normal.passThrough(1000);
     const session = getCurrentMode();
     if (session?.name !== "PassThrough") {
@@ -1124,8 +1117,6 @@ describe("createPassThrough auto-exit via timeout", () => {
     vi.advanceTimersByTime(700);
     expect(getCurrentMode()).toBe(session);
 
-    // The re-entered session still honors its own deadline, which also leaves the module-level
-    // mode stack clean for later tests.
     vi.advanceTimersByTime(400);
     expect(getCurrentMode()).not.toBe(session);
   });
@@ -1145,7 +1136,6 @@ describe("createPassThrough auto-exit via timeout", () => {
     vi.advanceTimersByTime(2000);
     expect(getCurrentMode()).toBe(session);
 
-    // Leave the stack clean for later tests sharing the module-level mode stack.
     session.exit();
   });
 
@@ -1367,7 +1357,6 @@ describe("createNormal disable and enable", () => {
     const turnOffEvents = events.filter(
       (e) => Array.isArray(e.detail) && e.detail[0] === "turnOff",
     );
-    // Two disable calls each dispatch turnOff (plus the one from createNormal's self.enable()).
     expect(turnOffEvents.length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -1634,10 +1623,7 @@ describe("createNormal smoothScrollBy — requestAnimationFrame path", () => {
   });
 
   it("schedules a requestAnimationFrame step when smooth scrolling begins", () => {
-    // Verify that smoothScrollBy registers a rAF callback rather than calling
-    // scrollBy directly (the rAF chain cannot be easily exercised in jsdom because
-    // repeated rAF calls cause an infinite-loop under fake timers, so we only
-    // verify the immediate side-effect: scrollBehavior is set to 'auto').
+    // Running every pending frame would never finish, because each step requests another one until a keyup.
     const normal = createNormal(insertStub, env);
 
     normal.scroll("down");
@@ -1700,10 +1686,7 @@ describe("createNormal onMouseUp — querySelectedWord dispatch", () => {
   });
 
   it("dispatches at least one querySelectedWord after 1 ms when window.origin is in mouseSelectToQuery", () => {
-    // enable() registers onMouseUp on the document. Multiple normal instances
-    // created in the test suite may all have mouseup listeners active (each
-    // createNormal calls self.enable() which appends a listener), so we count
-    // the increment rather than asserting an absolute value of 1.
+    // Instances that earlier tests left enabled still listen for mouseup, so an exact count would depend on the tests run before.
     conf.mouseSelectToQuery = [window.origin];
 
     const div = document.createElement("div");
@@ -1840,10 +1823,7 @@ describe("createNormal scroll — scrollFallback falls back when element cannot 
   });
 
   it("falls back to scrollingElement when a non-document scrollNode cannot scroll vertically", () => {
-    // To exercise the scrollFallback path the inner element must survive the
-    // stale-element check (br.width/height non-zero, partially in viewport, and
-    // has some scroll).  We mock getBoundingClientRect and Mode.hasScroll so
-    // jsdom's always-zero geometry does not cause an early refresh.
+    // jsdom's all-zero geometry would fail the stale-element check and refresh the list before the fallback runs.
     const inner = document.createElement("div");
     inner.style.overflowX = "auto";
     // scrollHeight == clientHeight → canScrollInDirection("vertical") returns false.
@@ -1853,7 +1833,6 @@ describe("createNormal scroll — scrollFallback falls back when element cannot 
     Object.defineProperty(inner, "clientWidth", { value: 50, configurable: true });
     Object.defineProperty(inner, "scrollTop", { value: 0, writable: true, configurable: true });
     Object.defineProperty(inner, "scrollLeft", { value: 0, writable: true, configurable: true });
-    // Non-zero bounding rect so the stale check does not trigger a refresh.
     inner.getBoundingClientRect = () =>
       ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 }) as DOMRect;
     document.body.appendChild(inner);
@@ -2210,8 +2189,7 @@ describe("createNormal once", () => {
     handler(evt);
 
     expect(ran).toBe(1);
-    // After the action, onceFlag causes normal.exit() — mode is no longer at the top. The controller is
-    // no longer its own ModeHandle, so identity is checked by the handle's name rather than `toBe`.
+    // The controller does not expose its ModeHandle, so only the name can be compared.
     expect(getCurrentMode()?.name).not.toBe("Normal");
 
     div.remove();

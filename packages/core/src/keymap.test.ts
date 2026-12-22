@@ -114,7 +114,6 @@ describe("Keymap.handleKey", () => {
   });
 
   it("accumulates digit repeats when digitForRepeat is true and mappings exist", () => {
-    // digitForRepeat is true by default in conf
     let runs = 0;
     mappings.add(KeyboardUtils.encodeKeystroke("a"), {
       annotation: "run",
@@ -242,8 +241,6 @@ describe("Keymap.reset", () => {
     keymap.reset();
 
     expect(keymap.getCurrentNode()).toBe(mappings);
-    // Unlike finish(), reset() is the silent re-root used when the root trie is
-    // replaced wholesale (api.ts unmapAllExcept); it must not touch the front.
     expect(events).toEqual([]);
 
     cleanup();
@@ -349,7 +346,6 @@ describe("Keymap.handleKey — stopPropagation variants", () => {
 
     const event = press(keymap, "q");
     expect(ran).toBe(1);
-    // !false || callStopPropagation(meta, key) = true || false = true
     expect(event.sk_stopPropagation).toBe(true);
   });
 
@@ -485,7 +481,6 @@ describe("Keymap.handleKey — repeatThreshold dialog branch", () => {
     });
 
     const { events, cleanup } = captureFront();
-    // Accumulate "10" (> threshold 9), then trigger the action.
     press(keymap, "1");
     press(keymap, "0");
     press(keymap, "a");
@@ -570,7 +565,6 @@ describe("Keymap.finish — hideKeystroke dispatch on trusted reset", () => {
   it("dispatches hideKeystroke when finishing a trusted mid-sequence", () => {
     const { keymap, mappings } = makeKeymap();
     mappings.add(KeyboardUtils.encodeKeystroke("ab"), { annotation: "two", code: () => {} });
-    // Advance into a partial sequence with a trusted event (press() defaults to trusted).
     press(keymap, "a");
 
     const { events, cleanup } = captureFront();

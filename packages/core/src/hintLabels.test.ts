@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { hintLabel, hintLink, refreshHints } from "./hintLabels";
 
-// The expected values below are whatever the current code produces, not a
-// hand-authored spec.
 function makeHint(label: string, link: unknown) {
   const el = document.createElement("div");
   hintLabel.set(el, label);

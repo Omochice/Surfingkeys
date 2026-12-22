@@ -8,7 +8,6 @@ vi.mock("./utils", () => ({
   showBanner: vi.fn(),
 }));
 
-// markAutoFocus is called at module-init time inside createClipboard.
 vi.mock("./domFlags", () => ({
   markAutoFocus: vi.fn(),
 }));

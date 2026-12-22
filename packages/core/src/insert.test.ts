@@ -179,7 +179,6 @@ describe("createInsert mapping codes", () => {
   describe("moveCursorBOL (<Ctrl-a>)", () => {
     it("moves the caret to the start of an input value", () => {
       const input = makeInput("hello world", 6);
-      // On non-Windows platforms the key is <Ctrl-a>; on Windows it is <Ctrl-f>.
       const keystroke = KeyboardUtils.platform === "Windows" ? "<Ctrl-f>" : "<Ctrl-a>";
       const code = getCode(insert, keystroke);
       expect(code).toBeDefined();
@@ -713,7 +712,6 @@ describe("createInsert keydown event listener", () => {
   });
 
   it("sets sk_suppressed when the key has charCode > 127 (IME open)", () => {
-    // A Japanese character has charCode > 127; this simulates an IME composition key.
     const input = makeInput("hello", 0);
     const handler = getKeydownHandler(insert);
     const event: any = { key: "あ", target: input, sk_keyName: "" };
@@ -861,9 +859,6 @@ describe("createInsert focus event listener", () => {
   });
 
   it("sets sk_suppressed when target is window (window-lost-focus event)", () => {
-    // When event.target === window, getRealEdit returns document.body.
-    // isEditable(document.body) is false, but the guard is target !== window,
-    // so the else branch fires and sk_suppressed is set.
     const handler = getFocusHandler(insert);
     const event: any = { target: window };
     handler(event);
@@ -916,9 +911,6 @@ describe("createInsert enter override", () => {
     const sel = document.createElement("select");
     document.body.appendChild(sel);
     sel.focus();
-    // Install a setSelectionRange spy: if the nodeName!=="SELECT" guard were absent,
-    // moveCursorEOL would reach it (getRealEdit returns the focused SELECT). The guard
-    // must short-circuit so the spy is never invoked.
     const setSelectionRange = vi.fn();
     (sel as unknown as { setSelectionRange: () => void }).setSelectionRange = setSelectionRange;
 
