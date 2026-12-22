@@ -1,5 +1,5 @@
 import type createAPI from "@sk/core/api";
-import { conf, mergeConf, type StoredSettings } from "@sk/core/conf";
+import { conf, mergeConf } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { showModeStatus } from "@sk/core/mode";
@@ -7,6 +7,8 @@ import type createNormal from "@sk/core/normal";
 import { reportError } from "@sk/core/report";
 import type { TrieMeta } from "@sk/core/trie";
 import { notify, request } from "@sk/messaging/runtime";
+
+import type { StoredSettings } from "./storedSettings";
 
 type Api = ReturnType<typeof createAPI>;
 type Normal = ReturnType<typeof createNormal>;

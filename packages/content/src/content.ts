@@ -1,7 +1,7 @@
 import { isInUIFrame } from "@sk/adapter/platform-utils";
 import createAPI from "@sk/core/api";
 import { applyDefaultMappings, registerDefaultExtras } from "@sk/core/applyDefaultMappings";
-import { conf, type StoredSettings } from "@sk/core/conf";
+import { conf } from "@sk/core/conf";
 import createDefaultMappings from "@sk/core/default";
 import { dispatchSKEvent } from "@sk/core/events";
 import {
@@ -21,6 +21,7 @@ import { createEngineEnv } from "./common/createEngineEnv";
 import { hasLayoutOffsets } from "./common/dom";
 import createFront from "./front";
 import { applySettings } from "./settingsApplication";
+import type { StoredSettings } from "./storedSettings";
 import { keepTitlePrefix } from "./titlePrefix";
 
 const engineEnv = createEngineEnv();
