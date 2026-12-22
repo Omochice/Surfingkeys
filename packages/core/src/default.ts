@@ -132,7 +132,8 @@ function openGoogleTranslate(env: EngineEnv, searchSelectedWith: SearchSelectedW
     searchSelectedWith("https://translate.google.com/?hl=en#auto/en/");
   } else {
     env.tabOpenLink(
-      "https://translate.google.com/translate?js=n&sl=auto&tl=zh-CN&u=" + window.location.href,
+      "https://translate.google.com/translate?js=n&sl=auto&tl=zh-CN&u=" +
+        encodeURIComponent(window.location.href),
     );
   }
 }

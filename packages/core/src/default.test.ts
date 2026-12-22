@@ -1356,7 +1356,10 @@ describe("<Ctrl-h> mouse-over hint callback falls back to dispatchMouseClick", (
 });
 
 describe(";t translates selected text or current page", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    history.replaceState(null, "", "/");
+  });
 
   it("calls chrome.surfingkeys.translateCurrentPage when chrome.surfingkeys is present", () => {
     const translateCurrentPage = vi.fn();
@@ -1383,6 +1386,13 @@ describe(";t translates selected text or current page", () => {
     expect(seam.tabOpenLink).toHaveBeenCalledWith(
       expect.stringContaining("https://translate.google.com/translate"),
     );
+  });
+
+  it("passes the whole page URL when it has a query and a hash", () => {
+    history.replaceState(null, "", "/?a=1&b=2#x");
+    fire(";t");
+    const opened = new URL(seam.tabOpenLink.mock.calls[0]![0]);
+    expect(opened.searchParams.get("u")).toBe("http://localhost:3000/?a=1&b=2#x");
   });
 });
 
