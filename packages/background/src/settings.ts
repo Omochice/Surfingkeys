@@ -411,8 +411,9 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
         }
         return undefined;
       }
-      const firstTabId = tabs[0]?.id;
-      if (firstTabId == null) {
+      const [target] = tabs;
+      const firstTabId = target?.id;
+      if (target == null || firstTabId == null) {
         return undefined;
       }
       if (markInfo["scrollLeft"] || markInfo["scrollTop"]) {
@@ -421,12 +422,15 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
           scrollTop: markInfo["scrollTop"],
         };
       }
-      if (firstTabId === sender?.tab?.id) {
+      if (firstTabId !== sender?.tab?.id) {
+        if (target.windowId !== sender?.tab?.windowId) {
+          await chrome.windows.update(target.windowId, { focused: true });
+        }
+        await chrome.tabs.update(firstTabId, { active: true });
+      }
+      // Sending to a discarded tab would drop the position before its reload asks for it.
+      if (!target.discarded) {
         setScrollPos_bg(firstTabId);
-      } else {
-        chrome.tabs.update(firstTabId, {
-          active: true,
-        });
       }
       return undefined;
     },

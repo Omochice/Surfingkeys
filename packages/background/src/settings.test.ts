@@ -627,6 +627,58 @@ describe("createSettings — jumpVIMark", () => {
     expect(tabsUpdate).toHaveBeenCalledWith(7, { active: true });
   });
 
+  it("focuses and scrolls a mark's page that is open in another window", async () => {
+    const url = "https://target.com";
+    const windowsUpdate = vi.fn();
+    const tabsUpdate = vi.fn();
+    g.chrome.windows = { update: windowsUpdate };
+    g.chrome.tabs = {
+      query: vi.fn().mockResolvedValue([{ id: 7, windowId: 2, url }]),
+      update: tabsUpdate,
+    };
+    const setScrollPos = vi.fn();
+    const { unit } = makeUnit({
+      setScrollPos,
+      browser: {
+        loadRawSettings: vi.fn().mockResolvedValue({
+          marks: { q: { url, scrollLeft: 0, scrollTop: 500 } },
+        }),
+      },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "q" }, { tab: { id: 99, windowId: 1 } }, vi.fn());
+
+    expect(tabsUpdate).toHaveBeenCalledWith(7, { active: true });
+    expect(setScrollPos).toHaveBeenCalledWith(7);
+    expect(windowsUpdate).toHaveBeenCalledWith(2, { focused: true });
+  });
+
+  it("keeps the scroll position pending for a discarded tab", async () => {
+    const url = "https://target.com";
+    g.chrome.tabs = {
+      query: vi.fn().mockResolvedValue([{ id: 7, windowId: 1, url, discarded: true }]),
+      update: vi.fn(),
+    };
+    const setScrollPos = vi.fn();
+    const { unit, deps } = makeUnit({
+      setScrollPos,
+      browser: {
+        loadRawSettings: vi.fn().mockResolvedValue({
+          marks: { q: { url, scrollLeft: 0, scrollTop: 500 } },
+        }),
+      },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "q" }, { tab: { id: 99, windowId: 1 } }, vi.fn());
+
+    expect(setScrollPos).not.toHaveBeenCalled();
+    expect(deps.tabMessages[7]).toEqual({ scrollLeft: 0, scrollTop: 500 });
+  });
+
   it("does nothing when the requested mark is not found", async () => {
     const tabsQuery = vi.fn();
     g.chrome.tabs = { query: tabsQuery };
