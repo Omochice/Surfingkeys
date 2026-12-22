@@ -1482,6 +1482,19 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       expectAllBookmarksListed(omnibar);
     });
 
+    it("is off again after closing with a search alias expanded", async () => {
+      const { front, omnibar, ui } = await openBookmarks();
+      front.actions["addSearchAlias"]({ alias: "g", prompt: "google", url: "https://g.com/?q=" });
+      await pressComma(omnibar);
+      omnibar.expandAlias("g", "");
+
+      ui.onHide();
+      ui.onShow({ type: "Bookmarks" });
+      await flush();
+
+      expectAllBookmarksListed(omnibar);
+    });
+
     it("is off when reopening returns to a root left with it on", async () => {
       localStorage.setItem(
         "surfingkeys.lastOpenBookmark",

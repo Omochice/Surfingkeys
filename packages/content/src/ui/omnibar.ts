@@ -925,8 +925,11 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     setPlaceholder("");
     setResults([]);
     setFocusedIndex(-1);
-    lastHandler = null;
     handler?.onClose?.();
+    if (lastHandler !== handler) {
+      lastHandler?.onClose?.();
+    }
+    lastHandler = null;
     mode.exit();
     // An empty object rather than null so a late async callback reading handler.* after the popup
     // closes hits a no-op instead of a null-deref.
