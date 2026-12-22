@@ -446,6 +446,26 @@ describe("createVisual — visualEnter() query compilation", () => {
     const texts = statusTexts(captured);
     expect(texts.some((t) => typeof t === "string" && t.includes("/ 3"))).toBe(true);
   });
+
+  it("finds the matches after a position where the pattern matches nothing", () => {
+    document.body.innerHTML = "<p>foo</p><p>oh</p>";
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    const captured = captureEvents(document);
+
+    visual.visualEnter("o*");
+
+    expect(statusTexts(captured)).toContain("1 / 2");
+  });
+
+  it("reports no match for a pattern that only matches empty text", () => {
+    document.body.textContent = "foo";
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    const captured = captureEvents(document);
+
+    visual.visualEnter(String.raw`\b`);
+
+    expect(statusTexts(captured)).toContainEqual(expect.stringContaining("Pattern not found"));
+  });
 });
 
 describe("createVisual — visualEnter() while already in visual mode", () => {

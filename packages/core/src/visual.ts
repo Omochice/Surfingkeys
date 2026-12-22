@@ -691,8 +691,8 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
           const pos = globalPattern.lastIndex - match.length;
           createMatchMark({ node, offset: pos }, { node, offset: pos + match.length });
         } else {
-          // matches like \b
-          break;
+          // Leaving lastIndex in place would make exec return this empty match forever.
+          globalPattern.lastIndex++;
         }
       }
     });
