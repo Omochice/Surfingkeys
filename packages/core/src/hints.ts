@@ -389,6 +389,8 @@ div.hint-scrollable {
           }
         }
       }
+    } else if (normal.isScrollKeyInHints(event.sk_keyName ?? "")) {
+      event.sk_stopPropagation = false;
     }
   });
   mode.addEventListener("keyup", (event) => {

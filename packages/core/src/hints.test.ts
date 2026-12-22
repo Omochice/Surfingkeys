@@ -400,4 +400,18 @@ describe("createHints — scroll keys while hints are shown", () => {
 
     expect(pressKey("j").sk_stopPropagation).toBe(true);
   });
+
+  it("hands a scroll key on to normal mode once scrolling leaves no target in view", async () => {
+    const hints = createHints(makeInsert(), makeScrollingNormal(), makeClipboard());
+    await showHints(hints);
+
+    document.dispatchEvent(new CustomEvent("surfingkeys:hints", { detail: ["scrollStarted"] }));
+    for (const target of document.querySelectorAll("a")) {
+      target.getBoundingClientRect = () => new DOMRect(10, -500, 50, 20);
+    }
+    document.dispatchEvent(new CustomEvent("surfingkeys:hints", { detail: ["scrollDone"] }));
+    expect(getCurrentMode()?.name).toBe("Hints");
+
+    expect(pressKey("j").sk_stopPropagation).toBe(false);
+  });
 });
