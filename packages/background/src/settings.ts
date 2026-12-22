@@ -428,10 +428,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
         }
         await chrome.tabs.update(firstTabId, { active: true });
       }
-      // Sending to a discarded tab would drop the position before its reload asks for it.
-      if (!target.discarded) {
-        setScrollPos_bg(firstTabId);
-      }
+      setScrollPos_bg(firstTabId);
       return undefined;
     },
     resetSettings: async () => {
