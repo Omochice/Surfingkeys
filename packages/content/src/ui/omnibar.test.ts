@@ -2254,6 +2254,302 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
 
       expect(omnibar.focusedResult()?.data.uid).toBe("T1:2");
     });
+
+    it.each([
+      { position: "middle", count: 15, row: 4, page: "11 - 14 / 14", focused: "T1:14" },
+      { position: "bottom", count: 15, row: 0, page: "11 - 14 / 14", focused: "T1:14" },
+      { position: "middle", count: 11, row: 0, page: "1 - 10 / 10", focused: "T1:10" },
+      { position: "bottom", count: 11, row: 0, page: "1 - 10 / 10", focused: "T1:10" },
+    ])(
+      "focuses the new last tab after closing the last of $count on page 2 at the $position",
+      async ({ position, count, row, page, focused }) => {
+        const omnibar = await openTabList("Tabs", count);
+        runtime.conf.omnibarPosition = position;
+        onTestFinished(() => {
+          runtime.conf.omnibarPosition = "middle";
+        });
+        getMappingByAnnotation(omnibar, "Show results of next page")!();
+
+        await closeRow(omnibar, row);
+
+        expect(document.querySelector("span.resultPage")?.textContent).toBe(page);
+        expect(omnibar.focusedResult()?.data.uid).toBe(focused);
+      },
+    );
+
+    describe("before the answer arrives", () => {
+      async function openWithHeldAnswers(count: number, position = "middle") {
+        const omnibar = await openTabList("Tabs", count);
+        runtime.conf.omnibarPosition = position;
+        onTestFinished(() => {
+          runtime.conf.omnibarPosition = "middle";
+        });
+        omnibar.triggerInput();
+        await flush();
+        const respond = mockRequest.getMockImplementation()!;
+        const held: (() => void)[] = [];
+        mockRequest.mockImplementation((action: any, args: any) =>
+          action === "removeURL"
+            ? new Promise((resolve) => {
+                held.push(() => resolve(respond(action, args)));
+              })
+            : respond(action, args),
+        );
+        const answer = async (): Promise<void> => {
+          held.shift()?.();
+          await flush();
+        };
+        return { omnibar, answer };
+      }
+
+      function press(omnibar: any, annotation: string): void {
+        getMappingByAnnotation(omnibar, annotation)!();
+      }
+
+      const TAB = "Forward cycle through the candidates.";
+
+      it.each([
+        { position: "middle", row: 2 },
+        { position: "bottom", row: 0 },
+      ])("keeps the first match of a typed query focused at the $position", async (args) => {
+        const { omnibar, answer } = await openWithHeldAnswers(3, args.position);
+        await closeRow(omnibar, args.row);
+
+        omnibar.input.value = "Tab";
+        omnibar.triggerInput();
+        await flush();
+        await answer();
+
+        expect(listedUids(omnibar).toSorted()).toEqual(["T1:1", "T1:2"]);
+        expect(omnibar.focusedResult()?.data.uid).toBe("T1:1");
+      });
+
+      it.each([
+        { position: "middle", row: 2 },
+        { position: "bottom", row: 1 },
+      ])("focuses the next tab once for a doubled key at the $position", async (args) => {
+        const { omnibar, answer } = await openWithHeldAnswers(4, args.position);
+        await closeRow(omnibar, args.row);
+        await closeRow(omnibar, args.row);
+
+        await answer();
+        await answer();
+
+        expect(omnibar.focusedResult()?.data.uid).toBe("T1:4");
+      });
+
+      it.each([
+        { position: "middle", row: 0, tabs: 2, focused: "T1:3" },
+        { position: "bottom", row: 2, tabs: 2, focused: "T1:3" },
+        { position: "middle", row: 0, tabs: 3, focused: undefined },
+        { position: "bottom", row: 2, tabs: 3, focused: undefined },
+      ])("leaves the focus where $tabs Tabs put it at the $position", async (args) => {
+        const { omnibar, answer } = await openWithHeldAnswers(3, args.position);
+        await closeRow(omnibar, args.row);
+
+        for (let i = 0; i < args.tabs; i++) {
+          press(omnibar, TAB);
+        }
+        await answer();
+
+        expect(listedUids(omnibar)).toHaveLength(2);
+        expect(omnibar.focusedResult()?.data.uid).toBe(args.focused);
+      });
+
+      it.each([
+        { position: "middle", row: 0, focus: 0, focused: "T1:11", page: "1 - 10 / 14" },
+        { position: "bottom", row: 9, focus: 4, focused: "T1:11", page: "1 - 10 / 14" },
+        { position: "middle", row: 0, focus: 2, focused: "T1:13", page: "11 - 14 / 14" },
+        { position: "bottom", row: 9, focus: 2, focused: "T1:13", page: "11 - 14 / 14" },
+      ])("keeps $focused of the next page focused at the $position", async (args) => {
+        const { omnibar, answer } = await openWithHeldAnswers(15, args.position);
+        await closeRow(omnibar, args.row);
+
+        press(omnibar, "Show results of next page");
+        omnibar.focusItem(args.focus);
+        await answer();
+
+        expect(omnibar.focusedResult()?.data.uid).toBe(args.focused);
+        expect(document.querySelector("span.resultPage")?.textContent).toBe(args.page);
+      });
+
+      it.each([
+        { kind: "site", others: [{ url: "https://a.com" }, { url: "https://b.com" }] },
+        {
+          kind: "folder",
+          others: [
+            { id: "1", title: "A" },
+            { id: "2", title: "B" },
+          ],
+        },
+      ])("keeps a $kind without a uid focused", async ({ others }) => {
+        const { omnibar, answer } = await openWithHeldAnswers(1);
+        const tab = { id: 1, windowId: 1, width: 800, title: "Tab", url: "https://t1.com" };
+        omnibar.listURLs([tab, ...others], true);
+        await closeRow(omnibar, 0);
+
+        press(omnibar, TAB);
+        press(omnibar, TAB);
+        const focused = omnibar.focusedResult()?.data;
+        await answer();
+
+        expect(omnibar.results()).toHaveLength(2);
+        expect(omnibar.focusedIndex()).toBe(1);
+        expect(omnibar.focusedResult()?.data).toEqual(focused);
+      });
+
+      it("leaves the focus of a list opened since alone", async () => {
+        const { omnibar, answer } = await openWithHeldAnswers(3);
+        const ui: any = document.getElementById("sk_omnibar");
+        await closeRow(omnibar, 0);
+
+        ui.onHide();
+        ui.onShow({
+          type: "UserURLs",
+          extra: [{ url: "https://a.com" }, { url: "https://b.com" }],
+        });
+        press(omnibar, TAB);
+        await answer();
+
+        expect(omnibar.focusedResult()?.data.url).toBe("https://b.com");
+      });
+
+      it("lists nothing after closing", async () => {
+        const { omnibar, answer } = await openWithHeldAnswers(3);
+        const ui: any = document.getElementById("sk_omnibar");
+        await closeRow(omnibar, 0);
+
+        ui.onHide();
+        await answer();
+
+        expect(omnibar.results()).toEqual([]);
+        expect(omnibar.focusedIndex()).toBe(-1);
+      });
+    });
+  });
+
+  describe("in a history list", () => {
+    beforeEach(() => {
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+    });
+
+    async function openHistory(count: number, position = "middle") {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { omnibar, ui } = makeOmnibar();
+      runtime.conf.omnibarPosition = position;
+      runtime.conf.omnibarHistoryCacheSize = 3;
+      onTestFinished(() => {
+        runtime.conf.omnibarHistoryCacheSize = 100;
+        runtime.conf.omnibarPosition = "middle";
+        vi.useRealTimers();
+      });
+      let history = Array.from({ length: count }, (_, i) => ({
+        url: `https://h${i + 1}.com`,
+        title: `H${i + 1}`,
+        lastVisitTime: count - i,
+        visitCount: 1,
+      }));
+      mockRequest.mockImplementation((action: any, args: any) => {
+        if (action === "getHistory") {
+          return Promise.resolve({ history: history.slice(0, args.maxResults) });
+        }
+        if (action === "removeURL") {
+          history = history.filter((h) => args.uid !== `H${h.url}`);
+          return Promise.resolve({ response: "Done" });
+        }
+        return new Promise(() => {});
+      });
+      showUntilTestEnds(ui, { type: "History" });
+      await flush();
+      return omnibar;
+    }
+
+    async function deleteFocused(omnibar: any, count: number) {
+      for (let i = 0; i < count; i++) {
+        getMappingByAnnotation(omnibar, "Delete focused item from bookmark or history")!();
+        await vi.advanceTimersByTimeAsync(300);
+      }
+    }
+
+    function urls(omnibar: any): string[] {
+      return omnibar.results().map((r: any) => r.data.url);
+    }
+
+    it.each([
+      { count: 5, total: "1 - 2 / 2+" },
+      { count: 2, total: "1 - 1 / 1" },
+    ])("counts $total after deleting one of $count entries", async ({ count, total }) => {
+      const omnibar = await openHistory(count);
+      omnibar.focusItem(0);
+
+      await deleteFocused(omnibar, 1);
+
+      expect(document.querySelector("span.resultPage")?.textContent).toBe(total);
+    });
+
+    it.each([
+      { position: "middle", row: 0 },
+      { position: "bottom", row: 2 },
+    ])("deletes entry after entry past the cut at the $position", async ({ position, row }) => {
+      const omnibar = await openHistory(8, position);
+      omnibar.focusItem(row);
+
+      await deleteFocused(omnibar, 7);
+
+      expect(urls(omnibar)).toEqual(["https://h8.com"]);
+      expect(omnibar.focusedResult()?.data.url).toBe("https://h8.com");
+    });
+
+    it("asks for more entries once only the typed URL is left", async () => {
+      const omnibar = await openHistory(5);
+      omnibar.input.value = "https://typed.com";
+      omnibar.triggerInput();
+      await vi.advanceTimersByTimeAsync(300);
+      omnibar.focusItem(1);
+
+      await deleteFocused(omnibar, 3);
+
+      expect(urls(omnibar)).toEqual(["https://typed.com", "https://h4.com", "https://h5.com"]);
+      expect(omnibar.focusedResult()?.data.url).toBe("https://h4.com");
+    });
+
+    it("focuses nothing in the list of a query typed before more entries arrive", async () => {
+      const omnibar = await openHistory(5);
+      omnibar.focusItem(0);
+      await deleteFocused(omnibar, 2);
+      getMappingByAnnotation(omnibar, "Delete focused item from bookmark or history")!();
+      await flush();
+
+      omnibar.input.value = "h";
+      omnibar.input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(urls(omnibar)).toEqual(["https://h4.com", "https://h5.com"]);
+      expect(omnibar.focusedIndex()).toBe(-1);
+    });
+
+    it("still tells that the list was cut after the order is changed", async () => {
+      const { historyMostUsedOrder } = runtime.conf;
+      onTestFinished(() => {
+        runtime.conf.historyMostUsedOrder = historyMostUsedOrder;
+      });
+      const omnibar = await openHistory(5);
+
+      getMappingByAnnotation(omnibar, "Re-sort history by visitCount or lastVisitTime")!();
+      await flush();
+
+      expect(document.querySelector("span.resultPage")?.textContent).toMatch(/\/ 3\+$/);
+    });
+
+    it("does not ask again for a list that was not cut", async () => {
+      const omnibar = await openHistory(2);
+      omnibar.focusItem(0);
+
+      await deleteFocused(omnibar, 2);
+
+      expect(urls(omnibar)).toEqual([]);
+      expect(mockRequest.mock.calls.filter(([action]) => action === "getHistory")).toHaveLength(1);
+    });
   });
 
   it("keeps the results unchanged when the backend does not report Done", async () => {
@@ -2743,7 +3039,10 @@ describe("createOmnibar — pagination mappings Ctrl-. and Ctrl-,", () => {
 });
 
 describe("createOmnibar — listResultPage total display", () => {
-  it("appends a + to the total when item count equals omnibarHistoryCacheSize", () => {
+  it.each([
+    { truncated: true, total: "1 - 2 / 3+" },
+    { truncated: false, total: "1 - 2 / 3" },
+  ])("shows $total for 3 items when truncated is $truncated", ({ truncated, total }) => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
@@ -2758,10 +3057,10 @@ describe("createOmnibar — listResultPage total display", () => {
       lastVisitTime: i,
       visitCount: 1,
     }));
-    omnibar.listURLs(items, false);
+    omnibar.listURLs(items, false, truncated);
     expect(omnibar.results().length).toBe(2);
     const resultPageSpan = document.querySelector("#sk_omnibarSearchArea>span.resultPage");
-    expect(resultPageSpan?.textContent).toContain("3+");
+    expect(resultPageSpan?.textContent).toBe(total);
   });
 });
 

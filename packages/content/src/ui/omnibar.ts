@@ -160,7 +160,7 @@ type Omnibar = {
     str: string,
     toList: (string | { title?: string; url?: string; html?: string })[],
   ) => void;
-  listURLs: (items: readonly URLItem[], showFolder: boolean) => void;
+  listURLs: (items: readonly URLItem[], showFolder: boolean, truncated?: boolean) => void;
   listResults: <T>(
     items: readonly T[] | null | undefined,
     renderItem: (b: T) => OmnibarResult | null | undefined,
@@ -291,35 +291,58 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     return p;
   }
 
-  let savedFocused = -1;
   mappings.add(KeyboardUtils.encodeKeystroke("<Ctrl-d>"), {
     annotation: "Delete focused item from bookmark or history",
     group: "omnibar",
     code: function () {
       const uid = focusedResult()?.data.uid;
-      const idx = focusedIndex();
       if (uid) {
         request<{ response: string }>("removeURL", { uid }).then((ret) => {
           if (ret.response !== "Done") {
             return;
           }
           handler.getResults?.();
+          const listed = urlItems?.map(getUid) ?? results().map((r) => r.data.uid);
+          if (!listed.includes(uid)) {
+            return;
+          }
+          const focused = focusedResult()?.data;
           const bottom = getPosition() === "bottom";
-          const nth = bottom ? results().length - 1 - idx : idx;
+          const nth = bottom ? results().length - 1 - focusedIndex() : focusedIndex();
+          const page = start;
           if (urlItems) {
             urlItems = urlItems.filter((item) => getUid(item) !== uid);
+            const pages = Math.ceil(urlItems.length / runtime.conf.omnibarMaxResults);
+            start = Math.min(start, Math.max(pages, 1));
             listResultPage();
+            if (truncated && !urlItems.some(getUid)) {
+              refocusDeletable = focused?.uid === uid;
+              self.triggerInput();
+            }
           } else {
             setResults(results().filter((r) => r.data.uid !== uid));
             flush();
           }
-          const last = results().length - 1;
-          if (nth <= last) {
-            self.focusItem(bottom ? last - nth : nth);
-          } else {
-            savedFocused = bottom ? 0 : results().length;
-            self.triggerInput();
+          if (focused?.uid === uid) {
+            const last = results().length - 1;
+            const toFocus = start === page ? Math.min(nth, last) : last;
+            self.focusItem(bottom ? last - toFocus : toFocus);
+            return;
           }
+          const findFocused = (): number =>
+            results().findIndex(
+              ({ data }) =>
+                data.uid === focused?.uid &&
+                data.url === focused?.url &&
+                data.folderId === focused?.folderId,
+            );
+          if (focused != null && start > 1 && findFocused() < 0) {
+            // Staying on this page would drop the focus, as the focused item moved to the previous one.
+            start--;
+            listResultPage();
+          }
+          setFocusedIndex(focused == null ? -1 : findFocused());
+          flush();
         }, reportError);
       }
     },
@@ -575,6 +598,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       },
       onInput: (val: string) => {
         setQuery(val);
+        refocusDeletable = false;
         onInput();
       },
       onKeyDown: (evt: KeyboardEvent) => {
@@ -784,6 +808,8 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
 
   let start: number;
   let urlItems: readonly URLItem[] | null;
+  let truncated: boolean;
+  let refocusDeletable = false;
   let showFolderFlag: boolean;
   let pageItems: URLItem[];
 
@@ -795,14 +821,24 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     return runtime.conf.omnibarHistoryCacheSize;
   };
 
-  const listURLs = (items: readonly URLItem[], showFolder: boolean): void => {
+  const listURLs = (
+    items: readonly URLItem[],
+    showFolder: boolean,
+    isTruncated: boolean = false,
+  ): void => {
     start = 1;
     urlItems = items;
+    truncated = isTruncated;
     showFolderFlag = showFolder;
     listResultPage();
-    if (savedFocused !== -1) {
-      self.focusItem(Math.min(savedFocused, results().length - 1));
-      savedFocused = -1;
+    if (refocusDeletable) {
+      refocusDeletable = false;
+      const isDeletable = ({ data }: OmnibarResult) => Boolean(data.uid);
+      self.focusItem(
+        getPosition() === "bottom"
+          ? results().findLastIndex(isDeletable)
+          : results().findIndex(isDeletable),
+      );
     }
   };
   const getItems = (): readonly URLItem[] | null => {
@@ -816,10 +852,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     const startIndex = (start - 1) * runtime.conf.omnibarMaxResults;
     let endIndex = startIndex + runtime.conf.omnibarMaxResults;
     endIndex = endIndex > urlItems.length ? urlItems.length : endIndex;
-    let total: number | string = urlItems.length;
-    if (total === runtime.conf.omnibarHistoryCacheSize) {
-      total = total + "+";
-    }
+    const total = truncated ? `${urlItems.length}+` : urlItems.length;
     setResultPage(`${startIndex + 1} - ${endIndex} / ${total}`);
     pageItems = urlItems.slice(startIndex, endIndex);
     const query = self.input.value.trim();
@@ -885,6 +918,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     // `delete` only removes object properties, so these locals are nulled instead.
     urlItems = null;
     bookmarkFolders = null;
+    refocusDeletable = false;
 
     lastInput = "";
     setQuery("");
@@ -1446,6 +1480,9 @@ function OpenURLs(
   const self: OpenURLsHandler = { prompt };
   let sequenceNumber: number;
 
+  const isTruncated = (urls: readonly HistoryItem[]): boolean =>
+    urls.length === omnibar.getHistoryCacheSize();
+
   const queryAndList = () => {
     const myseq = ++sequenceNumber;
     queryFn().then((urls) => {
@@ -1454,7 +1491,7 @@ function OpenURLs(
         // detectAndInsertURLItem prepends to the list, so copy the readonly query result first.
         const list = [...urls];
         omnibar.detectAndInsertURLItem(val, list);
-        omnibar.listURLs(list, false);
+        omnibar.listURLs(list, false, isTruncated(urls));
       }
     });
   };
@@ -1476,7 +1513,7 @@ function OpenURLs(
       const compare = runtime.conf.historyMostUsedOrder
         ? (a: HistoryItem, b: HistoryItem) => (b.visitCount ?? 0) - (a.visitCount ?? 0)
         : (a: HistoryItem, b: HistoryItem) => (b.lastVisitTime ?? 0) - (a.lastVisitTime ?? 0);
-      omnibar.listURLs(historyItems.toSorted(compare), false);
+      omnibar.listURLs(historyItems.toSorted(compare), false, isTruncated(historyItems));
     });
   };
   return self;
