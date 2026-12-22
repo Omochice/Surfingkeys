@@ -580,6 +580,86 @@ describe("createInsert mapping codes — contenteditable (no setSelectionRange) 
       getCode(insert, "<Alt-w>")!();
       expect(host.textContent).toBe("hello foo bar baz qux quux");
     });
+
+    describe("in a shadow root", () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      function makeShadowEditor(): { page: Text; editor: HTMLElement; text: Text } {
+        const page = document.createTextNode("page words");
+        const host = document.createElement("div");
+        document.body.append(page, host);
+        const editor = makeEditableDiv();
+        const text = document.createTextNode("foo bar baz");
+        editor.append(text);
+        host.attachShadow({ mode: "open" }).append(editor);
+        editor.focus();
+        return { page, editor, text };
+      }
+
+      // jsdom selects nothing in a shadow root, and Chromium reports the focus of such a selection
+      // as a position next to the host and deletes nothing from the document.
+      function stubSelection(node: Node, anchorOffset: number, focusOffset: number) {
+        let anchor = { node, offset: anchorOffset };
+        let focus = { node, offset: focusOffset };
+        const isBackward = (): boolean => focus.offset < anchor.offset;
+        const selection = {
+          focusNode: document.body,
+          focusOffset: 1,
+          get direction() {
+            return isBackward() ? "backward" : "forward";
+          },
+          setPosition(node: Node, offset: number) {
+            anchor = focus = { node, offset };
+          },
+          modify(_alter: string, direction: string) {
+            focus = { node: focus.node, offset: direction === "backward" ? 4 : 7 };
+          },
+          getComposedRanges() {
+            const [start, end] = isBackward() ? [focus, anchor] : [anchor, focus];
+            return [
+              {
+                startContainer: start.node,
+                startOffset: start.offset,
+                endContainer: end.node,
+                endOffset: end.offset,
+              },
+            ];
+          },
+          deleteFromDocument() {},
+        };
+        vi.spyOn(document, "getSelection").mockReturnValue(selection as unknown as Selection);
+        return { getFocus: () => focus };
+      }
+
+      it.each([
+        { keystroke: "<Alt-w>", anchor: 7, focus: 7 },
+        { keystroke: "<Alt-w>", anchor: 0, focus: 7 },
+        { keystroke: "<Alt-d>", anchor: 4, focus: 4 },
+        { keystroke: "<Alt-d>", anchor: 11, focus: 4 },
+      ])(
+        "$keystroke edits only the editor for a selection from $anchor to $focus",
+        ({ keystroke, anchor, focus }) => {
+          const { page, editor, text } = makeShadowEditor();
+          const { getFocus } = stubSelection(text, anchor, focus);
+          const seen: (string | null)[] = [];
+          editor.addEventListener("input", () => seen.push(editor.textContent));
+          getCode(insert, keystroke)!();
+          expect(page.data).toBe("page words");
+          expect(seen).toEqual(["foo  baz"]);
+          expect(getFocus()).toEqual({ node: text, offset: 4 });
+        },
+      );
+
+      it("deletes nothing when the selection is outside the editor", () => {
+        const { page, editor } = makeShadowEditor();
+        stubSelection(page, 10, 10);
+        getCode(insert, "<Alt-w>")!();
+        expect(page.data).toBe("page words");
+        expect(editor.textContent).toBe("foo bar baz");
+      });
+    });
   });
 });
 

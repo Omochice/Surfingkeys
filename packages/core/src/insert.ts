@@ -48,7 +48,40 @@ export function deleteNextWord(str: string, dir: number, cur: number): [string, 
   return [s, dir > 0 ? cur : pos];
 }
 
-function deleteWordInSelection(direction: "backward" | "forward"): void {
+function deleteWordInShadowRoot(root: ShadowRoot, direction: "backward" | "forward"): void {
+  const selection = document.getSelection();
+  const [selected] = selection?.getComposedRanges({ shadowRoots: [root] }) ?? [];
+  if (selection == null || selected == null || !root.contains(selected.startContainer)) {
+    return;
+  }
+  if (selection.direction === "backward") {
+    selection.setPosition(selected.startContainer, selected.startOffset);
+  } else {
+    selection.setPosition(selected.endContainer, selected.endOffset);
+  }
+  selection.modify("extend", direction, "word");
+  const [word] = selection.getComposedRanges({ shadowRoots: [root] });
+  if (word == null) {
+    return;
+  }
+  // Selection.deleteFromDocument would leave the word in place, as it ignores shadow roots.
+  const range = document.createRange();
+  range.setStart(word.startContainer, word.startOffset);
+  range.setEnd(word.endContainer, word.endOffset);
+  range.deleteContents();
+  selection.setPosition(range.startContainer, range.startOffset);
+}
+
+function deleteWordInSelection(
+  element: HTMLElement | null,
+  direction: "backward" | "forward",
+): void {
+  const root = element?.getRootNode();
+  if (root instanceof ShadowRoot) {
+    // Selection.focusNode would give a position next to the shadow host and edit the page there.
+    deleteWordInShadowRoot(root, direction);
+    return;
+  }
   const selection = document.getSelection()!;
   selection.setPosition(selection.focusNode, selection.focusOffset);
   selection.modify("extend", direction, "word");
@@ -202,7 +235,7 @@ function createInsert(env: EngineEnv): InsertMode {
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
-        deleteWordInSelection("backward");
+        deleteWordInSelection(element, "backward");
       }
       dispatchInputEvent(element);
     },
@@ -220,7 +253,7 @@ function createInsert(env: EngineEnv): InsertMode {
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
-        deleteWordInSelection("forward");
+        deleteWordInSelection(element, "forward");
       }
       dispatchInputEvent(element);
     },
