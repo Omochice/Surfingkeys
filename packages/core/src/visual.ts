@@ -716,7 +716,8 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   mode.onEnter = () => {
-    incState();
+    state = 1;
+    onStateChange();
   };
 
   mode.onExit = () => {

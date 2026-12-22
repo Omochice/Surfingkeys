@@ -217,20 +217,23 @@ describe("createVisual — statusLine reflects state transitions", () => {
     expect(visual.statusLine).toBe("Visual - Caret");
   });
 
-  it("second enter() increments state to 2 (Range) and updates statusLine", () => {
+  it("stays in Caret when entered again", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
     visual.onEnter!();
     visual.onEnter!();
-    expect(visual.statusLine).toBe("Visual - Range");
+    expect(visual.statusLine).toBe("Visual - Caret");
   });
 
-  it("third enter() wraps state back to 0 and sets statusLine to 'Visual - '", () => {
+  it("re-enters in Caret after a click cleared the selection and Esc left the mode", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
     visual.onEnter!();
+    document.getSelection()!.removeAllRanges();
+    fireEvent(visual, "click");
+    fireEvent(visual, "keydown", { sk_keyName: KeyboardUtils.encodeKeystroke("<Esc>") });
+
     visual.onEnter!();
-    visual.onEnter!();
-    // state=3%3=0, status[0]="" so statusLine = "Visual - "
-    expect(visual.statusLine).toBe("Visual - ");
+
+    expect(visual.statusLine).toBe("Visual - Caret");
   });
 });
 
@@ -442,6 +445,37 @@ describe("createVisual — visualEnter() query compilation", () => {
 
     const texts = statusTexts(captured);
     expect(texts.some((t) => typeof t === "string" && t.includes("/ 3"))).toBe(true);
+  });
+});
+
+describe("createVisual — visualEnter() while already in visual mode", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+  });
+
+  afterEach(() => {
+    restoreLayout();
+    document.body.replaceChildren();
+  });
+
+  it("ends every search in Caret at the match", () => {
+    document.body.textContent = "hello world";
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+
+    const outcomes = [1, 2, 3].map(() => {
+      visual.visualEnter("world");
+      const selection = document.getSelection()!;
+      return [visual.statusLine, selection.type, selection.focusOffset];
+    });
+    visual.exit();
+
+    expect(outcomes).toEqual([
+      ["Visual - Caret", "Caret", 6],
+      ["Visual - Caret", "Caret", 6],
+      ["Visual - Caret", "Caret", 6],
+    ]);
   });
 });
 
