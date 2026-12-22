@@ -1,3 +1,5 @@
+import { type SkError, chromeRuntimeError } from "@sk/common/result";
+
 import { conf } from "./conf";
 import { isAutoFocusMarked, isNewlyCreated, unmarkNewlyCreated } from "./domFlags";
 import type { EngineEnv } from "./engineEnv";
@@ -971,10 +973,21 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       const ctx = canvas.getContext("2d")!;
 
       const img = document.createElement("img");
+      const abort = (error: SkError): void => {
+        restore();
+        reportError(error);
+      };
       const shoot = (): void => {
-        request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-          img.src = response.dataUrl;
-        }, reportError);
+        request<{ dataUrl?: string; error?: string }>("captureVisibleTab").then(
+          ({ dataUrl, error }) => {
+            if (dataUrl == null) {
+              abort(chromeRuntimeError("captureVisibleTab", error));
+            } else {
+              img.src = dataUrl;
+            }
+          },
+          abort,
+        );
       };
 
       img.onload = function () {

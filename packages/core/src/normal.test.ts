@@ -1,3 +1,4 @@
+import { chromeRuntimeError } from "@sk/common/result";
 import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1253,7 +1254,11 @@ describe("createNormal captureElement", () => {
       pane.remove();
     });
 
-    async function capture(width: number, height: number): Promise<void> {
+    async function capture(
+      width: number,
+      height: number,
+      screenshot: () => Promise<unknown> = async () => ({ dataUrl: "data:shot" }),
+    ): Promise<void> {
       const offset = { scrollLeft: 0, scrollTop: 0 };
       const defineOffset = (name: keyof typeof offset, max: number): void => {
         Object.defineProperty(pane, name, {
@@ -1289,7 +1294,7 @@ describe("createNormal captureElement", () => {
       const request = async (action: string): Promise<unknown> => {
         if (action === "getCaptureSize") return { width: window.innerWidth };
         shown = [offset.scrollLeft, offset.scrollTop];
-        return { dataUrl: "data:shot" };
+        return screenshot();
       };
       const captureEnv = { ...env, request } as EngineEnv;
 
@@ -1318,6 +1323,35 @@ describe("createNormal captureElement", () => {
 
       expect(draws.filter(({ shown, at }) => shown.join() !== at.join())).toEqual([]);
       expect(pane.style.scrollBehavior).toBe("smooth");
+    });
+
+    it.each([
+      // The background answers a handler that rejected with an `error` response.
+      ["is answered with an error", async () => ({ error: "cannot capture" })],
+      [
+        "cannot be requested",
+        () => Promise.reject(chromeRuntimeError("captureVisibleTab", "cannot capture")),
+      ],
+    ])("restores the page and reports when a screenshot %s", async (_, failure) => {
+      pane.style.overflowY = "auto";
+      const front: unknown[] = [];
+      const record = (e: Event): void => {
+        front.push((e as CustomEvent).detail);
+      };
+      document.addEventListener("surfingkeys:front", record);
+      const screenshot = vi
+        .fn<() => Promise<unknown>>(failure)
+        .mockResolvedValueOnce({ dataUrl: "data:shot" });
+
+      await capture(window.innerWidth, 3 * window.innerHeight, screenshot);
+      document.removeEventListener("surfingkeys:front", record);
+
+      expect(pane.getAttribute("style")).toBe("overflow-y: auto;");
+      expect(front).toEqual([
+        ["toggleStatus", false],
+        ["toggleStatus", true],
+        ["showPopup", "[runtime exception] captureVisibleTab: cannot capture"],
+      ]);
     });
   });
 });
