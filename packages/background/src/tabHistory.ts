@@ -1,7 +1,7 @@
 /**
  * Most-recently-used tab navigation ring: the order tabs were activated in (capped at the last 10)
- * plus a cursor for stepping back and forth through it. Navigating sets a flag so the activation it
- * triggers is ignored rather than rewriting the ring.
+ * plus a cursor for stepping back and forth through it. The activation a navigation triggers is
+ * ignored rather than rewriting the ring.
  */
 export type TabHistory = {
   /** Record an external tab activation. */
@@ -21,13 +21,14 @@ export type TabHistory = {
 export function createTabHistory(): TabHistory {
   let tabHistory: number[] = [];
   let tabHistoryIndex = 0;
-  let historyTabAction = false;
+  let pendingTargets: number[] = [];
   let activations: number[] = [];
 
   return {
     record(tabId: number): void {
       activations = [...activations.filter((e) => e !== tabId), tabId];
-      if (!historyTabAction && tabId != tabHistory.at(-1)) {
+      const pendingIndex = pendingTargets.indexOf(tabId);
+      if (pendingIndex === -1 && tabId != tabHistory.at(-1)) {
         if (tabHistory.length > 10) {
           tabHistory.shift();
         }
@@ -37,7 +38,7 @@ export function createTabHistory(): TabHistory {
         tabHistory.push(tabId);
         tabHistoryIndex = tabHistory.length - 1;
       }
-      historyTabAction = false;
+      pendingTargets = pendingIndex === -1 ? [] : pendingTargets.slice(pendingIndex + 1);
     },
     remove(tabId: number): void {
       activations = activations.filter((e) => e !== tabId);
@@ -65,9 +66,11 @@ export function createTabHistory(): TabHistory {
           }
         }
         const target = tabHistory[tabHistoryIndex];
-        // Setting the flag unconditionally would drop the next real switch: activating the active
-        // tab fires no event that clears it.
-        historyTabAction = target !== activations.at(-1);
+        // Remembering only that a navigation happened would drop the next real switch when the
+        // target is already the active tab of its window: activating it fires no event.
+        if (target != null && target !== (pendingTargets.at(-1) ?? activations.at(-1))) {
+          pendingTargets = [...pendingTargets, target];
+        }
         return target;
       }
       return undefined;
