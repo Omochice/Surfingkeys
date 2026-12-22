@@ -987,7 +987,7 @@ describe("tabActivated — branch arms", () => {
     g.chrome.commands = { onCommand: noopListener };
     const unit = createTabs({
       conf: {},
-      browser: { setNewTabUrl: () => "about:newtab", detectTabTitleChange: false },
+      browser: { setNewTabUrl: () => "about:newtab" },
       handlers: {},
     });
     Object.assign({}, unit.handlers);
@@ -1024,7 +1024,7 @@ describe("tabActivated — branch arms", () => {
 });
 
 describe("onUpdated listener — branch arms", () => {
-  function buildWithOnUpdated(detectTabTitleChange: boolean, conf: Record<string, any> = {}) {
+  function buildWithOnUpdated(conf: Record<string, any> = {}) {
     let onUpdatedCb: ((tabId: number, changeInfo: any, tab: any) => void) | null = null;
     const sendMessage = vi.fn().mockReturnValue(undefined);
     const noopListener = makeNoopListener();
@@ -1048,43 +1048,36 @@ describe("onUpdated listener — branch arms", () => {
     g.chrome.commands = { onCommand: noopListener };
     createTabs({
       conf,
-      browser: { setNewTabUrl: () => "about:newtab", detectTabTitleChange },
+      browser: { setNewTabUrl: () => "about:newtab" },
       handlers: {},
     });
     return { sendMessage, onUpdatedCb: () => onUpdatedCb! };
   }
 
   it("does not send tabActivated when status is complete but tab is not active", () => {
-    const { sendMessage, onUpdatedCb } = buildWithOnUpdated(false);
+    const { sendMessage, onUpdatedCb } = buildWithOnUpdated();
     onUpdatedCb()(7, { status: "complete" }, { active: false });
     const subjects = sendMessage.mock.calls.map((c) => c[1]?.subject);
     expect(subjects).not.toContain("tabActivated");
   });
 
   it("does not send tabActivated when status is not complete", () => {
-    const { sendMessage, onUpdatedCb } = buildWithOnUpdated(false);
+    const { sendMessage, onUpdatedCb } = buildWithOnUpdated();
     onUpdatedCb()(7, { status: "loading" }, { active: true });
     const subjects = sendMessage.mock.calls.map((c) => c[1]?.subject);
     expect(subjects).not.toContain("tabActivated");
   });
 
-  it("sends titleChanged when detectTabTitleChange is true and changeInfo has a title", () => {
-    const { sendMessage, onUpdatedCb } = buildWithOnUpdated(true);
+  it("sends titleChanged when changeInfo has a title", () => {
+    const { sendMessage, onUpdatedCb } = buildWithOnUpdated();
     onUpdatedCb()(7, { status: "loading", title: "New Title" }, { active: false });
     const titleCalls = sendMessage.mock.calls.filter((c) => c[1]?.subject === "titleChanged");
     expect(titleCalls).toHaveLength(1);
     expect(titleCalls[0]![0]).toBe(7);
   });
 
-  it("does not send titleChanged when detectTabTitleChange is false", () => {
-    const { sendMessage, onUpdatedCb } = buildWithOnUpdated(false);
-    onUpdatedCb()(7, { status: "loading", title: "New Title" }, { active: false });
-    const subjects = sendMessage.mock.calls.map((c) => c[1]?.subject);
-    expect(subjects).not.toContain("titleChanged");
-  });
-
   it("does not send titleChanged when changeInfo has no title", () => {
-    const { sendMessage, onUpdatedCb } = buildWithOnUpdated(true);
+    const { sendMessage, onUpdatedCb } = buildWithOnUpdated();
     onUpdatedCb()(7, { status: "loading" }, { active: false });
     const subjects = sendMessage.mock.calls.map((c) => c[1]?.subject);
     expect(subjects).not.toContain("titleChanged");

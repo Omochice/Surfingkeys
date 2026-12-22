@@ -69,7 +69,6 @@ async function getLatestHistoryItem(
 
 /** Chrome-specific background glue. */
 export const chromeSpecifics: BrowserAdapter = {
-  detectTabTitleChange: true,
   getLatestHistoryItem,
   loadRawSettings,
   setNewTabUrl,

@@ -54,7 +54,6 @@ function getLatestHistoryItem(
 
 /** Firefox-specific background glue. */
 export const firefoxSpecifics: BrowserAdapter = {
-  detectTabTitleChange: true,
   getLatestHistoryItem,
   loadRawSettings,
   setNewTabUrl,

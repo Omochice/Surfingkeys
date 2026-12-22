@@ -106,8 +106,7 @@ export type TabsDeps = {
   conf: BackgroundConf;
   /** Settles once `conf` holds the values saved by an earlier worker. */
   confRestored?: Promise<void>;
-  browser: Pick<BrowserAdapter, "setNewTabUrl"> &
-    Partial<Pick<BrowserAdapter, "detectTabTitleChange">>;
+  browser: Pick<BrowserAdapter, "setNewTabUrl">;
   handlers: Record<string, MessageHandler>;
 };
 
@@ -238,7 +237,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     if (changeInfo.status === "complete" && tab.active) {
       notifyTabActivated(tabId);
     }
-    if (browser.detectTabTitleChange && changeInfo.title) {
+    if (changeInfo.title) {
       sendTabMessage(tabId, 0, {
         subject: "titleChanged",
         changeInfo,

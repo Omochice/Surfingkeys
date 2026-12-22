@@ -408,7 +408,6 @@ function bootWith(
       ...defaults,
       ...(await g.chrome.storage.local.get(null)),
     }),
-    detectTabTitleChange: false,
     getLatestHistoryItem: () => Promise.resolve([]),
     ...browserOverrides,
   };

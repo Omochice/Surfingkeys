@@ -5,7 +5,6 @@ import type { MessageHandler } from "./messageHandler";
  * container-name handler (a no-op on Chrome).
  */
 export type BrowserAdapter = {
-  detectTabTitleChange: boolean;
   getLatestHistoryItem: (text: string, maxResults: number) => Promise<chrome.history.HistoryItem[]>;
   loadRawSettings: (
     keys: string | readonly string[] | null | undefined,
