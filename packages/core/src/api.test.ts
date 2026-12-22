@@ -804,6 +804,21 @@ describe("createAPI map special-key and not-found arms", () => {
     expect(ctx.normal.mappings.find(KeyboardUtils.encodeKeystroke("w"))).toBeUndefined();
   });
 
+  it("warns only when the source keystroke is unknown", () => {
+    const log = vi.fn();
+    const api = createAPI(makeCtx() as any, { ...env, log });
+    api.mapkey("e", vi.fn(), { annotation: "source" });
+
+    api.map("u", "e");
+    expect(log).not.toHaveBeenCalled();
+
+    api.map("w", "totally-unknown-keystroke");
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "warn",
+      "totally-unknown-keystroke not found in normal mode.",
+    );
+  });
+
   it("uses the supplied annotation for a command-line ':' mapping", () => {
     const ctx = makeCtx();
     const api = createAPI(ctx as any, env);
