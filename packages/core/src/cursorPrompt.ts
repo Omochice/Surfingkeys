@@ -60,13 +60,10 @@ class CursorPrompt<T> {
       if (event.sk_keyName?.length) {
         keymap.handleKey(event);
       }
-      event.sk_suppressed = true;
+      event.sk_suppressed = this.#isShown();
     });
     mode.addEventListener("keyup", () => this.onKeyUp());
 
-    mappings.add(KeyboardUtils.encodeKeystroke("<Esc>"), {
-      code: () => this.close(),
-    });
     // The prompt stays active while nothing is shown so that candidates can appear as the user
     // keeps typing; these keys therefore act only on visible candidates and otherwise reach the
     // page, where closing the prompt instead would stop completion right after the activator.
@@ -78,6 +75,10 @@ class CursorPrompt<T> {
         }
       },
     });
+    mappings.add(
+      KeyboardUtils.encodeKeystroke("<Esc>"),
+      whenShown(() => this.close()),
+    );
     mappings.add(
       KeyboardUtils.encodeKeystroke("<Enter>"),
       whenShown(() => this.onEnter()),
@@ -204,13 +205,22 @@ class CursorPrompt<T> {
 
   onKeyUp(): void {
     if (this.matchStart !== -1) {
-      const [v, selectionStart] = this.#getValueAndSelectionStart();
-      if (selectionStart < this.matchStart || v[this.matchStart - 1] !== this.activator) {
-        this.element.remove();
-      } else {
+      if (this.#isActivatorBeforeCaret()) {
         this.#render();
+      } else {
+        this.close();
       }
     }
+  }
+
+  #isActivatorBeforeCaret(): boolean {
+    // Reading the text right away would throw once a contenteditable is emptied, because the
+    // selection then sits on the element itself.
+    if (!this.isNativeInput && !(document.getSelection()?.focusNode instanceof Text)) {
+      return false;
+    }
+    const [v, selectionStart] = this.#getValueAndSelectionStart();
+    return selectionStart >= this.matchStart && v[this.matchStart - 1] === this.activator;
   }
 
   // #render detaches the element without clearing it when nothing matches, so the stale children
@@ -239,7 +249,9 @@ class CursorPrompt<T> {
       return;
     }
     this.#renderedQuery = query;
-    if (query.length < this.threshold || query[0] === " ") {
+    if (/\s/.test(query)) {
+      this.close();
+    } else if (query.length < this.threshold) {
       this.element.remove();
     } else {
       const choices = (this.data ?? [])

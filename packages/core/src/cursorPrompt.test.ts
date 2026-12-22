@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CursorPrompt from "./cursorPrompt";
 import type { EngineEnv } from "./engineEnv";
-import { getCurrentMode, initModeHub } from "./mode";
+import KeyboardUtils from "./keyboardUtils";
+import { ModeHandle, getCurrentMode, initModeHub } from "./mode";
 
 const renderer = (choice: string) => `<div class="item">${choice}</div>`;
 const picker = (el: Element) => el.textContent ?? "";
@@ -390,6 +391,29 @@ describe("CursorPrompt onKeyUp", () => {
     expect(document.body.contains(cp.element)).toBe(false);
   });
 
+  it("ends the prompt when a contenteditable is emptied", () => {
+    const restoreLayout = stubLayout();
+    const host = document.createElement("div");
+    const text = document.createTextNode(":");
+    host.append(text);
+    document.body.append(host);
+    document.getSelection()!.setPosition(text, 1);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(host, { data: ["apple"], threshold: 2 });
+    text.data = ":ap";
+    document.getSelection()!.setPosition(text, 3);
+    cp.onKeyUp();
+    expect(cp.element.isConnected).toBe(true);
+
+    host.replaceChildren();
+    document.getSelection()!.setPosition(host, 0);
+    cp.onKeyUp();
+
+    expect(cp.element.isConnected).toBe(false);
+    expect(getCurrentMode()).not.toBe(cp.mode);
+    restoreLayout();
+  });
+
   it("does nothing when matchStart is -1 (prompt is inactive)", () => {
     input.value = "hello";
     input.setSelectionRange(5, 5);
@@ -564,6 +588,54 @@ describe("CursorPrompt keys while no candidate is shown", () => {
     expect(enter.defaultPrevented).toBe(false);
     expect(input.value).toBe("@apz");
     cp.close();
+  });
+
+  it("lets every key reach the mode below while nothing is shown", () => {
+    const below = new ModeHandle("Below");
+    const keys: string[] = [];
+    below.addEventListener("keydown", (event) => {
+      keys.push(event.sk_keyName ?? "");
+    });
+    below.enter();
+    const cp = activateAfter("10:");
+    typeTo("10:3");
+
+    press(":", 186);
+    press("Escape", 27);
+
+    expect(keys).toEqual([":", KeyboardUtils.encodeKeystroke("<Esc>")]);
+    cp.close();
+    below.exit();
+  });
+
+  it("keeps keys from the mode below while candidates are shown", () => {
+    const below = new ModeHandle("Below");
+    const onKeydown = vi.fn();
+    below.addEventListener("keydown", onKeydown);
+    below.enter();
+    const cp = activateAfter("@");
+    typeTo("@ap");
+
+    press("p", 80);
+    press("Escape", 27);
+
+    expect(onKeydown).not.toHaveBeenCalled();
+    expect(cp.element.isConnected).toBe(false);
+    expect(getCurrentMode()).toBe(below);
+    below.exit();
+  });
+
+  it.each([
+    ["the query contains whitespace", "10:30 "],
+    ["the activator is deleted", "10"],
+  ])("ends the prompt once %s", (_reason, text) => {
+    const cp = activateAfter("10:");
+    typeTo("10:30");
+    expect(getCurrentMode()).toBe(cp.mode);
+
+    typeTo(text);
+
+    expect(getCurrentMode()).toBeUndefined();
   });
 
   it("still takes Enter to insert the selected candidate", () => {
