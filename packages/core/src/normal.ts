@@ -120,7 +120,6 @@ function createDisabled(normal: NormalMode): DisabledMode {
       self.activatedOnElement = false;
     } else if (isSpecialKeyOf("<Alt-s>", keyName)) {
       normal.toggleBlocklist();
-      self.exit();
       event.sk_stopPropagation = true;
     }
   });
@@ -278,6 +277,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
   };
 
   const startLurk = (): string => {
+    enable();
     let state = "lurking";
     if (!lurk) {
       mode.exit();

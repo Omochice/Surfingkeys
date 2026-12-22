@@ -1109,6 +1109,17 @@ describe("createNormal startLurk state return values", () => {
 
     expect(state).toBe("lurking");
   });
+
+  it("returns a disabled page to Lurk mode", () => {
+    const normal = createNormal(insertStub, env);
+    normal.startLurk();
+    normal.disable();
+
+    const state = normal.startLurk();
+
+    expect(state).toBe("lurking");
+    expect(getCurrentMode()?.name).toBe("Lurk");
+  });
 });
 
 describe("createNormal disable and enable", () => {
@@ -1900,6 +1911,20 @@ describe("createNormal disable — disabled mode keydown branches", () => {
     expect(event.sk_suppressed).toBe(true);
 
     normal.enable();
+  });
+
+  it("stays disabled after <Alt-s> until enabled", () => {
+    const normal = createNormal(insertStub, env);
+    normal.enter();
+    normal.disable();
+    const event = new Event("keydown");
+    event.sk_keyName = KeyboardUtils.encodeKeystroke("<Alt-s>");
+
+    getCurrentMode()!.eventListeners["keydown"]!(event);
+    expect(getCurrentMode()?.name).toBe("Disabled");
+
+    normal.enable();
+    expect(getCurrentMode()?.name).toBe("Normal");
   });
 });
 
