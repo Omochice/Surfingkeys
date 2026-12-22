@@ -786,6 +786,64 @@ describe("createHints — picking a target by its label", () => {
   });
 });
 
+describe("createHints — createInputLayer()", () => {
+  beforeEach(() => {
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(leaveHintsPage);
+
+  function showInputLayer(count: number) {
+    const insert = makeModalInsert();
+    const inputs = Array.from({ length: count }, () => makeHintTarget("input"));
+    createHints(insert, makeNormal(), makeClipboard()).createInputLayer();
+    return { insert, inputs };
+  }
+
+  it("cycles the focus through the inputs with Tab and Shift-Tab", () => {
+    const { insert, inputs } = showInputLayer(3);
+    const focused = [document.activeElement];
+
+    for (const shiftKey of [false, false, false, true]) {
+      const event = pressKey("<Tab>", { keyCode: 9, shiftKey }, document.activeElement ?? window);
+      expect(event.defaultPrevented).toBe(true);
+      focused.push(document.activeElement);
+    }
+
+    expect(indicesIn(inputs, focused)).toEqual([0, 1, 2, 0, 2]);
+    expect(insert.enter).not.toHaveBeenCalled();
+  });
+
+  it("enters insert mode on a typed character and lets the focused input receive it", () => {
+    const { insert, inputs } = showInputLayer(2);
+    pressKey("<Tab>", { keyCode: 9 });
+    const received = vi.fn();
+    inputs[1]?.addEventListener("keydown", received);
+
+    const event = pressKey("x", { keyCode: 88 }, document.activeElement ?? window);
+
+    expect(received).toHaveBeenCalledOnce();
+    expect(event.defaultPrevented).toBe(false);
+    expect(
+      indicesIn(
+        inputs,
+        insert.enter.mock.calls.map(([element]) => element),
+      ),
+    ).toEqual([1]);
+    expect(getCurrentMode()?.name).toBe("Insert");
+    expect(hintHosts()).toHaveLength(0);
+  });
+
+  it("goes straight to insert mode in the only input", () => {
+    const { insert, inputs } = showInputLayer(1);
+
+    expect(document.activeElement).toBe(inputs[0]);
+    expect(insert.enter).toHaveBeenCalledExactlyOnceWith(inputs[0]);
+    expect(getCurrentMode()?.name).toBe("Insert");
+  });
+});
+
 describe("createHints — events targeting an element in an open shadow root", () => {
   beforeEach(() => {
     initModeHub(makeEngineEnv());
