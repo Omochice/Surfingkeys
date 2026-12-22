@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./src/*.ts"
+    "./chrome": "./src/chrome.ts",
+    "./devLogging": "./src/devLogging.ts",
+    "./firefox": "./src/firefox.ts",
+    "./messageHandler": "./src/messageHandler.ts",
+    "./start": "./src/start.ts"
   },
   "scripts": {
     "check": "npm-run-all2 --parallel --aggregate-output check:*",

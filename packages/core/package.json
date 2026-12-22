@@ -4,7 +4,27 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./src/*.ts"
+    "./api": "./src/api.ts",
+    "./applyDefaultMappings": "./src/applyDefaultMappings.ts",
+    "./conf": "./src/conf.ts",
+    "./default": "./src/default.ts",
+    "./domFlags": "./src/domFlags.ts",
+    "./engineEnv": "./src/engineEnv.ts",
+    "./events": "./src/events.ts",
+    "./featureGroup": "./src/featureGroup.ts",
+    "./hintLabels": "./src/hintLabels.ts",
+    "./keyboardUtils": "./src/keyboardUtils.ts",
+    "./keymap": "./src/keymap.ts",
+    "./mode": "./src/mode.ts",
+    "./modeGraph": "./src/modeGraph.ts",
+    "./normal": "./src/normal.ts",
+    "./observer": "./src/observer.ts",
+    "./repeatCount": "./src/repeatCount.ts",
+    "./report": "./src/report.ts",
+    "./specialKeys": "./src/specialKeys.ts",
+    "./trie": "./src/trie.ts",
+    "./utils": "./src/utils.ts",
+    "./wordUnderCursor": "./src/wordUnderCursor.ts"
   },
   "scripts": {
     "check": "npm-run-all2 --parallel --aggregate-output check:*",
