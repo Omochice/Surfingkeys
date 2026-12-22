@@ -370,20 +370,24 @@ export default function optionsMain(deps: OptionsDeps): void {
   }
 
   function renderKeyMappings(settings: StoredSettings): void {
+    const customKeys: string[] = [];
     const customization = basicMappings.map((w) => {
       let newKey: string | undefined = w.origin;
       if (settings.basicMappings && Object.hasOwn(settings.basicMappings, w.origin)) {
         newKey = settings.basicMappings[w.origin];
       }
+      customKeys.push(newKey ?? "");
       const [template = "", ...args] = [w.annotation ?? ""].flat();
       return `<div>
                     <span class=annotation>${format(template, ...args)}</span>
-                    <span class=kbd-span><kbd data-origin="${w.origin}" data-custom="${newKey ?? ""}">${newKey ? htmlEncode(newKey) : "🚫"}</kbd></span>
+                    <span class=kbd-span><kbd data-origin="${w.origin}">${newKey ? htmlEncode(newKey) : "🚫"}</kbd></span>
                 </div>`;
     });
 
     setSanitizedContent(basicMappingsDiv, customization.join(""));
-    basicMappingsDiv.querySelectorAll("kbd").forEach((d) => {
+    basicMappingsDiv.querySelectorAll("kbd").forEach((d, i) => {
+      // Interpolating a double quote into the markup would end the attribute and disable the key.
+      d.dataset["custom"] = customKeys[i] ?? "";
       d.onclick = () => {
         KeyPicker.enter(d);
       };

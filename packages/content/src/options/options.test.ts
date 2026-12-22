@@ -707,7 +707,7 @@ function renderBasicMappingKbd(origin: string, userSettings: Record<string, unkn
     new CustomEvent("surfingkeys:defaultSettingsLoaded", {
       detail: {
         normal: {
-          mappings: { find: (k: string) => (k === origin ? { meta: { annotation: "" } } : null) },
+          mappings: { find: () => ({ meta: { annotation: "" } }) },
         },
       },
     }),
@@ -780,6 +780,21 @@ describe("KeyPicker keydown: Enter saves the mapping", () => {
         settings: expect.objectContaining({ basicMappings: expect.any(Object) }),
       }),
     );
+  });
+
+  it("keeps a key mapped to a double quote when another key is changed", () => {
+    const { notify, instances, kbd } = renderBasicMappingKbd("j", { basicMappings: { d: '"' } });
+    kbd.innerText = "";
+
+    kbd.click();
+
+    const kp = instances.get("KeyPicker");
+    kp.eventListeners["keydown"]?.({ keyCode: 75, sk_keyName: "k" });
+    kp.eventListeners["keydown"]?.({ keyCode: 13, sk_keyName: "<Enter>" });
+
+    expect(notify).toHaveBeenCalledWith("updateSettings", {
+      settings: { basicMappings: { d: '"', j: "k" } },
+    });
   });
 });
 
