@@ -25,6 +25,7 @@ import {
   isEditable,
   isElementClickable,
   isElementDrawn,
+  listElements,
   refreshHints,
   setSanitizedContent,
 } from "./utils";
@@ -99,6 +100,20 @@ function placeHintsHost(host: HTMLElement): void {
     topLayerElement = document.documentElement;
   }
   topLayerElement.appendChild(host);
+}
+
+const CLICKING_MARK = "surfingkeys--hints--clicking";
+
+function takeMarkedElements(): Element[] {
+  const marked = listElements(
+    document.documentElement,
+    NodeFilter.SHOW_ELEMENT,
+    (n): n is Element => n instanceof Element && n.classList.contains(CLICKING_MARK),
+  );
+  marked.forEach((element) => {
+    element.classList.remove(CLICKING_MARK);
+  });
+  return marked;
 }
 
 function createRegionalHints(clipboard: ClipboardLike): RegionalHintsMode {
@@ -474,7 +489,6 @@ div.hint-scrollable {
         }
       });
     }
-    element.classList.remove("surfingkeys--hints--clicking");
   };
 
   const MOUSE_EVENTS = [
@@ -693,7 +707,13 @@ div.hint-scrollable {
    * @name Hints.click
    */
   const click = (links: string | Element[], force?: boolean): void => {
-    const list: Element[] = typeof links === "string" ? getClickableElements(links) : links;
+    let list: Element[];
+    if (links === `.${CLICKING_MARK}`) {
+      // getClickableElements would drop the marked elements that have no pointer cursor.
+      list = takeMarkedElements();
+    } else {
+      list = typeof links === "string" ? getClickableElements(links) : links;
+    }
     if (list.length > 1) {
       if (force) {
         list.forEach((u) => {

@@ -391,6 +391,39 @@ describe("createHints — events targeting an element in an open shadow root", (
   });
 });
 
+describe("createHints — click() on the elements a snippet marked", () => {
+  beforeEach(() => {
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    pressKey("<Esc>");
+    document.body.replaceChildren();
+  });
+
+  function clickMarkedTargets(cursor: string): void {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    for (const target of [makeHintTarget(), makeHintTarget()]) {
+      target.style.cursor = cursor;
+      target.classList.add("surfingkeys--hints--clicking");
+    }
+    hints.click(".surfingkeys--hints--clicking");
+  }
+
+  it.each(["pointer", "default"])("shows hints for them when their cursor is %s", (cursor) => {
+    clickMarkedTargets(cursor);
+
+    expect(getCurrentMode()?.name).toBe("Hints");
+  });
+
+  it("leaves no mark for the next call to pick up", () => {
+    clickMarkedTargets("pointer");
+
+    expect(document.querySelectorAll(".surfingkeys--hints--clicking")).toHaveLength(0);
+  });
+});
+
 describe("createHints — scroll keys while hints are shown", () => {
   // The mode hub's stack and listeners are module-level, so they carry over between tests.
   beforeEach(() => {
