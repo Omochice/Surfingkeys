@@ -293,6 +293,21 @@ describe("CursorPrompt rotate", () => {
     expect(a.classList.contains("selected")).toBe(true);
   });
 
+  it("wraps around from first to last on backward rotation", () => {
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    const a = document.createElement("div");
+    a.className = "selected";
+    a.textContent = "alpha";
+    const b = document.createElement("div");
+    b.textContent = "beta";
+    cp.element.append(a, b);
+
+    cp.rotate(true);
+
+    expect(a.classList.contains("selected")).toBe(false);
+    expect(b.classList.contains("selected")).toBe(true);
+  });
+
   it("calls onEnter immediately when only one item exists", () => {
     const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
     const input = document.createElement("input");

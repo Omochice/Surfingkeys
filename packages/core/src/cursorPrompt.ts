@@ -143,7 +143,7 @@ class CursorPrompt<T> {
       return;
     }
     const selected = this.element.querySelector("div.selected")!;
-    const nextIndex = (items.indexOf(selected) + (backward ? -1 : 1)) % items.length;
+    const nextIndex = (items.indexOf(selected) + (backward ? -1 : 1) + items.length) % items.length;
     selected.classList.remove("selected");
     const next = items[nextIndex];
     if (next) {
