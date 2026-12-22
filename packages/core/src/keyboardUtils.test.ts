@@ -104,6 +104,10 @@ describe("KeyboardUtils.getKeyChar — key string in modifier-name list", () => 
   it("returns empty string when key is 'Ctrl'", () => {
     expect(KeyboardUtils.getKeyChar({ keyCode: 200, key: "Ctrl" })).toBe("");
   });
+
+  it("returns empty string for the AltGr key on Linux", () => {
+    expect(KeyboardUtils.getKeyChar({ keyCode: 225, key: "AltGraph" })).toBe("");
+  });
 });
 
 describe("KeyboardUtils.getKeyChar — keyIdentifier legacy path", () => {
