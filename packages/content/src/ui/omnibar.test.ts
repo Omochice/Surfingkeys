@@ -665,6 +665,32 @@ describe("createOmnibar — AddBookmark.onInput folder filtering", () => {
     const folderIds = omnibar.results().map((r: any) => r.data.folder);
     expect(folderIds).toEqual(["1"]);
   });
+
+  it("returns to the remembered folder after cycling past the last match", async () => {
+    localStorage.setItem("surfingkeys.lastAddedBookmark", "/Bar/");
+    onTestFinished(() => localStorage.clear());
+    const { omnibar, ui } = makeOmnibar();
+    const folders = [
+      { title: "/Foo/", id: "1" },
+      { title: "/Bar/", id: "2" },
+      { title: "/Bar/Baz/", id: "3" },
+    ];
+    mockRequest.mockImplementation((action: any) => {
+      if (action === "getBookmarkFolders") return Promise.resolve({ folders });
+      if (action === "getBookmark") return Promise.resolve({ bookmarks: [] });
+      return new Promise(() => {});
+    });
+    showUntilTestEnds(ui, { type: "AddBookmark", extra: { url: "https://x.com", title: "X" } });
+    await flush();
+    const next = getMappingByAnnotation(omnibar, "Forward cycle through the candidates.");
+
+    next!();
+    expect(omnibar.input.value).toBe("/Bar/Baz/");
+    next!();
+
+    expect(omnibar.focusedIndex()).toBe(-1);
+    expect(omnibar.input.value).toBe("/Bar/");
+  });
 });
 
 describe("createOmnibar — OpenURLs onReset sort order toggling", () => {

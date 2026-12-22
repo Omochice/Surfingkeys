@@ -1400,7 +1400,7 @@ function AddBookmark(omnibar: Omnibar): AddBookmarkHandler {
           // Select it, so typing overwrites the restored value for a user who does not want it.
           omnibar.input.select();
 
-          self.onInput?.();
+          omnibar.triggerInput();
         }
       }, reportError);
     });
