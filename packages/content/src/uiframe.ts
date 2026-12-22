@@ -179,7 +179,9 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
       }
       if (document.body && replacedOverflowY != null) {
         document.body.style.animationFillMode = "";
-        document.body.style.overflowY = replacedOverflowY;
+        if (document.body.style.overflowY === "visible") {
+          document.body.style.overflowY = replacedOverflowY;
+        }
         replacedOverflowY = null;
       }
     } else {
@@ -188,7 +190,7 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
       }
       if (document.body) {
         document.body.style.animationFillMode = "none";
-        if (replacedOverflowY == null) {
+        if (replacedOverflowY == null || document.body.style.overflowY !== "visible") {
           replacedOverflowY = document.body.style.overflowY;
         }
         document.body.style.overflowY = "visible";

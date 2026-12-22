@@ -261,6 +261,33 @@ describe("createUiHost window message handler — page scrolling", () => {
     setFrontFrame("none");
     expect(document.body.style.overflowY).toBe("scroll");
   });
+
+  it.each(["", "hidden"])(
+    "keeps the overflow %o the page sets while an interactive overlay is open",
+    (overflow) => {
+      const setFrontFrame = bootFrontFrame();
+      document.body.style.overflowY = "scroll";
+      setFrontFrame("all");
+      document.body.style.overflowY = overflow;
+
+      setFrontFrame("none");
+
+      expect(document.body.style.overflowY).toBe(overflow);
+    },
+  );
+
+  it("gives back the overflow the page set between two interactive messages", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+    setFrontFrame("all");
+    document.body.style.overflowY = "";
+
+    setFrontFrame("all");
+    expect(document.body.style.overflowY).toBe("visible");
+    setFrontFrame("none");
+
+    expect(document.body.style.overflowY).toBe("");
+  });
 });
 
 const ACTIVATION_ACTIONS = ["showStatus", "openOmnibar", "openFinder", "chooseTab"];
