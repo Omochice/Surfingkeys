@@ -63,6 +63,15 @@ describe("createTabHistory", () => {
     expect(h.navigate({ index: 1 })).toBe(2);
   });
 
+  it("records the next switch after a navigation that stays on the active tab", () => {
+    const h = createTabHistory();
+    h.record(1);
+    h.record(2);
+    expect(h.navigate({ backward: false })).toBe(2);
+    h.record(3);
+    expect(h.navigate({ backward: true })).toBe(2);
+  });
+
   it("drops a removed tab from the ring", () => {
     const h = createTabHistory();
     h.record(1);

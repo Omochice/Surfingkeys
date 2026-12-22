@@ -22,9 +22,11 @@ export function createTabHistory(): TabHistory {
   let tabHistory: number[] = [];
   let tabHistoryIndex = 0;
   let historyTabAction = false;
+  let activations: number[] = [];
 
   return {
     record(tabId: number): void {
+      activations = [...activations.filter((e) => e !== tabId), tabId];
       if (!historyTabAction && tabId != tabHistory.at(-1)) {
         if (tabHistory.length > 10) {
           tabHistory.shift();
@@ -38,6 +40,7 @@ export function createTabHistory(): TabHistory {
       historyTabAction = false;
     },
     remove(tabId: number): void {
+      activations = activations.filter((e) => e !== tabId);
       tabHistory = tabHistory.filter((e) => {
         return e !== tabId;
       });
@@ -50,7 +53,6 @@ export function createTabHistory(): TabHistory {
     },
     navigate(message: { index?: unknown; backward?: boolean | undefined }): number | undefined {
       if (tabHistory.length > 0) {
-        historyTabAction = true;
         if (Object.hasOwn(message, "index")) {
           tabHistoryIndex =
             (Number.parseInt(String(message.index)) + tabHistory.length) % tabHistory.length;
@@ -62,7 +64,11 @@ export function createTabHistory(): TabHistory {
             tabHistoryIndex = tabHistory.length - 1;
           }
         }
-        return tabHistory[tabHistoryIndex];
+        const target = tabHistory[tabHistoryIndex];
+        // Setting the flag unconditionally would drop the next real switch: activating the active
+        // tab fires no event that clears it.
+        historyTabAction = target !== activations.at(-1);
+        return target;
       }
       return undefined;
     },
