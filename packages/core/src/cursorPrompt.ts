@@ -63,6 +63,7 @@ class CursorPrompt<T> {
       event.sk_suppressed = this.#isShown();
     });
     mode.addEventListener("keyup", () => this.onKeyUp());
+    mode.onExit = () => this.element.remove();
 
     // The prompt stays active while nothing is shown so that candidates can appear as the user
     // keeps typing; these keys therefore act only on visible candidates and otherwise reach the
@@ -230,7 +231,6 @@ class CursorPrompt<T> {
   }
 
   close(): void {
-    this.element.remove();
     this.mode.exit();
   }
 

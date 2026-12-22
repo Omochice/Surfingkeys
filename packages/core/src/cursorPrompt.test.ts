@@ -235,6 +235,23 @@ describe("CursorPrompt close", () => {
     document.body.replaceChildren();
   });
 
+  it("removes the candidates when the mode below the prompt exits", () => {
+    const restoreLayout = stubLayout();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.value = ":";
+    const below = new ModeHandle("Below");
+    below.enter();
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["apple"] });
+    expect(cp.element.isConnected).toBe(true);
+
+    below.exit();
+
+    expect(cp.element.isConnected).toBe(false);
+    restoreLayout();
+  });
+
   it("removes the prompt element from the DOM", () => {
     const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
     document.body.appendChild(cp.element);
