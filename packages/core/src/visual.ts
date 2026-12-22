@@ -117,7 +117,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
           self.visualClear();
           self.exit();
         }
-        state--;
+        state = state > 1 ? 1 : 0;
         onStateChange();
         event.sk_stopPropagation = true;
         event.sk_suppressed = true;

@@ -616,6 +616,37 @@ describe("createVisual — keydown: <Esc> when state <= 1 calls visualClear and 
   });
 });
 
+describe("createVisual — <Esc> after a click cleared the selection", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+  });
+
+  afterEach(() => {
+    restoreLayout();
+    document.body.replaceChildren();
+  });
+
+  it("lets next() enter the mode for the matches of a later star()", () => {
+    document.body.textContent = "hello world";
+    const selection = document.getSelection()!;
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.enter();
+    selection.removeAllRanges();
+    fireEvent(visual, "click");
+    fireEvent(visual, "keydown", { sk_keyName: KeyboardUtils.encodeKeystroke("<Esc>") });
+    selection.setPosition(document.body.firstChild, 0);
+    visual.star();
+
+    visual.next();
+    const { statusLine } = visual;
+    visual.exit();
+
+    expect(statusLine).toBe("Visual - Caret");
+  });
+});
+
 describe("createVisual — getCursorPixelPos()", () => {
   it("returns a DOMRect (all zeros in jsdom since cursor is not in DOM)", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
