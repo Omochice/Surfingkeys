@@ -1975,6 +1975,28 @@ describe("createNormal disable — disabled mode keydown branches", () => {
     normal.enable();
     expect(getCurrentMode()?.name).toBe("Normal");
   });
+
+  it("ignores enable while the element that disabled it is active", () => {
+    const widget = document.createElement("div");
+    widget.className = "widget";
+    widget.tabIndex = 0;
+    document.body.append(widget);
+    widget.focus();
+    conf.disabledOnActiveElementPattern = ".widget";
+    const normal = createNormal(insertStub, env);
+    normal.enter();
+    normal.disable(true);
+
+    normal.enable();
+    const whileActive = getCurrentMode()?.name;
+    widget.blur();
+    normal.enable();
+
+    conf.disabledOnActiveElementPattern = undefined;
+    widget.remove();
+    expect(whileActive).toBe("Disabled");
+    expect(getCurrentMode()?.name).toBe("Normal");
+  });
 });
 
 // Drive the Normal keydown handler with an arbitrary target and key, reporting a

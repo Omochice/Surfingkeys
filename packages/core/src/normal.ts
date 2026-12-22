@@ -1216,6 +1216,9 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
   };
 
   const enable = (): void => {
+    if (disabled?.activatedOnElement && isDisabledElementActive()) {
+      return;
+    }
     if (disabled) {
       disabled.exit();
       disabled = null;
