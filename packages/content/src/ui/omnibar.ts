@@ -1265,7 +1265,8 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
 
   self.onKeydown = function (event: KeyboardEvent) {
     let eaten = false;
-    if (event.keyCode === KeyboardUtils.keyCodes["comma"]) {
+    // Toggling on 229 would switch the view when a comma starts an IME composition.
+    if (event.key === "," && event.keyCode !== 229) {
       folderOnly = !folderOnly;
       self.prompt = folderOnly ? "bookmark folder" : "bookmark";
       omnibar.setPrompt(self.prompt);

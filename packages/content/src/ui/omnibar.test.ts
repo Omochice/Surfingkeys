@@ -1423,11 +1423,20 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       return made;
     }
 
-    async function pressComma(omnibar: any): Promise<KeyboardEvent> {
-      const comma = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, keyCode: 188 });
-      omnibar.input.dispatchEvent(comma);
+    async function pressCommaKey(omnibar: any, key: string, keyCode = 188): Promise<KeyboardEvent> {
+      const event = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key,
+        keyCode,
+      });
+      omnibar.input.dispatchEvent(event);
       await flush();
-      return comma;
+      return event;
+    }
+
+    function pressComma(omnibar: any): Promise<KeyboardEvent> {
+      return pressCommaKey(omnibar, ",");
     }
 
     it("consumes the comma", async () => {
@@ -1443,6 +1452,24 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       expect(document.querySelector("span.prompt")?.textContent).not.toContain("folder");
       expect(omnibar.results()).toHaveLength(2);
     }
+
+    it.each(["<", ";", "?", "б"])("lets %s on the comma key be typed", async (key) => {
+      const { omnibar } = await openBookmarks();
+
+      const event = await pressCommaKey(omnibar, key);
+
+      expect(event.defaultPrevented).toBe(false);
+      expectAllBookmarksListed(omnibar);
+    });
+
+    it("leaves the comma key that starts an IME composition alone", async () => {
+      const { omnibar } = await openBookmarks();
+
+      const event = await pressCommaKey(omnibar, ",", 229);
+
+      expect(event.defaultPrevented).toBe(false);
+      expectAllBookmarksListed(omnibar);
+    });
 
     it("is off again after reopening", async () => {
       const { omnibar, ui } = await openBookmarks();
