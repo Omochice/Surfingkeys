@@ -1559,6 +1559,15 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       expectAllBookmarksListed(omnibar);
     });
 
+    it("lists the bookmarks again on a second comma", async () => {
+      const { omnibar } = await openBookmarks();
+      await pressComma(omnibar);
+
+      await pressComma(omnibar);
+
+      expectAllBookmarksListed(omnibar);
+    });
+
     it("is off again after reopening", async () => {
       const { omnibar, ui } = await openBookmarks();
       await pressComma(omnibar);
@@ -1592,6 +1601,87 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       const { omnibar } = await openBookmarks();
 
       expectAllBookmarksListed(omnibar);
+    });
+  });
+
+  describe("folder navigation", () => {
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    async function openBookmarksWithFolder() {
+      const made = makeOmnibar();
+      const topLevel = [
+        { id: "2", title: "Page", url: "https://page.com" },
+        { id: "9", title: "F" },
+      ];
+      const inFolder = [
+        { id: "91", title: "One", url: "https://one.com" },
+        { id: "92", title: "Two", url: "https://two.com" },
+      ];
+      mockRequest.mockImplementation((action: any, args: any) => {
+        if (action === "getBookmarkFolders") return Promise.resolve({ folders: [] });
+        if (action === "getBookmarks") {
+          return Promise.resolve({ bookmarks: args?.parentId === "9" ? inFolder : topLevel });
+        }
+        return new Promise(() => {});
+      });
+      showUntilTestEnds(made.ui, { type: "Bookmarks" });
+      await flush();
+      made.omnibar.focusItem(1);
+      return made;
+    }
+
+    function listed(omnibar: any): unknown[] {
+      return omnibar.results().map((r: any) => r.data.url ?? r.data.folderId);
+    }
+
+    it("enters the focused folder on Enter and leaves it on Backspace", async () => {
+      const { omnibar, front } = await openBookmarksWithFolder();
+
+      fireEnter(omnibar);
+      await flush();
+
+      expect(promptText()).toBe("F➤");
+      expect(listed(omnibar)).toEqual(["https://one.com", "https://two.com"]);
+      expect(front.hidePopup).not.toHaveBeenCalled();
+
+      const backspace = pressKey(omnibar, 8);
+      await flush();
+
+      expect(backspace.defaultPrevented).toBe(true);
+      expect(promptText()).toBe("bookmark➤");
+      expect(listed(omnibar)).toEqual(["https://page.com", "9"]);
+      expect(omnibar.focusedResult()?.data.folderId).toBe("9");
+    });
+
+    it("opens the folder's bookmarks in background tabs on Ctrl-Enter and stays open", async () => {
+      const { omnibar, front } = await openBookmarksWithFolder();
+
+      fireEnter(omnibar, { ctrlKey: true });
+      await flush();
+
+      expect(openedLinks()).toEqual([
+        { tab: { tabbed: true, active: false }, url: "https://one.com" },
+        { tab: { tabbed: true, active: false }, url: "https://two.com" },
+      ]);
+      expect(front.hidePopup).not.toHaveBeenCalled();
+    });
+
+    it("reopens in the folder on the bookmark last opened from it", async () => {
+      const { omnibar, ui } = await openBookmarksWithFolder();
+      fireEnter(omnibar);
+      await flush();
+      omnibar.focusItem(1);
+      fireEnter(omnibar);
+
+      ui.onHide();
+      ui.onShow({ type: "Bookmarks" });
+      await flush();
+
+      expect(promptText()).toBe("F➤");
+      expect(listed(omnibar)).toEqual(["https://one.com", "https://two.com"]);
+      expect(omnibar.focusedResult()?.data.url).toBe("https://two.com");
     });
   });
 
