@@ -271,6 +271,15 @@ describe("createInsert mapping codes", () => {
     });
   });
 
+  it.each(["<Ctrl-u>", "<Alt-w>", "<Alt-d>"])("%s reports the edit to the page", (keystroke) => {
+    const input = makeInput("foo bar", 4);
+    const seen: string[] = [];
+    input.addEventListener("input", () => seen.push(input.value));
+    getCode(insert, keystroke)!();
+    expect(input.value).not.toBe("foo bar");
+    expect(seen).toEqual([input.value]);
+  });
+
   describe("exit (<Esc>)", () => {
     it("blurs the active element and exits the mode", () => {
       const input = makeInput("hello", 0);
@@ -427,6 +436,17 @@ describe("createInsert mapping codes — contenteditable (no setSelectionRange) 
     expect(text.data).toBe("world");
   });
 
+  it("delete-to-beginning (<Ctrl-u>) reports the edit to the page", () => {
+    const div = makeEditableDiv();
+    const text = document.createTextNode("hello world");
+    div.appendChild(text);
+    document.getSelection()?.setPosition(text, 6);
+    const seen: (string | null)[] = [];
+    div.addEventListener("input", () => seen.push(div.textContent));
+    getCode(insert, "<Ctrl-u>")!();
+    expect(seen).toEqual(["world"]);
+  });
+
   describe("deleting a word", () => {
     // jsdom has no Selection.modify, so the word motion lands on a position chosen by the test.
     function stubWordMotion(node: Text, offset: number): void {
@@ -472,6 +492,16 @@ describe("createInsert mapping codes — contenteditable (no setSelectionRange) 
       stubWordMotion(second, 3);
       getCode(insert, "<Alt-d>")!();
       expect(host.textContent).toBe("hello world bar baz qux quux");
+    });
+
+    it.each(["<Alt-w>", "<Alt-d>"])("%s reports the edit to the page", (keystroke) => {
+      const { host, first } = makeParagraphs();
+      document.getSelection()!.setPosition(first, 11);
+      stubWordMotion(first, 6);
+      const seen: (string | null)[] = [];
+      host.addEventListener("input", () => seen.push(host.textContent));
+      getCode(insert, keystroke)!();
+      expect(seen).toEqual(["hello foo bar baz qux quux"]);
     });
 
     it("<Alt-w> duplicates no text when the motion ends in the previous paragraph", () => {
@@ -592,6 +622,34 @@ describe("createInsert keydown event listener", () => {
     };
     handler(event);
     expect(event.sk_suppressed).toBe(true);
+  });
+
+  describe("typing the swallowed prefix of an abandoned sequence", () => {
+    function abandonSequence(target: HTMLElement): void {
+      insert.mappings.add(",,", { code: () => {} });
+      for (const sk_keyName of [",", "m"]) {
+        getKeydownHandler(insert)({ target, sk_keyName, isTrusted: false });
+      }
+    }
+
+    it("reports the edit of an input to the page", () => {
+      const input = makeInput("foo", 3);
+      const seen: string[] = [];
+      input.addEventListener("input", () => seen.push(input.value));
+      abandonSequence(input);
+      expect(seen).toEqual(["foo,"]);
+    });
+
+    it("reports the edit of a contenteditable to the page", () => {
+      const div = makeEditableDiv();
+      const text = document.createTextNode("foo");
+      div.append(text);
+      document.getSelection()!.setPosition(text, 3);
+      const seen: (string | null)[] = [];
+      div.addEventListener("input", () => seen.push(div.textContent));
+      abandonSequence(div);
+      expect(seen).toEqual(["foo,"]);
+    });
   });
 
   it("does not set sk_suppressed from IME branch when key is ASCII", () => {

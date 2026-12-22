@@ -8,7 +8,7 @@ import KeyboardUtils from "./keyboardUtils";
 import { type Keymap, createKeymap } from "./keymap";
 import { ModeHandle } from "./mode";
 import Trie from "./trie";
-import { getRealEdit, isEditable, isTextInput } from "./utils";
+import { dispatchInputEvent, getRealEdit, isEditable, isTextInput } from "./utils";
 
 /**
  * Find the offset of the next non-word character from `cur`, scanning forward when `dir` is +1 and
@@ -147,6 +147,7 @@ function createInsert(env: EngineEnv): InsertMode {
           focus.data = focus.data.slice(selection.focusOffset);
         }
       }
+      dispatchInputEvent(element);
     },
   });
   mappings.add(KeyboardUtils.encodeKeystroke("<Alt-b>"), {
@@ -187,6 +188,7 @@ function createInsert(env: EngineEnv): InsertMode {
       } else {
         deleteWordInSelection("backward");
       }
+      dispatchInputEvent(element);
     },
   });
   mappings.add(KeyboardUtils.encodeKeystroke("<Alt-d>"), {
@@ -201,6 +203,7 @@ function createInsert(env: EngineEnv): InsertMode {
       } else {
         deleteWordInSelection("forward");
       }
+      dispatchInputEvent(element);
     },
   });
   mappings.add(KeyboardUtils.encodeKeystroke("<Esc>"), {
@@ -281,6 +284,7 @@ function createInsert(env: EngineEnv): InsertMode {
               selection.setPosition(n, n.length);
             }
           }
+          dispatchInputEvent(editEl);
         }
       });
     }
