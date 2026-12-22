@@ -13,7 +13,6 @@ import {
   getCssSelectorsOfEditable,
   getLargeElements,
   getTextNodePos,
-  getWordUnderCursor,
   htmlEncode,
   regExpReplacer,
   removeAttributes,
@@ -22,6 +21,7 @@ import {
   showPopup,
   toggleQuote,
 } from "./utils";
+import { getWordUnderCursor } from "./wordUnderCursor";
 
 /**
  * A text-anchor hint match: the text node, the offset within it, and the matched text. An offset of

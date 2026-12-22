@@ -13,7 +13,6 @@ import type Trie from "@sk/core/trie";
 import {
   format,
   getAnnotations,
-  getWordUnderCursor,
   hintLabel,
   hintLink,
   htmlEncode,
@@ -22,6 +21,7 @@ import {
   setSanitizedContent,
   mapInMode,
 } from "@sk/core/utils";
+import { getWordUnderCursor } from "@sk/core/wordUnderCursor";
 import { notify, request } from "@sk/messaging/runtime";
 import { render } from "@solidjs/web";
 import { createSignal, flush as flushSolid } from "solid-js";
