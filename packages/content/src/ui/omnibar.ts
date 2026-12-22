@@ -2001,11 +2001,9 @@ function OmniQuery(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
     const candidates = words.filter((w) => {
       return w.includes(inputValue);
     });
-    if (candidates.length) {
-      omnibar.listResults(candidates, (w: string) => {
-        return buildOmnibarResult(createElementWithContent("li", w), {});
-      });
-    }
+    omnibar.listResults(candidates, (w: string) => {
+      return buildOmnibarResult(createElementWithContent("li", w), {});
+    });
   };
 
   self.onTabKey = () => {

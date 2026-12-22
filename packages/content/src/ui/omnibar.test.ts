@@ -1204,6 +1204,24 @@ describe("OmniQuery handler — onOpen/onInput/onEnter", () => {
     expect(words.some((h: string) => h.includes("banana"))).toBe(false);
   });
 
+  it("lists nothing once no page word contains the typed text", () => {
+    const { omnibar, front, ui } = makeOmnibar();
+    front.contentCommand.mockImplementation((msg: any, cb?: any) => {
+      if (msg.action === "getPageText") {
+        cb({ data: "apple apricot banana" });
+      }
+    });
+    showUntilTestEnds(ui, { type: "OmniQuery" });
+    omnibar.input.value = "ap";
+    omnibar.triggerInput();
+    expect(omnibar.results()).toHaveLength(2);
+
+    omnibar.input.value = "apz";
+    omnibar.triggerInput();
+
+    expect(omnibar.results()).toHaveLength(0);
+  });
+
   it("onInput does not throw when typed before the getPageText response arrives", () => {
     // The fixture's contentCommand never fires its callback, so the round-trip stays in flight.
     const { omnibar, ui } = makeOmnibar();
