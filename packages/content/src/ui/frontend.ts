@@ -1065,6 +1065,8 @@ const Find = (() => {
       return;
     }
     inputEl.oninput = () => {
+      userInput = inputEl.value;
+      historyInc = findHistory.length;
       if (inputEl.value.length && inputEl.value !== ".") {
         Front.visualCommand({
           action: "visualUpdate",
@@ -1075,11 +1077,11 @@ const Find = (() => {
         inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
       }
     };
+    userInput = "";
     let findHistory: string[] = [];
     request<{ settings: { findHistory: string[] } }>("getSettings", {
       key: "findHistory",
     }).then((response) => {
-      userInput = "";
       findHistory = response.settings.findHistory;
       historyInc = findHistory.length;
     }, reportError);
@@ -1103,27 +1105,23 @@ const Find = (() => {
           });
         }
       } else if (
-        event.keyCode === KeyboardUtils.keyCodes["upArrow"] ||
-        event.keyCode === KeyboardUtils.keyCodes["downArrow"]
+        findHistory.length &&
+        (event.keyCode === KeyboardUtils.keyCodes["upArrow"] ||
+          event.keyCode === KeyboardUtils.keyCodes["downArrow"])
       ) {
-        if (findHistory.length) {
-          const [rotated, nextInc] = rotateInput(findHistory, historyInc, {
-            backward: event.keyCode === KeyboardUtils.keyCodes["downArrow"],
-            prefix: userInput,
-          });
-          // rotateInput only yields undefined for an out-of-range index, which the length guard
-          // above rules out; the fallback just avoids rendering "undefined".
-          inputEl.value = rotated ?? inputEl.value;
-          historyInc = nextInc;
-          Front.visualCommand({
-            action: "visualUpdate",
-            query: inputEl.value,
-          });
-          event.preventDefault();
-        }
-      } else {
-        userInput = inputEl.value;
-        historyInc = findHistory.length;
+        const [rotated, nextInc] = rotateInput(findHistory, historyInc, {
+          backward: event.keyCode === KeyboardUtils.keyCodes["downArrow"],
+          prefix: userInput,
+        });
+        // rotateInput only yields undefined for an out-of-range index, which the length guard
+        // above rules out; the fallback just avoids rendering "undefined".
+        inputEl.value = rotated ?? inputEl.value;
+        historyInc = nextInc;
+        Front.visualCommand({
+          action: "visualUpdate",
+          query: inputEl.value,
+        });
+        event.preventDefault();
       }
     };
     inputEl.focus();

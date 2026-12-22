@@ -632,6 +632,64 @@ describe("Find — ArrowUp/ArrowDown history recall", () => {
     expect(updateMsg.surfingkeysUiHostData.query).toBe("recalled query");
     expect(findInput.value).toBe("recalled query");
   });
+
+  describe("with typed text", () => {
+    afterEach(() => {
+      Front.statusBar
+        .querySelector("#sk_find")
+        .dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape", keyCode: 27 }));
+    });
+
+    function openFinder(): HTMLInputElement {
+      const findInput = document.createElement("input");
+      findInput.id = "sk_find";
+      Front.statusBar.appendChild(findInput);
+      Front.actions["openFinder"]();
+      return findInput;
+    }
+
+    function pressKey(input: HTMLInputElement, keyCode: number): void {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, keyCode } as KeyboardEventInit),
+      );
+    }
+
+    // A browser inserts the character only after keydown has been dispatched; jsdom never does.
+    function type(input: HTMLInputElement, text: string): void {
+      for (const char of text) {
+        pressKey(input, char.toUpperCase().charCodeAt(0));
+        input.value += char;
+        input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      }
+    }
+
+    function recallAndReturn(input: HTMLInputElement): string[] {
+      pressKey(input, 38);
+      const recalled = input.value;
+      pressKey(input, 40);
+      return [recalled, input.value];
+    }
+
+    it("filters the history by everything typed and gives the typed text back", async () => {
+      vi.mocked(request).mockResolvedValueOnce({ settings: { findHistory: ["axx", "abz"] } });
+      const input = openFinder();
+      await flush();
+
+      type(input, "ab");
+
+      expect(recallAndReturn(input)).toEqual(["abz", "ab"]);
+    });
+
+    it("keeps text typed before the history has loaded", async () => {
+      vi.mocked(request).mockResolvedValueOnce({ settings: { findHistory: ["axx", "abz"] } });
+      const input = openFinder();
+
+      type(input, "ab");
+      await flush();
+
+      expect(recallAndReturn(input)).toEqual(["abz", "ab"]);
+    });
+  });
 });
 
 describe("actions['getUsage'] feature group placement", () => {
