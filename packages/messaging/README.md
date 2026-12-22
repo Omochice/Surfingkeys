@@ -8,5 +8,5 @@ It wraps the raw `chrome.runtime` messaging surface and the actions built on it,
 
 ## Boundaries
 
-It deliberately keeps the callback-based `chrome.runtime` API rather than the promise polyfill, because messages are often sent fire-and-forget and the promise form would surface dropped message ports as unhandled rejections.
+It calls the raw `chrome.runtime` API: `request` passes a callback and rejects when the send fails, while `notify` passes none and does not observe whether the message was delivered.
 It depends on `@sk/common` and `@sk/core`.
