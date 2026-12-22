@@ -3,51 +3,14 @@ import { domApiError } from "@sk/common/result";
 import * as v from "valibot";
 
 import { createBookmarkHandlers } from "./bookmarks";
+import type { BrowserAdapter } from "./browserAdapter";
 import { createHistoryHandlers } from "./history";
 import { LOG } from "./log";
+import type { MessageHandler } from "./messageHandler";
 import { request } from "./request";
 import { loadSession } from "./session";
-import { createSettings } from "./settings";
+import { createSettings, type BackgroundConf } from "./settings";
 import { createTabs } from "./tabs";
-
-/**
- * A background message handler, dispatched by `message.action`. It resolves to the response
- * payload: a returned value is sent as the synchronous response, while a returned promise is
- * awaited and its resolved value sent asynchronously (the dispatcher settles even on rejection).
- */
-/* eslint-disable typescript/no-explicit-any -- heterogeneous dispatch registry: each handler narrows
-   message/sender for itself and the dispatcher only checks the return's then-ableness, so the slot
-   must stay callable with any handler shape (an `unknown` parameter would reject the typed handlers). */
-export type MessageHandler = (
-  message: any,
-  sender?: any,
-  sendResponse?: (result: any) => void,
-) => any;
-/* eslint-enable typescript/no-explicit-any */
-
-/** The fixed-shape subset of settings the background keeps in memory. */
-export type BackgroundConf = {
-  focusAfterClosed?: string;
-  tabsMRUOrder?: boolean;
-  newTabPosition?: string;
-  showTabIndices?: boolean;
-  interceptedErrors?: unknown[];
-};
-
-/**
- * The per-browser glue: history search, raw settings load, the new-tab URL, and the Firefox-only
- * container-name handler (a no-op on Chrome).
- */
-export type BrowserAdapter = {
-  detectTabTitleChange: boolean;
-  getLatestHistoryItem: (text: string, maxResults: number) => Promise<chrome.history.HistoryItem[]>;
-  loadRawSettings: (
-    keys: string | readonly string[] | null | undefined,
-    defaultSet?: Record<string, unknown>,
-  ) => Promise<Record<string, unknown>>;
-  setNewTabUrl: () => string;
-  getContainerName: (self: Record<string, MessageHandler>) => MessageHandler | undefined;
-};
 
 // GitHub gist API responses are external data; each parsed body is validated so
 // the fields consumed below carry real types instead of any.

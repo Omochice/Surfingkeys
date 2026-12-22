@@ -1,5 +1,6 @@
 import type { ContextualIdentities } from "webextension-polyfill";
 
+import type { BrowserAdapter } from "./browserAdapter";
 import { extendObject, getSubSettings } from "./settings";
 
 // The global `browser` from @types/chrome is `typeof chrome`, which would hide
@@ -52,8 +53,7 @@ function getLatestHistoryItem(
 }
 
 /** Firefox-specific background glue. */
-export const firefoxSpecifics = {
-  name: "Firefox",
+export const firefoxSpecifics: BrowserAdapter = {
   detectTabTitleChange: true,
   getLatestHistoryItem,
   loadRawSettings,

@@ -3,7 +3,8 @@ import { httpError } from "@sk/common/result";
 import { expectDefined, flush, storageGetStub } from "@sk/test-support/helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { start, type MessageHandler } from "./start";
+import type { MessageHandler } from "./messageHandler";
+import { start } from "./start";
 
 // The Gist closure and every message handler reach the network through the
 // request module; mock it so failure branches are reachable without a real

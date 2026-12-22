@@ -1,5 +1,6 @@
 import { filterByTitleOrUrl } from "@sk/common/utils";
 
+import type { BrowserAdapter } from "./browserAdapter";
 import { LOG } from "./log";
 import { extendObject, getSubSettings, save } from "./settings";
 
@@ -67,8 +68,7 @@ async function getLatestHistoryItem(
 }
 
 /** Chrome-specific background glue. */
-export const chromeSpecifics = {
-  name: "Chrome",
+export const chromeSpecifics: BrowserAdapter = {
   detectTabTitleChange: true,
   getLatestHistoryItem,
   loadRawSettings,

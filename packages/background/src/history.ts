@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import type { MessageHandler } from "./start";
+import type { MessageHandler } from "./messageHandler";
 
 // Search/history request payloads cross the chrome.runtime boundary, so each is
 // validated before its fields are consumed.

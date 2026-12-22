@@ -1,6 +1,6 @@
 import { chromeSpecifics } from "@sk/background/chrome";
 import { firefoxSpecifics } from "@sk/background/firefox";
-import type { MessageHandler } from "@sk/background/start";
+import type { MessageHandler } from "@sk/background/messageHandler";
 import { start } from "@sk/background/start";
 import { DEV_LOG_ACTION } from "@sk/log/relay";
 import { defineBackground } from "wxt/utils/define-background";
