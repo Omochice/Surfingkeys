@@ -278,8 +278,8 @@ function makeEngineEnv(): EngineEnv {
 }
 
 // jsdom lays nothing out, so the target carries the geometry filterInvisibleElements reads.
-function makeHintTarget(): HTMLElement {
-  const element = document.createElement("a");
+function makeHintTarget(tag = "a"): HTMLElement {
+  const element = document.createElement(tag);
   document.body.append(element);
   Object.defineProperty(element, "offsetWidth", { value: 50, configurable: true });
   Object.defineProperty(element, "offsetHeight", { value: 20, configurable: true });
@@ -287,29 +287,41 @@ function makeHintTarget(): HTMLElement {
   return element;
 }
 
-function pressKey(key: string): { sk_stopPropagation?: boolean } {
-  const event = new Event("keydown") as Event & {
-    sk_keyName?: string;
-    sk_stopPropagation?: boolean;
-  };
-  event.sk_keyName = key;
-  window.dispatchEvent(event);
+type KeyPress = Event & {
+  sk_keyName?: string;
+  sk_stopPropagation?: boolean;
+  keyCode?: number;
+  shiftKey?: boolean;
+};
+
+function pressKey(
+  key: string,
+  init: { keyCode?: number; shiftKey?: boolean } = {},
+  target: EventTarget = window,
+): KeyPress {
+  const event: KeyPress = new Event("keydown", { bubbles: true, cancelable: true });
+  Object.assign(event, init, { sk_keyName: key });
+  target.dispatchEvent(event);
   return event;
+}
+
+// Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
+function stubMouseEventView(): void {
+  const NativeMouseEvent = MouseEvent;
+  vi.stubGlobal(
+    "MouseEvent",
+    class extends NativeMouseEvent {
+      constructor(type: string, { view: _view, ...init }: MouseEventInit) {
+        super(type, init);
+      }
+    },
+  );
 }
 
 describe("createHints — mouse events on the picked element", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    // Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
-    const NativeMouseEvent = MouseEvent;
-    vi.stubGlobal(
-      "MouseEvent",
-      class extends NativeMouseEvent {
-        constructor(type: string, { view: _view, ...init }: MouseEventInit) {
-          super(type, init);
-        }
-      },
-    );
+    stubMouseEventView();
     initModeHub(makeEngineEnv());
     releaseBufferedKeyEvents();
   });
@@ -470,7 +482,7 @@ describe("createHints — mouse events on the picked element", () => {
     const hints = createHints(makeInsert(), normal, makeClipboard());
     hints.setCharacters("as");
     const clicks: { shiftKey: boolean; ctrlKey: boolean }[] = [];
-    const targets = Array.from({ length: 5 }, makeHintTarget);
+    const targets = Array.from({ length: 5 }, () => makeHintTarget());
     for (const target of targets) {
       target.addEventListener("click", ({ shiftKey, ctrlKey }) =>
         clicks.push({ shiftKey, ctrlKey }),
@@ -488,7 +500,7 @@ describe("createHints — mouse events on the picked element", () => {
     { typed: "a capital first character", keys: ["A", "s"] },
     { typed: "a capital last character", keys: ["a", "S"] },
   ])("holds Shift for a label with $typed", async ({ keys }) => {
-    const clicks = await clickWithLabel(() => keys.forEach(pressKey));
+    const clicks = await clickWithLabel(() => keys.forEach((key) => pressKey(key)));
 
     expect(clicks).toEqual([{ shiftKey: true, ctrlKey: false }]);
   });
@@ -550,7 +562,7 @@ describe("createHints — mouse events on the picked element", () => {
     });
     conf.hintShiftNonActive = true;
 
-    const clicks = await clickWithLabel(() => ["S", "a"].forEach(pressKey));
+    const clicks = await clickWithLabel(() => ["S", "a"].forEach((key) => pressKey(key)));
 
     expect(clicks).toEqual([{ shiftKey: false, ctrlKey: true }]);
   });
