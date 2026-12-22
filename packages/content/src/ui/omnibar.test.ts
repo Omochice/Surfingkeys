@@ -1982,38 +1982,55 @@ describe("AddBookmark handler — onEnter creates bookmark in focused folder", (
     localStorage.clear();
   });
 
-  it("onEnter calls request createBookmark with the folder from focusedResult", async () => {
-    const { omnibar, ui } = makeOmnibar();
-    conf.focusFirstCandidate = true;
+  afterEach(() => {
+    localStorage.clear();
+  });
 
+  async function openAddBookmark() {
+    const made = makeOmnibar();
     const folders = [
       { id: "10", title: "/Bookmarks Bar/" },
       { id: "20", title: "/Other/" },
     ];
-
-    let createBookmarkArgs: any = null;
+    const created: unknown[] = [];
     mockRequest.mockImplementation((action: any, args: any) => {
       if (action === "getBookmarkFolders") return Promise.resolve({ folders });
       if (action === "getBookmark") return Promise.resolve({ bookmarks: [] });
-      if (action === "createBookmark") {
-        createBookmarkArgs = args;
-        return Promise.resolve({});
-      }
+      if (action === "createBookmark") created.push(structuredClone(args.page));
       return new Promise(() => {});
     });
-
-    ui.onShow({
+    showUntilTestEnds(made.ui, {
       type: "AddBookmark",
       extra: { url: "https://new-page.com", title: "New Page" },
     });
     await flush();
+    return { ...made, created };
+  }
 
-    expect(omnibar.focusedIndex()).toBeGreaterThanOrEqual(0);
+  it("saves the page under its own title in the focused folder", async () => {
+    const { omnibar, front, created } = await openAddBookmark();
+    omnibar.focusItem(1);
 
     fireEnter(omnibar);
 
-    expect(createBookmarkArgs).not.toBeNull();
-    expect(createBookmarkArgs.page.folder).toBeDefined();
+    expect(created).toEqual([
+      { url: "https://new-page.com", title: "New Page", folder: "20", path: [] },
+    ]);
+    expect(front.hidePopup).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["/Other/new/Title", { folder: "20", path: ["new"], title: "Title" }],
+    ["/zzz/Title", { folder: "10", path: ["zzz"], title: "Title" }],
+    ["/Other/new/", { folder: "20", path: ["new"], title: "New Page" }],
+  ])("saves the page to the typed path %s", async (path, expected) => {
+    const { omnibar, created } = await openAddBookmark();
+    await typeText(omnibar, path);
+    expect(omnibar.focusedIndex()).toBe(-1);
+
+    fireEnter(omnibar);
+
+    expect(created).toEqual([{ url: "https://new-page.com", ...expected }]);
   });
 });
 
