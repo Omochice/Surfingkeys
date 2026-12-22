@@ -296,24 +296,28 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     annotation: "Delete focused item from bookmark or history",
     group: "omnibar",
     code: function () {
-      const fi = focusedResult();
+      const uid = focusedResult()?.data.uid;
       const idx = focusedIndex();
-      if (fi && fi.data.uid) {
-        request<{ response: string }>("removeURL", { uid: fi.data.uid }).then((ret) => {
+      if (uid) {
+        request<{ response: string }>("removeURL", { uid }).then((ret) => {
           if (ret.response !== "Done") {
             return;
           }
           handler.getResults?.();
-          const remaining = results().slice();
-          remaining.splice(idx, 1);
-          setResults(remaining);
-          flush();
           const bottom = getPosition() === "bottom";
-          const newIdx = bottom ? idx - 1 : idx;
-          if (newIdx >= 0 && newIdx < remaining.length) {
-            self.focusItem(newIdx);
+          const nth = bottom ? results().length - 1 - idx : idx;
+          if (urlItems) {
+            urlItems = urlItems.filter((item) => getUid(item) !== uid);
+            listResultPage();
           } else {
-            savedFocused = bottom ? 0 : remaining.length;
+            setResults(results().filter((r) => r.data.uid !== uid));
+            flush();
+          }
+          const last = results().length - 1;
+          if (nth <= last) {
+            self.focusItem(bottom ? last - nth : nth);
+          } else {
+            savedFocused = bottom ? 0 : results().length;
             self.triggerInput();
           }
         }, reportError);

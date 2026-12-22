@@ -2166,14 +2166,18 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
   });
 
   describe("in a tab list", () => {
-    async function closeRow(type: string, row: number) {
+    beforeEach(() => {
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+    });
+
+    async function openTabList(type: string, count: number) {
       const { omnibar, ui } = makeOmnibar();
-      let tabs = [1, 2, 3].map((id) => ({
-        id,
+      let tabs = Array.from({ length: count }, (_, i) => ({
+        id: i + 1,
         windowId: 1,
         width: 800,
-        title: `Tab ${id}`,
-        url: `https://t${id}.com`,
+        title: `Tab ${i + 1}`,
+        url: `https://t${i + 1}.com`,
       }));
       mockRequest.mockImplementation((action: any, args: any) => {
         if (action === "getTabs") return Promise.resolve({ tabs });
@@ -2185,10 +2189,17 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
       });
       showUntilTestEnds(ui, { type });
       await flush();
+      return omnibar;
+    }
+
+    async function closeRow(omnibar: any, row: number) {
       omnibar.focusItem(row);
       getMappingByAnnotation(omnibar, "Delete focused item from bookmark or history")!();
       await flush();
-      return omnibar;
+    }
+
+    function listedUids(omnibar: any): string[] {
+      return omnibar.results().map((r: any) => r.data.uid);
     }
 
     it.each([
@@ -2196,16 +2207,50 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
       { type: "Tabs", row: 2, left: ["T1:1", "T1:2"] },
       { type: "CloseTabs", row: 2, left: ["T1:1", "T1:2"] },
     ])("keeps closed row $row out of $type on further typing", async ({ type, row, left }) => {
-      const omnibar = await closeRow(type, row);
+      const omnibar = await openTabList(type, 3);
+      await closeRow(omnibar, row);
 
       omnibar.triggerInput();
       await flush();
 
-      expect(omnibar.results().map((r) => r.data.uid)).toEqual(left);
+      expect(listedUids(omnibar)).toEqual(left);
     });
 
+    it.each([
+      { position: "middle", row: 0, closed: "T1:1", next: "T1:2" },
+      { position: "middle", row: 9, closed: "T1:10", next: "T1:11" },
+      { position: "bottom", row: 9, closed: "T1:1", next: "T1:2" },
+      { position: "bottom", row: 0, closed: "T1:10", next: "T1:11" },
+    ])(
+      "lists every tab but closed row $row across the pages at the $position",
+      async ({ position, row, closed, next }) => {
+        const omnibar = await openTabList("Tabs", 15);
+        runtime.conf.omnibarPosition = position;
+        onTestFinished(() => {
+          runtime.conf.omnibarPosition = "middle";
+        });
+        omnibar.triggerInput();
+        await flush();
+
+        await closeRow(omnibar, row);
+
+        const focused = omnibar.focusedResult()?.data.uid;
+        const firstPage = listedUids(omnibar);
+        getMappingByAnnotation(omnibar, "Show results of next page")!();
+        const secondPage = listedUids(omnibar);
+        getMappingByAnnotation(omnibar, "Show results of previous page")!();
+        const left = Array.from({ length: 15 }, (_, i) => `T1:${i + 1}`).filter(
+          (uid) => uid !== closed,
+        );
+        expect(focused).toBe(next);
+        expect([...firstPage, ...secondPage].toSorted()).toEqual(left.toSorted());
+        expect(listedUids(omnibar)).toEqual(firstPage);
+      },
+    );
+
     it("focuses the new last row after closing the last one", async () => {
-      const omnibar = await closeRow("Tabs", 2);
+      const omnibar = await openTabList("Tabs", 3);
+      await closeRow(omnibar, 2);
 
       expect(omnibar.focusedResult()?.data.uid).toBe("T1:2");
     });
