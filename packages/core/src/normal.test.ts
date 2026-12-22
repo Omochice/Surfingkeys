@@ -745,6 +745,55 @@ describe("createNormal mousedown handler", () => {
     div.remove();
     textarea.remove();
   });
+
+  describe("with a disabledOnActiveElementPattern", () => {
+    let widget: HTMLElement;
+    let other: HTMLElement;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      conf.disabledOnActiveElementPattern = ".widget";
+      widget = document.createElement("div");
+      widget.className = "widget";
+      widget.tabIndex = 0;
+      other = document.createElement("div");
+      other.tabIndex = 0;
+      document.body.append(widget, other);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      conf.disabledOnActiveElementPattern = undefined;
+      widget.remove();
+      other.remove();
+    });
+
+    // A browser moves focus only after mousedown has been dispatched.
+    function click(normal: ReturnType<typeof createNormal>, target: HTMLElement): void {
+      dispatchMousedown(normal, target);
+      target.focus();
+      vi.advanceTimersByTime(100);
+    }
+
+    it("disables on the click that focuses a matching element", () => {
+      const normal = createNormal(insertStub, env);
+      normal.enter();
+
+      click(normal, widget);
+
+      expect(getCurrentMode()?.name).toBe("Disabled");
+    });
+
+    it("stays enabled on the click that leaves a matching element", () => {
+      const normal = createNormal(insertStub, env);
+      normal.enter();
+      widget.focus();
+
+      click(normal, other);
+
+      expect(getCurrentMode()?.name).toBe("Normal");
+    });
+  });
 });
 
 describe("createNormal built-in mapping registration", () => {

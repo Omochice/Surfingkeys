@@ -409,11 +409,12 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       insert.exit();
     }
 
-    if (isDisabledElementActive()) {
-      setTimeout(() => {
+    // Checking right away would test the element that is about to lose the focus.
+    setTimeout(() => {
+      if (isDisabledElementActive()) {
         self.disable(true);
-      }, 100);
-    }
+      }
+    }, 100);
   });
 
   const toggleBlocklist = (): void => {
