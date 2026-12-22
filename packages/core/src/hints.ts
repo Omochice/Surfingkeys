@@ -1,5 +1,6 @@
 import { conf } from "./conf";
 import { dispatchSKEvent } from "./events";
+import { getColor } from "./hintColors";
 import { hintLabel, hintLink, refreshHints } from "./hintLabels";
 import KeyboardUtils from "./keyboardUtils";
 import { createKeymap } from "./keymap";
@@ -14,7 +15,6 @@ import {
   flashPressedLink,
   getAnnotations,
   getClickableElements,
-  getColor,
   getCssSelectorsOfEditable,
   getRealRect,
   getTextNodePos,
