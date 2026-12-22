@@ -915,6 +915,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     request<{ width: number }>("getCaptureSize").then((response) => {
       const scale = response.width / window.innerWidth;
 
+      const scrollBehavior = elm.style.scrollBehavior;
+      elm.style.scrollBehavior = "auto";
       elm.scrollTop = 0;
       elm.scrollLeft = 0;
       let lastScrollTop = -1;
@@ -931,6 +933,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         elm.style.overflowY = overflowY;
         elm.style.overflowX = overflowX;
         elm.style.borderStyle = borderStyle;
+        elm.style.scrollBehavior = scrollBehavior;
       };
 
       let destinationX = 0;

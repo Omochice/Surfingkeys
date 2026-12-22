@@ -1154,6 +1154,7 @@ describe("createNormal captureElement", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+    document.documentElement.removeAttribute("style");
     Reflect.deleteProperty(document, "scrollingElement");
   });
 
@@ -1258,7 +1259,11 @@ describe("createNormal captureElement", () => {
         Object.defineProperty(pane, name, {
           get: () => offset[name],
           set: (value: number) => {
-            offset[name] = Math.min(max, Math.max(0, value));
+            const move = (): void => {
+              offset[name] = Math.min(max, Math.max(0, value));
+            };
+            if (pane.style.scrollBehavior === "smooth") setTimeout(move, 300);
+            else move();
           },
         });
       };
@@ -1304,6 +1309,15 @@ describe("createNormal captureElement", () => {
           ),
         ),
       );
+    });
+
+    it("draws every screen where it belongs when the pane scrolls smoothly", async () => {
+      pane.style.scrollBehavior = "smooth";
+
+      await capture(window.innerWidth, 2.5 * window.innerHeight);
+
+      expect(draws.filter(({ shown, at }) => shown.join() !== at.join())).toEqual([]);
+      expect(pane.style.scrollBehavior).toBe("smooth");
     });
   });
 });
