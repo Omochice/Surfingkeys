@@ -208,7 +208,6 @@ describe("applyBasicMappings", () => {
     const api = makeFakeApi();
     const normal = makeFakeNormal();
 
-    // TypeScript typing forbids null here so we cast through unknown.
     applyBasicMappings(api, normal, {
       j: null as unknown as string,
     });
