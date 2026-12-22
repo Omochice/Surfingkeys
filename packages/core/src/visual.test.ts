@@ -46,6 +46,12 @@ function fireEvent(
   return evt;
 }
 
+function enterRange(visual: ReturnType<typeof createVisual>): void {
+  document.getSelection()!.setPosition(document.body, 0);
+  visual.onEnter!();
+  visual.toggle();
+}
+
 function captureEvents(target: EventTarget): { detail: unknown }[] {
   const captured: { detail: unknown }[] = [];
   target.addEventListener("surfingkeys:front", (e) => {
@@ -519,8 +525,7 @@ describe("createVisual — toggle() state transitions", () => {
   it("in state=2 (Range) exits the mode and wraps state back to 0", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
 
-    visual.onEnter!();
-    visual.onEnter!();
+    enterRange(visual);
     expect(visual.statusLine).toBe("Visual - Range");
 
     const p = document.createElement("p");
@@ -651,8 +656,7 @@ describe("createVisual — 'y' mapping is registered after state change", () => 
   it("'y' in state=2 (Range) has a code function that writes selection to clipboard", () => {
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
-    visual.onEnter!();
-    visual.onEnter!(); // state=2
+    enterRange(visual);
 
     const p = document.createElement("p");
     p.textContent = "copy this text";
@@ -730,8 +734,7 @@ describe("createVisual — 'y' yank honours modeAfterYank", () => {
     conf.modeAfterYank = "Caret";
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
-    visual.onEnter!();
-    visual.onEnter!(); // state=2 (Range)
+    enterRange(visual);
     selectRange("yank me");
 
     visual.mappings.find("y")?.meta?.code?.();
@@ -744,8 +747,7 @@ describe("createVisual — 'y' yank honours modeAfterYank", () => {
     conf.modeAfterYank = "Normal";
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
-    visual.onEnter!();
-    visual.onEnter!(); // state=2 (Range)
+    enterRange(visual);
     selectRange("take this");
     const exitSpy = vi.spyOn(visual, "exit");
 
