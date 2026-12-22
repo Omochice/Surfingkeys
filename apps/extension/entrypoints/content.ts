@@ -11,11 +11,7 @@ export default defineContentScript({
   allFrames: true,
   cssInjectionMode: "manual",
   main() {
-    if (import.meta.env.FIREFOX) {
-      start();
-    } else {
-      start({});
-    }
+    start();
 
     // The module is reached only through this dynamic import, so a production build drops it
     // entirely.

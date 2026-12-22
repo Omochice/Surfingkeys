@@ -30,14 +30,10 @@ const frontFrameSchema = v.object({
 const isUsableTargetOrigin = (origin: string | undefined): origin is string =>
   origin === "*" || (origin != null && URL.canParse(origin));
 
-type BrowserLike = {
-  getBackFocusFromFrontend?: () => void;
-  focusFrontend?: (iframe: HTMLIFrameElement) => void;
-};
 export type UiHost = HTMLDivElement & { tryDetach(): void };
 type ActiveContent = { window: Window; origin: string } | null;
 
-function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): void {
+function createUiHost(onload: (uiHost: UiHost) => void): void {
   // tryDetach closes over `iframe`, so it is wired up below; the stub keeps the value a UiHost from
   // the start without a cast.
   const uiHost: UiHost = Object.assign(document.createElement("div"), {
@@ -177,24 +173,17 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
       iframe.blur();
       // test with https://docs.google.com/ and https://web.whatsapp.com/
       if (lastStateOfPointerEvents !== response.pointerEvents && activeContent) {
-        if (adapter.getBackFocusFromFrontend) {
-          adapter.getBackFocusFromFrontend();
-        } else {
-          activeContent.window.postMessage(
-            {
-              surfingkeysContentData: {
-                action: "getBackFocus",
-              },
+        activeContent.window.postMessage(
+          {
+            surfingkeysContentData: {
+              action: "getBackFocus",
             },
-            activeContent.origin,
-          );
-        }
+          },
+          activeContent.origin,
+        );
       }
       restoreBodyStyles();
     } else {
-      if (adapter.focusFrontend) {
-        adapter.focusFrontend(iframe);
-      }
       if (document.body) {
         document.body.style.animationFillMode = "none";
         if (!isOverflowReplaced()) {

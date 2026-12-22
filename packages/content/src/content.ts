@@ -23,15 +23,6 @@ import createFront from "./front";
 import { applySettings } from "./settingsApplication";
 import { keepTitlePrefix } from "./titlePrefix";
 
-// The injected browser adapter (createFront / plugin hook) is untyped JS.
-type BrowserAdapter = {
-  plugin?: (ctx: { front: unknown }) => void;
-  getBackFocusFromFrontend?: () => void;
-  focusFrontend?: (iframe: HTMLIFrameElement) => void;
-};
-
-let adapter: BrowserAdapter = {};
-
 const engineEnv = createEngineEnv();
 
 type Api = ReturnType<typeof createAPI>;
@@ -54,15 +45,12 @@ function initModules(): Modes {
   // Dormant until an "observer" event turns it on, so its setup order relative
   // to hints/visual does not matter.
   startScrollNodeObserver(normal);
-  const front = createFront({ insert, normal, visual, browser: adapter });
+  const front = createFront({ insert, normal, visual });
 
   const ctx: ModeContext = { clipboard, insert, normal, hints, visual, front };
   const api = createAPI(ctx, engineEnv);
   applyDefaultMappings(api, createDefaultMappings(ctx, engineEnv, api.searchSelectedWith));
   registerDefaultExtras(api);
-  if (typeof adapter.plugin === "function") {
-    adapter.plugin({ front });
-  }
 
   // Whichever side came up first drives the other: an announcement made before this frame booted
   // is gone, which the unconditional request covers, and a request made before the user script
@@ -165,8 +153,7 @@ initModeHub(
       },
 );
 
-function start(injectedAdapter?: BrowserAdapter): void {
-  adapter = injectedAdapter || {};
+function start(): void {
   if (window === top) {
     // Start as the fetch begins so the safety timeout is measured from here, not page load.
     beginBufferingKeyEvents();

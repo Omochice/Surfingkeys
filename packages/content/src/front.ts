@@ -53,10 +53,6 @@ type VisualLike = {
   visualEnter(q: string): void;
   emptySelection(): void;
 };
-type BrowserLike = {
-  getBackFocusFromFrontend?: () => void;
-  focusFrontend?: (iframe: HTMLIFrameElement) => void;
-};
 
 type QueryPos = { top: number; left: number; height: number; width: number };
 
@@ -66,10 +62,9 @@ type FrontDeps = {
   insert: InsertLike;
   normal: NormalLike;
   visual: VisualLike;
-  browser: BrowserLike;
 };
 
-function createFront({ insert, normal, visual, browser }: FrontDeps) {
+function createFront({ insert, normal, visual }: FrontDeps) {
   // Structural self: the dynamic front stub is built up with dozens of expando methods across this
   // factory and consumed untyped across the postMessage boundary; typing it needs a full rewrite.
   // eslint-disable-next-line typescript/no-explicit-any
@@ -86,7 +81,7 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
 
   function newFrontEnd() {
     frontendPromise = new Promise<UiHost>((resolve) => {
-      createUiHost(browser, (res) => {
+      createUiHost((res) => {
         resolve(res);
         applyUserSettings();
       });

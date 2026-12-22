@@ -28,7 +28,7 @@ function bootMessageHandler(): (event: MessageEvent) => void {
       }
       origAdd(type, listener, opts);
     });
-  createUiHost({}, vi.fn());
+  createUiHost(vi.fn());
   const host = document.documentElement.lastElementChild as HTMLElement;
   const ifr = host.shadowRoot!.querySelector("iframe")!;
   // jsdom gives a shadow-DOM iframe no browsing context, so the load handler's
