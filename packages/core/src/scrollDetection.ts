@@ -1,26 +1,27 @@
-import { suppressNextScrollEvent } from "./mode";
 import { listElements } from "./utils";
 
-/**
- * Detect whether `el` can scroll by at least `barSize` pixels along `direction`. Below that
- * threshold the element is probed by writing a scroll offset, which can fire a real scroll event.
- */
-function hasScroll(el: HTMLElement, direction: "x" | "y", barSize: number): boolean {
-  const offset =
-    direction === "y" ? (["scrollTop", "height"] as const) : (["scrollLeft", "width"] as const);
-  let result = el[offset[0]];
+function isScrollContainer(el: HTMLElement, direction: "x" | "y"): boolean {
+  const { overflowX, overflowY } = getComputedStyle(el);
+  return ["auto", "scroll", "hidden"].includes(direction === "y" ? overflowY : overflowX);
+}
 
-  if (result < barSize) {
-    // Write the element's client-rect size as the scroll offset and read back how far it moved.
-    const originOffset = el[offset[0]];
-    el[offset[0]] = el.getBoundingClientRect()[offset[1]];
-    result = el[offset[0]];
-    if (result !== originOffset) {
-      suppressNextScrollEvent();
-    }
-    el[offset[0]] = originOffset;
+/** Detect whether `el` can scroll by at least `barSize` pixels along `direction`. */
+function hasScroll(el: HTMLElement, direction: "x" | "y", barSize: number): boolean {
+  const vertical = direction === "y";
+  if ((vertical ? el.scrollTop : el.scrollLeft) >= barSize) {
+    return true;
   }
-  return result >= barSize;
+  // Writing an offset and reading it back would miss panes with `scroll-behavior: smooth`, and
+  // would merge the probe's scroll event with the one of a scroll that follows.
+  const visible = vertical ? el.clientHeight : el.clientWidth;
+  const hidden = (vertical ? el.scrollHeight : el.scrollWidth) - visible;
+  return (
+    Math.min(visible, hidden) >= barSize &&
+    isScrollContainer(el, direction) &&
+    // Trusting the overflow of <body> alone would report a pane that never moves, because the
+    // viewport takes it over unless <html> has its own.
+    (el !== document.body || isScrollContainer(document.documentElement, direction))
+  );
 }
 
 /**

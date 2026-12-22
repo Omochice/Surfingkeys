@@ -1495,6 +1495,7 @@ describe("createNormal scroll — scrollFallback falls back when element cannot 
     // has some scroll).  We mock getBoundingClientRect and Mode.hasScroll so
     // jsdom's always-zero geometry does not cause an early refresh.
     const inner = document.createElement("div");
+    inner.style.overflowX = "auto";
     // scrollHeight == clientHeight → canScrollInDirection("vertical") returns false.
     Object.defineProperty(inner, "scrollHeight", { value: 50, configurable: true });
     Object.defineProperty(inner, "clientHeight", { value: 50, configurable: true });
@@ -1733,8 +1734,10 @@ describe("createNormal addScrollableElement — duplicate guard", () => {
     const makeTarget = (): { el: HTMLElement; scrollBy: ReturnType<typeof vi.fn> } => {
       const el = document.createElement("div");
       const scrollBy = vi.fn();
+      el.style.overflowY = "auto";
       document.body.appendChild(el);
       Object.defineProperty(el, "scrollHeight", { value: 500, configurable: true });
+      Object.defineProperty(el, "clientHeight", { value: 100, configurable: true });
       Object.defineProperty(el, "scrollTop", { value: 0, writable: true, configurable: true });
       Object.defineProperty(el, "scrollLeft", { value: 0, writable: true, configurable: true });
       Object.defineProperty(el, "scrollBy", { value: scrollBy, configurable: true });
