@@ -1,6 +1,6 @@
 import { conf } from "@sk/core/conf";
 import { runtime } from "@sk/messaging/runtime";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import createFront from "./front";
 
@@ -536,15 +536,15 @@ describe("createFront SKEvent front channel — removeMapkey", () => {
 });
 
 describe("createFront applySettingsFromSnippets", () => {
-  let savedEmoji: boolean;
+  let savedConf: typeof conf;
 
   beforeEach(() => {
-    savedEmoji = conf.enableEmojiInsertion;
+    savedConf = { ...conf };
     conf.enableEmojiInsertion = false;
   });
 
   afterEach(() => {
-    conf.enableEmojiInsertion = savedEmoji;
+    Object.assign(conf, savedConf);
     vi.restoreAllMocks();
   });
 
@@ -599,6 +599,16 @@ describe("createFront applySettingsFromSnippets — report to the background", (
 
     expect(reportsOf({})).toEqual([]);
     expect(reportsOf({ showTabIndices: true })).toEqual([]);
+  });
+
+  it("applies a conf key on the page and leaves it out of the report", () => {
+    const { scrollStepSize } = conf;
+    onTestFinished(() => {
+      conf.scrollStepSize = scrollStepSize;
+    });
+
+    expect(reportsOf({ scrollStepSize: 9 })).toEqual([expect.objectContaining({ settings: {} })]);
+    expect(conf.scrollStepSize).toBe(9);
   });
 
   it("sends the background only the settings that are not conf keys", () => {
