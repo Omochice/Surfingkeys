@@ -268,13 +268,12 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       };
       if (r.length > 0) {
         const registered = r[0];
-        if (registered?.js?.[0]?.code !== code || registered.runAt !== script.runAt) {
-          await chrome.userScripts.unregister({ ids: [userScriptId] });
-          await chrome.userScripts.register([script]);
+        if (registered?.js?.[0]?.code === code && registered.runAt === script.runAt) {
+          return;
         }
-      } else {
-        await chrome.userScripts.register([script]);
+        await chrome.userScripts.unregister({ ids: [userScriptId] });
       }
+      await chrome.userScripts.register([script]);
     } else {
       const r = await chrome.userScripts.getScripts({ ids: [userScriptId] });
       if (r.length > 0) {
