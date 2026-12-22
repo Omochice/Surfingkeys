@@ -502,6 +502,27 @@ describe("Keymap.handleKey — repeatThreshold dialog branch", () => {
     cleanup();
   });
 
+  it("runs the action inline when an untrusted event exceeds repeatThreshold", () => {
+    conf.repeatThreshold = 9;
+    let runs = 0;
+    const { keymap, mappings } = makeKeymap();
+    mappings.add(KeyboardUtils.encodeKeystroke("a"), {
+      annotation: "fed-repeat",
+      code: () => {
+        runs++;
+      },
+    });
+
+    const { events, cleanup } = captureFront();
+    press(keymap, "1", false);
+    press(keymap, "0", false);
+    press(keymap, "a", false);
+    cleanup();
+
+    expect(events.find((d) => d[0] === "showDialog")).toBeUndefined();
+    expect(runs).toBe(10);
+  });
+
   it("runs the action inline (no dialog) when repeats stay within repeatThreshold", () => {
     conf.repeatThreshold = 9;
     let runs = 0;

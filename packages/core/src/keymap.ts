@@ -127,7 +127,7 @@ export function createKeymap(getRoot: () => Trie, opts?: KeymapOptions): Keymap 
           opts?.onKeysExecuted?.(meta.word, meta);
           repeatCount.value = Number.parseInt(repeats ?? "", 10) || 1;
           event.sk_stopPropagation = !meta.stopPropagation || callStopPropagation(meta, key);
-          if (repeatCount.value > conf.repeatThreshold) {
+          if (event.isTrusted && repeatCount.value > conf.repeatThreshold) {
             dispatchSKEvent("front", [
               "showDialog",
               `Do you really want to repeat this action (${meta.annotation}) ${repeatCount.value} times?`,
