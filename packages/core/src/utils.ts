@@ -138,12 +138,6 @@ function applyUserSettings(
   dispatchSKEvent("userSettingsApplied");
 }
 
-function timeStampString(t: number): string {
-  const date = new Date();
-  date.setTime(t);
-  return date.toLocaleString();
-}
-
 function getDocumentOrigin(): string {
   // https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
   // Lastly, posting a message to a page at a file: URL currently requires that the targetOrigin argument be "*".
@@ -1140,6 +1134,5 @@ export {
   show,
   showBanner,
   showPopup,
-  timeStampString,
   toggleQuote,
 };

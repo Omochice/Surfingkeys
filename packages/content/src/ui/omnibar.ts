@@ -20,7 +20,6 @@ import {
   scrollIntoViewIfNeeded,
   showBanner,
   toggleQuote,
-  timeStampString,
 } from "@sk/core/utils";
 import { notify, request } from "@sk/messaging/runtime";
 import { registerDelegatedRoot, render } from "@solidjs/web";
@@ -37,6 +36,7 @@ import type { DebouncedFunction } from "./debounce";
 import { tryDecodeURI, tryDecodeURIComponent } from "./decodeUrl";
 import { buildFolderResult, buildOmnibarResult, orderItemsForDisplay } from "./omnibarResult";
 import type { OmnibarResult } from "./omnibarResult";
+import { timeStampString } from "./timeStampString";
 
 type BookmarkFolder = { id: string; title?: string };
 
