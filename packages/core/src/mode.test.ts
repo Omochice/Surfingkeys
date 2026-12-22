@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import {
   ModeHandle,
@@ -476,6 +477,43 @@ describe("key buffering before user settings are applied", () => {
 
     expect(preventDefault).toHaveBeenCalled();
     expect(stopImmediatePropagation).toHaveBeenCalled();
+  });
+
+  it.each(["keydown", "keyup"])("leaves a %s aimed at an input to the page", (eventName) => {
+    initModeHub(makeTestEnv());
+    beginBufferingKeyEvents();
+    const mode = new ModeHandle("Normal");
+    const handler = vi.fn();
+    mode.addEventListener(eventName, handler);
+    mode.enter(1);
+    const input = document.createElement("input");
+    document.body.append(input);
+    const onInput = vi.fn();
+    input.addEventListener(eventName, onInput);
+
+    const event = new Event(eventName, { bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    input.remove();
+    releaseBufferedKeyEvents();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(onInput).toHaveBeenCalledTimes(1);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("buffers a keydown aimed at an editable body while editableBodyCare is on", () => {
+    const savedCare = conf.editableBodyCare;
+    conf.editableBodyCare = true;
+    Object.defineProperty(document.body, "isContentEditable", { value: true, configurable: true });
+    initModeHub(makeTestEnv());
+    beginBufferingKeyEvents();
+
+    const event = new Event("keydown", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    Reflect.deleteProperty(document.body, "isContentEditable");
+    conf.editableBodyCare = savedCare;
+
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("buffers multiple iframe keys pressed before boot and delivers them in order", () => {

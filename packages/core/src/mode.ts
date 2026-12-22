@@ -5,6 +5,7 @@ import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import { dispatchSKEvent } from "./events";
 import KeyboardUtils from "./keyboardUtils";
+import { getRealEdit, isEditable } from "./utils";
 
 // The hub is module-level rather than a factory, so it receives its env once via initModeHub
 // instead of as a constructor argument.
@@ -48,14 +49,18 @@ const listenedEvents: Record<string, (event: StackEvent) => void> = {
       dispatchSKEvent("iframeBoot");
     }
     if (!settingsReady) {
-      bufferKeyEvent("keydown", event);
+      if (!isTyping(event)) {
+        bufferKeyEvent("keydown", event);
+      }
       return;
     }
     handleStack("keydown", event);
   },
   keyup: (event) => {
     if (!settingsReady) {
-      bufferKeyEvent("keyup", event);
+      if (!isTyping(event)) {
+        bufferKeyEvent("keyup", event);
+      }
       return;
     }
     handleKeyup(event);
@@ -104,6 +109,12 @@ function handleKeyup(event: StackEvent): void {
       keysNeedKeyupSuppressed.splice(i, 1);
     }
   });
+}
+
+function isTyping(event: StackEvent): boolean {
+  const target = getRealEdit(event);
+  // Counting an editable body as typing would insert keys that Normal mode owns until `i`.
+  return isEditable(target) && !(conf.editableBodyCare && target === document.body);
 }
 
 function bufferKeyEvent(name: "keydown" | "keyup", event: StackEvent): void {
