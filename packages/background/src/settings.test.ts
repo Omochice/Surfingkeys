@@ -609,6 +609,38 @@ describe("createSettings — jumpVIMark", () => {
     expect(setScrollPos).toHaveBeenCalledWith(5);
   });
 
+  it("scrolls to a mark set at the top of the page", async () => {
+    const url = "https://target.com";
+    g.chrome.tabs = { query: vi.fn().mockResolvedValue([{ id: 5, url }]) };
+    const { unit, deps } = makeUnit({
+      browser: {
+        loadRawSettings: vi.fn().mockResolvedValue({
+          marks: { y: { url, scrollLeft: 0, scrollTop: 0 } },
+        }),
+      },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "y" }, { tab: { id: 5 } }, vi.fn());
+
+    expect(deps.tabMessages[5]).toEqual({ scrollLeft: 0, scrollTop: 0 });
+  });
+
+  it("leaves the scroll position alone for a mark without one", async () => {
+    const url = "https://target.com";
+    g.chrome.tabs = { query: vi.fn().mockResolvedValue([{ id: 5, url }]) };
+    const { unit, deps } = makeUnit({
+      browser: { loadRawSettings: vi.fn().mockResolvedValue({ marks: { y: { url } } }) },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "y" }, { tab: { id: 5 } }, vi.fn());
+
+    expect(deps.tabMessages).toEqual({});
+  });
+
   it("activates a different tab when the mark's URL is open but not focused", async () => {
     const tabsUpdate = vi.fn();
     g.chrome.tabs = {
@@ -628,6 +660,34 @@ describe("createSettings — jumpVIMark", () => {
     await jumpVIMark({ mark: "z" }, { tab: { id: 99 } }, vi.fn());
 
     expect(tabsUpdate).toHaveBeenCalledWith(7, { active: true });
+  });
+
+  it("focuses and scrolls a mark's page that is open in another window", async () => {
+    const url = "https://target.com";
+    const windowsUpdate = vi.fn();
+    const tabsUpdate = vi.fn();
+    g.chrome.windows = { update: windowsUpdate };
+    g.chrome.tabs = {
+      query: vi.fn().mockResolvedValue([{ id: 7, windowId: 2, url }]),
+      update: tabsUpdate,
+    };
+    const setScrollPos = vi.fn();
+    const { unit } = makeUnit({
+      setScrollPos,
+      browser: {
+        loadRawSettings: vi.fn().mockResolvedValue({
+          marks: { q: { url, scrollLeft: 0, scrollTop: 500 } },
+        }),
+      },
+    });
+
+    const jumpVIMark = unit.handlers["jumpVIMark"];
+    expectDefined(jumpVIMark);
+    await jumpVIMark({ mark: "q" }, { tab: { id: 99, windowId: 1 } }, vi.fn());
+
+    expect(tabsUpdate).toHaveBeenCalledWith(7, { active: true });
+    expect(setScrollPos).toHaveBeenCalledWith(7);
+    expect(windowsUpdate).toHaveBeenCalledWith(2, { focused: true });
   });
 
   it("does nothing when the requested mark is not found", async () => {

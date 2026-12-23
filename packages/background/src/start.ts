@@ -480,17 +480,26 @@ function start(browser: BrowserAdapter, extraHandlers?: Record<string, MessageHa
         focused: true,
       });
       await chrome.tabs.remove(parts[1]!);
-    } else if (type === "M") {
-      const data = await settings.loadSettings("marks");
-      const marks = v.parse(v.record(v.string(), v.record(v.string(), v.unknown())), data["marks"]);
-      delete marks[uid];
-      await settings.updateAndPostSettings({ marks });
     }
+  }
+  async function removeMarks(names: string[]): Promise<void> {
+    if (names.length === 0) {
+      return;
+    }
+    const data = await settings.loadSettings("marks");
+    const marks = v.parse(v.record(v.string(), v.record(v.string(), v.unknown())), data["marks"]);
+    for (const name of names) {
+      delete marks[name];
+    }
+    await settings.updateAndPostSettings({ marks });
   }
   handlers["removeURL"] = async (message: unknown) => {
     const { uid } = v.parse(removeURLSchema, message);
     const uids = typeof uid === "string" ? [uid] : uid;
-    await Promise.all(uids.map((u) => removeURL(u)));
+    // Marks share one storage key, so removing them in parallel would restore each other's deletions.
+    const markNames = uids.filter((u) => u.startsWith("M")).map((u) => u.slice(1));
+    const others = uids.filter((u) => !u.startsWith("M"));
+    await Promise.all([removeMarks(markNames), ...others.map((u) => removeURL(u))]);
     return { response: "Done" };
   };
   handlers["localData"] = async (message: unknown) => {

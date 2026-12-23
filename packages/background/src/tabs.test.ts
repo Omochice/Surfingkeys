@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { expectDefined } from "@sk/test-support/helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -1395,8 +1397,8 @@ describe("setZoom", () => {
 });
 
 describe("setScrollPos — tabMessages branch", () => {
-  it("sends setScrollPos and removes entry when the tab has a stored message", () => {
-    const sendMessage = vi.fn().mockReturnValue(undefined);
+  it("sends setScrollPos and removes the entry once the message is delivered", async () => {
+    const sendMessage = vi.fn().mockResolvedValue(undefined);
     const { unit } = tabUnitOver([], {}, { sendMessage });
     unit.tabMessages[77] = { scrollLeft: 10, scrollTop: 20 };
     unit.setScrollPos(77);
@@ -1405,7 +1407,47 @@ describe("setScrollPos — tabMessages branch", () => {
       expect.objectContaining({ subject: "setScrollPos", scrollLeft: 10, scrollTop: 20 }),
       { frameId: 0 },
     );
-    expect(unit.tabMessages[77]).toBeUndefined();
+    await vi.waitFor(() => expect(unit.tabMessages[77]).toBeUndefined());
+  });
+
+  it("keeps an undelivered position until the tab's page reports its URL", async () => {
+    const sendMessage = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("Could not establish connection. Receiving end does not exist."),
+      )
+      .mockResolvedValue(undefined);
+    const { unit } = tabUnitOver([], {}, { sendMessage });
+    unit.tabMessages[77] = { scrollLeft: 10, scrollTop: 20 };
+    unit.setScrollPos(77);
+    await setImmediate();
+    expect(unit.tabMessages[77]).toEqual({ scrollLeft: 10, scrollTop: 20 });
+
+    const accessed = unit.handlers["tabURLAccessed"];
+    expectDefined(accessed);
+    accessed(
+      { url: "https://example.com", title: "Example" },
+      { tab: { id: 77, active: true, index: 0 } },
+      vi.fn(),
+    );
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      77,
+      { subject: "setScrollPos", scrollLeft: 10, scrollTop: 20 },
+      { frameId: 0 },
+    );
+    await vi.waitFor(() => expect(unit.tabMessages[77]).toBeUndefined());
+  });
+
+  it("keeps a newer position stored while an older one is being delivered", async () => {
+    const delivery = Promise.withResolvers<void>();
+    const sendMessage = vi.fn().mockReturnValue(delivery.promise);
+    const { unit } = tabUnitOver([], {}, { sendMessage });
+    unit.tabMessages[77] = { scrollLeft: 10, scrollTop: 20 };
+    unit.setScrollPos(77);
+    unit.tabMessages[77] = { scrollLeft: 0, scrollTop: 500 };
+    delivery.resolve();
+    await setImmediate();
+    expect(unit.tabMessages[77]).toEqual({ scrollLeft: 0, scrollTop: 500 });
   });
 
   it("does nothing when there is no stored message for the tab", () => {

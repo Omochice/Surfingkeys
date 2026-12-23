@@ -185,12 +185,26 @@ export function createTabs(deps: TabsDeps): TabsUnit {
   function setScrollPos_bg(tabId: number) {
     const message = tabMessages[tabId];
     if (message) {
-      sendTabMessage(tabId, 0, {
-        subject: "setScrollPos",
-        scrollLeft: message.scrollLeft,
-        scrollTop: message.scrollTop,
-      });
-      delete tabMessages[tabId];
+      chrome.tabs
+        .sendMessage(
+          tabId,
+          {
+            subject: "setScrollPos",
+            scrollLeft: message.scrollLeft,
+            scrollTop: message.scrollTop,
+          },
+          { frameId: 0 },
+        )
+        .then(
+          () => {
+            if (tabMessages[tabId] === message) {
+              delete tabMessages[tabId];
+            }
+          },
+          () => {
+            // Forgetting the position here would open a page that is still loading at its top.
+          },
+        );
     }
   }
 
