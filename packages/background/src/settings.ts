@@ -2,10 +2,11 @@ import { Result } from "@praha/byethrow";
 import { chromeRuntimeError } from "@sk/common/result";
 import * as v from "valibot";
 
+import type { BrowserAdapter } from "./browserAdapter";
 import { LOG } from "./log";
+import type { MessageHandler } from "./messageHandler";
 import { request } from "./request";
 import { saveSession } from "./session";
-import type { BackgroundConf, BrowserAdapter, MessageHandler } from "./start";
 
 // Settings fields read from storage are validated before use; storage is a
 // trust boundary, so each consumed field is narrowed from `unknown`.
@@ -111,6 +112,15 @@ export async function save(
     await storage.set(toSave);
   }
 }
+
+/** The fixed-shape subset of settings the background keeps in memory. */
+export type BackgroundConf = {
+  focusAfterClosed?: string;
+  tabsMRUOrder?: boolean;
+  newTabPosition?: string;
+  showTabIndices?: boolean;
+  interceptedErrors?: unknown[];
+};
 
 /** Cross-concern dependencies the settings subsystem takes by injection rather than importing. */
 export type SettingsDeps = {
