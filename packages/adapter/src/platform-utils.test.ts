@@ -62,7 +62,7 @@ describe("reportIssue", () => {
     const html = onFront.mock.lastCall?.[1] ?? "";
     const link = new DOMParser().parseFromString(html, "text/html").querySelector("a");
     expect(link?.getAttribute("href")).toBe(
-      `https://github.com/brookhong/Surfingkeys/issues/new?title=Broken%20%26%20sad&body=%23%23+Error+details%0A%0Asay%20%22hi%22%0A%0ASurfingKeys%3A+0.0.0%0A%0ABrowser%3A+Test%2F1.0%20(X%3B%20Y)%0A%0AURL%3A+${encodeURIComponent(window.location.href)}%0A%0A%23%23+Context%0A%0A%2A%2APlease+replace+this+with+a+description+of+how+you+were+using+SurfingKeys.%2A%2A`,
+      `https://github.com/Omochice/Surfingkeys/issues/new?title=Broken%20%26%20sad&body=%23%23+Error+details%0A%0Asay%20%22hi%22%0A%0ASurfingKeys%3A+0.0.0%0A%0ABrowser%3A+Test%2F1.0%20(X%3B%20Y)%0A%0AURL%3A+${encodeURIComponent(window.location.href)}%0A%0A%23%23+Context%0A%0A%2A%2APlease+replace+this+with+a+description+of+how+you+were+using+SurfingKeys.%2A%2A`,
     );
   });
 });
