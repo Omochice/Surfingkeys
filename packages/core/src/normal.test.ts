@@ -7,7 +7,7 @@ import { markAutoFocus, markNewlyCreated } from "./domFlags";
 import type { EngineEnv } from "./engineEnv";
 import createInsert from "./insert";
 import KeyboardUtils from "./keyboardUtils";
-import { getCurrentMode } from "./mode";
+import { getCurrentMode, initModeHub } from "./mode";
 import createNormal from "./normal";
 import { repeatCount } from "./repeatCount";
 import { getScrollableElements } from "./scrollDetection";
@@ -279,15 +279,6 @@ describe("createNormal scroll — skScrollBy reaches the scrolling element", () 
     normal.scroll("down");
 
     expect(scrollBy).toHaveBeenCalledTimes(2);
-  });
-
-  it("takes the smooth-scroll path when smoothScroll is on", () => {
-    conf.smoothScroll = true;
-    const normal = createNormal(insertStub, env);
-
-    normal.scroll("down");
-
-    expect(scrollTarget().style.scrollBehavior).toBe("auto");
   });
 });
 
@@ -1322,6 +1313,102 @@ describe("createNormal startLurk state return values", () => {
   });
 });
 
+describe("createNormal keys on a lurking or disabled page", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setup() {
+    const notify = vi.fn();
+    const request = vi.fn(() => new Promise<never>(() => {}));
+    const pageEnv = { ...env, notify, request };
+    initModeHub(pageEnv);
+    const normal = createNormal(insertStub, pageEnv);
+    const code = vi.fn();
+    normal.mappings.add("z", { code });
+    normal.enter();
+    const iconStatuses = () =>
+      notify.mock.calls
+        .filter(([action]) => action === "setSurfingkeysIcon")
+        .map(([, args]) => args.status);
+    return { normal, code, request, iconStatuses };
+  }
+
+  function pressKey(sk_keyName: string): Event {
+    const event = new Event("keydown", { bubbles: true, cancelable: true });
+    event.sk_keyName = sk_keyName;
+    document.body.dispatchEvent(event);
+    return event;
+  }
+
+  it("leaves a key mapped in Normal to a lurking page", () => {
+    const { normal, code } = setup();
+    normal.startLurk();
+
+    const event = pressKey("z");
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(code).not.toHaveBeenCalled();
+    expect(getCurrentMode()?.name).toBe("Lurk");
+  });
+
+  it("wakes a lurking page for one second on p", () => {
+    const { normal, code, iconStatuses } = setup();
+    normal.startLurk();
+
+    expect(pressKey("p").defaultPrevented).toBe(true);
+    pressKey("z");
+    expect(code).toHaveBeenCalledOnce();
+
+    vi.advanceTimersByTime(999);
+    expect(getCurrentMode()?.name).toBe("Normal");
+    vi.advanceTimersByTime(1);
+    expect(getCurrentMode()?.name).toBe("Lurk");
+    expect(iconStatuses()).toEqual(["enabled", "lurking"]);
+  });
+
+  it("wakes a lurking page on <Alt-i> until <Esc>", () => {
+    const { normal, iconStatuses } = setup();
+    normal.startLurk();
+
+    pressKey(KeyboardUtils.encodeKeystroke("<Alt-i>"));
+    vi.advanceTimersByTime(60_000);
+    expect(getCurrentMode()?.name).toBe("Normal");
+    expect(iconStatuses()).toEqual(["enabled"]);
+
+    pressKey(KeyboardUtils.encodeKeystroke("<Esc>"));
+    expect(getCurrentMode()?.name).toBe("Lurk");
+    expect(iconStatuses()).toEqual(["enabled", "lurking"]);
+  });
+
+  it("leaves a mapped key to a disabled page until it is enabled again", () => {
+    const { normal, code } = setup();
+
+    normal.disable();
+    const whileDisabled = pressKey("z");
+    expect(whileDisabled.defaultPrevented).toBe(false);
+    expect(code).not.toHaveBeenCalled();
+
+    normal.enable();
+    pressKey("z");
+    expect(code).toHaveBeenCalledOnce();
+  });
+
+  it("asks to toggle the blocklist on <Alt-s> on a disabled page", () => {
+    const { normal, request } = setup();
+    normal.disable();
+
+    const event = pressKey(KeyboardUtils.encodeKeystroke("<Alt-s>"));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(request).toHaveBeenCalledExactlyOnceWith("toggleBlocklist", expect.anything());
+  });
+});
+
 describe("createNormal disable and enable", () => {
   it("disable dispatches observer turnOff event", () => {
     const events: CustomEvent[] = [];
@@ -1622,13 +1709,41 @@ describe("createNormal smoothScrollBy — requestAnimationFrame path", () => {
     expect(document.documentElement.style.scrollBehavior).toBe("auto");
   });
 
-  it("schedules a requestAnimationFrame step when smooth scrolling begins", () => {
-    // Running every pending frame would never finish, because each step requests another one until a keyup.
+  function releaseKey(normal: ReturnType<typeof createNormal>): void {
+    normal.eventListeners["keyup"]!(new Event("keyup"));
+  }
+
+  it.each([
+    ["down", 0, conf.scrollStepSize],
+    ["up", 200, 200 - conf.scrollStepSize],
+    ["down", 2000 - window.innerHeight - 10, 2000 - window.innerHeight],
+  ])("a single press of %s at %i ends at %i", (type, from, to) => {
+    const page = document.documentElement;
+    page.scrollTop = from;
+    const normal = createNormal(insertStub, env);
+
+    normal.scroll(type);
+    releaseKey(normal);
+    vi.advanceTimersByTime(1000);
+
+    expect(page.scrollTop).toBe(to);
+    expect(page.style.scrollBehavior).toBe("");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps scrolling while the key is held and stops once it is released", () => {
+    const page = document.documentElement;
     const normal = createNormal(insertStub, env);
 
     normal.scroll("down");
+    vi.advanceTimersByTime(1000);
+    const held = page.scrollTop;
+    releaseKey(normal);
+    vi.advanceTimersByTime(1000);
 
-    expect(document.documentElement.style.scrollBehavior).toBe("auto");
+    expect(held).toBeGreaterThan(2 * conf.scrollStepSize);
+    expect(page.scrollTop - held).toBeLessThanOrEqual(conf.scrollStepSize);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -2197,29 +2312,6 @@ describe("createNormal once", () => {
 });
 
 describe("createNormal disable — disabled mode keydown branches", () => {
-  it("disabled mode sets sk_suppressed for any key", () => {
-    const normal = createNormal(insertStub, env);
-    normal.disable();
-
-    const disabled = getCurrentMode();
-    if (disabled == null) throw new Error("no current mode after disable");
-
-    const handler = disabled.eventListeners["keydown"];
-    if (handler == null) throw new Error("disabled mode has no keydown handler");
-
-    const event = new Event("keydown") as Event & {
-      sk_keyName?: string;
-      sk_suppressed?: boolean;
-      sk_stopPropagation?: boolean;
-    };
-    event.sk_keyName = "a";
-    handler(event);
-
-    expect(event.sk_suppressed).toBe(true);
-
-    normal.enable();
-  });
-
   it("stays disabled after <Alt-s> until enabled", () => {
     const normal = createNormal(insertStub, env);
     normal.enter();

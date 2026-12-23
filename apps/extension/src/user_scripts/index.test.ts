@@ -1,3 +1,4 @@
+import { flush } from "@sk/test-support/helpers";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import createUserScript from "./index";
@@ -681,6 +682,93 @@ describe("surfingkeys:user — onHintClicked", () => {
     expect(onHintKey).toHaveBeenCalledWith(element, true);
 
     element.remove();
+  });
+});
+
+describe("surfingkeys:user — onHintCreated", () => {
+  it("resolves the promise of Hints.create with the number of hints", async () => {
+    const found = capturedApi.Hints.create("a", vi.fn());
+
+    fireUser(["onHintCreated", 3]);
+
+    expect(await found).toBe(3);
+  });
+});
+
+/** Fires a surfingkeys:user event and collects what the snippet's side answers to the front. */
+async function answersTo(detail: unknown[]): Promise<unknown[]> {
+  const answers: unknown[] = [];
+  const collect = (e: Event) => answers.push((e as CustomEvent).detail);
+  document.addEventListener("surfingkeys:front", collect);
+  onTestFinished(() => document.removeEventListener("surfingkeys:front", collect));
+  fireUser(detail);
+  await flush();
+  return answers;
+}
+
+describe("surfingkeys:user — getSearchSuggestions", () => {
+  function requestSuggestions(suggestionUrl: string) {
+    const message = { url: suggestionUrl, callbackId: "cb", response: "a,b", request: "query" };
+    return answersTo(["getSearchSuggestions", message]);
+  }
+
+  it.each([
+    ["returns", (response: string, request: string) => [request, ...response.split(",")]],
+    ["resolves to", async (response: string, request: string) => [request, ...response.split(",")]],
+  ])("answers with the list parseSuggestion %s", async (kind, parseSuggestion) => {
+    const suggestionUrl = `https://suggest.test/${kind}`;
+    capturedApi.addSearchAlias("p", "https://p.test/", { suggestionUrl, parseSuggestion });
+
+    expect(await requestSuggestions(suggestionUrl)).toEqual([["cb", ["query", "a", "b"]]]);
+  });
+
+  it("answers with an empty list when parseSuggestion throws", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => consoleSpy.mockRestore());
+    const suggestionUrl = "https://suggest.test/throws";
+    const cause = new Error("bad parser");
+    const parseSuggestion = () => {
+      throw cause;
+    };
+    capturedApi.addSearchAlias("t", "https://t.test/", { suggestionUrl, parseSuggestion });
+
+    expect(await requestSuggestions(suggestionUrl)).toEqual([["cb", []]]);
+    expect(consoleSpy).toHaveBeenCalledWith(expect.any(String), cause);
+  });
+});
+
+describe("surfingkeys:user — performInlineQuery", () => {
+  function stubResponse(response: unknown) {
+    const sendMessage = vi
+      .spyOn(chrome.runtime, "sendMessage")
+      .mockImplementation(((_message: unknown, respond: (r: unknown) => void) =>
+        respond(response)) as any);
+    onTestFinished(() => sendMessage.mockRestore());
+    return sendMessage;
+  }
+  const headers = { "x-key": "1" };
+  const parseResult = (res: any) => `parsed ${res.text}`;
+
+  it.each([
+    ["the query appended to url", "https://dict.test/?q="],
+    ["the URL that url builds", (query: string) => `https://dict.test/?q=${query}`],
+  ])("requests %s and answers with the parsed result", async (_case, url) => {
+    const sendMessage = stubResponse({ text: "T" });
+    capturedApi.Front.registerInlineQuery({ url, headers, parseResult });
+
+    expect(await answersTo(["performInlineQuery", "word", "cb"])).toEqual([["cb", "parsed T"]]);
+    expect(sendMessage.mock.calls.map(([message]: any[]) => message)).toEqual([
+      expect.objectContaining({ action: "request", url: "https://dict.test/?q=word", headers }),
+    ]);
+  });
+
+  it("answers with the error and the URL when the request fails", async () => {
+    stubResponse({ error: "HTTP 500" });
+    capturedApi.Front.registerInlineQuery({ url: "https://dict.test/", parseResult });
+
+    expect(await answersTo(["performInlineQuery", "word", "cb"])).toEqual([
+      ["cb", "HTTP 500 on https://dict.test/word"],
+    ]);
   });
 });
 

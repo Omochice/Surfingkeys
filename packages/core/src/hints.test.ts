@@ -5,7 +5,7 @@ import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import { dispatchSKEvent } from "./events";
 import createHints from "./hints";
-import { getCurrentMode, initModeHub, releaseBufferedKeyEvents } from "./mode";
+import { getCurrentMode, initModeHub, ModeHandle, releaseBufferedKeyEvents } from "./mode";
 import { initSKFunctionListener } from "./utils";
 
 function makeInsert() {
@@ -278,8 +278,8 @@ function makeEngineEnv(): EngineEnv {
 }
 
 // jsdom lays nothing out, so the target carries the geometry filterInvisibleElements reads.
-function makeHintTarget(): HTMLElement {
-  const element = document.createElement("a");
+function makeHintTarget(tag = "a"): HTMLElement {
+  const element = document.createElement(tag);
   document.body.append(element);
   Object.defineProperty(element, "offsetWidth", { value: 50, configurable: true });
   Object.defineProperty(element, "offsetHeight", { value: 20, configurable: true });
@@ -287,29 +287,41 @@ function makeHintTarget(): HTMLElement {
   return element;
 }
 
-function pressKey(key: string): { sk_stopPropagation?: boolean } {
-  const event = new Event("keydown") as Event & {
-    sk_keyName?: string;
-    sk_stopPropagation?: boolean;
-  };
-  event.sk_keyName = key;
-  window.dispatchEvent(event);
+type KeyPress = Event & {
+  sk_keyName?: string;
+  sk_stopPropagation?: boolean;
+  keyCode?: number;
+  shiftKey?: boolean;
+};
+
+function pressKey(
+  key: string,
+  init: { keyCode?: number; shiftKey?: boolean } = {},
+  target: EventTarget = window,
+): KeyPress {
+  const event: KeyPress = new Event("keydown", { bubbles: true, cancelable: true });
+  Object.assign(event, init, { sk_keyName: key });
+  target.dispatchEvent(event);
   return event;
+}
+
+// Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
+function stubMouseEventView(): void {
+  const NativeMouseEvent = MouseEvent;
+  vi.stubGlobal(
+    "MouseEvent",
+    class extends NativeMouseEvent {
+      constructor(type: string, { view: _view, ...init }: MouseEventInit) {
+        super(type, init);
+      }
+    },
+  );
 }
 
 describe("createHints — mouse events on the picked element", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    // Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
-    const NativeMouseEvent = MouseEvent;
-    vi.stubGlobal(
-      "MouseEvent",
-      class extends NativeMouseEvent {
-        constructor(type: string, { view: _view, ...init }: MouseEventInit) {
-          super(type, init);
-        }
-      },
-    );
+    stubMouseEventView();
     initModeHub(makeEngineEnv());
     releaseBufferedKeyEvents();
   });
@@ -470,7 +482,7 @@ describe("createHints — mouse events on the picked element", () => {
     const hints = createHints(makeInsert(), normal, makeClipboard());
     hints.setCharacters("as");
     const clicks: { shiftKey: boolean; ctrlKey: boolean }[] = [];
-    const targets = Array.from({ length: 5 }, makeHintTarget);
+    const targets = Array.from({ length: 5 }, () => makeHintTarget());
     for (const target of targets) {
       target.addEventListener("click", ({ shiftKey, ctrlKey }) =>
         clicks.push({ shiftKey, ctrlKey }),
@@ -488,7 +500,7 @@ describe("createHints — mouse events on the picked element", () => {
     { typed: "a capital first character", keys: ["A", "s"] },
     { typed: "a capital last character", keys: ["a", "S"] },
   ])("holds Shift for a label with $typed", async ({ keys }) => {
-    const clicks = await clickWithLabel(() => keys.forEach(pressKey));
+    const clicks = await clickWithLabel(() => keys.forEach((key) => pressKey(key)));
 
     expect(clicks).toEqual([{ shiftKey: true, ctrlKey: false }]);
   });
@@ -550,10 +562,361 @@ describe("createHints — mouse events on the picked element", () => {
     });
     conf.hintShiftNonActive = true;
 
-    const clicks = await clickWithLabel(() => ["S", "a"].forEach(pressKey));
+    const clicks = await clickWithLabel(() => ["S", "a"].forEach((key) => pressKey(key)));
 
     expect(clicks).toEqual([{ shiftKey: false, ctrlKey: true }]);
   });
+});
+
+// A double that entered no mode would hide a hints teardown that takes insert mode down with it.
+function makeModalInsert() {
+  const mode = new ModeHandle("Insert");
+  return { enter: vi.fn((_element: HTMLElement) => void mode.enter()), exit: vi.fn() };
+}
+
+function hintHosts(): NodeListOf<Element> {
+  return document.querySelectorAll(".surfingkeys_hints_host");
+}
+
+function leaveHintsPage(): void {
+  for (let mode = getCurrentMode(); mode != null; mode = getCurrentMode()) {
+    mode.exit();
+  }
+  hintHosts().forEach((host) => host.remove());
+  document.body.replaceChildren();
+}
+
+// toEqual would accept any other element with the same markup, so elements are compared by index.
+function indicesIn(targets: Element[], elements: (EventTarget | null)[]): number[] {
+  return elements.map((element) => targets.findIndex((target) => target === element));
+}
+
+type Click = { target: EventTarget | null; modifiers: boolean[] };
+
+function recordClicks(): Click[] {
+  const clicks: Click[] = [];
+  document.body.addEventListener("click", record);
+  onTestFinished(() => document.body.removeEventListener("click", record));
+  function record(event: MouseEvent): void {
+    event.preventDefault();
+    clicks.push({
+      target: event.target,
+      modifiers: [event.ctrlKey, event.metaKey, event.shiftKey],
+    });
+  }
+  return clicks;
+}
+
+describe("createHints — picking a target by its label", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubMouseEventView();
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    leaveHintsPage();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function makeLabelledHints(insert = makeInsert()) {
+    const hints = createHints(insert, makeNormal(), makeClipboard());
+    hints.setCharacters("asdf");
+    return hints;
+  }
+
+  function makeTargets(count: number): HTMLElement[] {
+    return Array.from({ length: count }, () => makeHintTarget());
+  }
+
+  it("takes the hints down at once and clicks only the labelled link after the flash", async () => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(2);
+    const clicks = recordClicks();
+    await hints.create(targets, hints.dispatchMouseClick);
+
+    pressKey("s");
+    expect(hintHosts()).toHaveLength(0);
+    expect(getCurrentMode()).toBeUndefined();
+    expect(clicks).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(
+      indicesIn(
+        targets,
+        clicks.map(({ target }) => target),
+      ),
+    ).toEqual([1]);
+  });
+
+  it.each([
+    { platform: "Linux x86_64", key: "s", attrs: {}, held: [false, false, false] },
+    { platform: "Linux x86_64", key: "S", attrs: {}, held: [false, false, true] },
+    {
+      platform: "Linux x86_64",
+      key: "s",
+      attrs: { tabbed: true, active: false },
+      held: [true, false, false],
+    },
+    {
+      platform: "Linux x86_64",
+      key: "s",
+      attrs: { tabbed: true, active: true },
+      held: [true, false, true],
+    },
+    {
+      platform: "MacIntel",
+      key: "s",
+      attrs: { tabbed: true, active: false },
+      held: [false, true, false],
+    },
+    {
+      platform: "MacIntel",
+      key: "s",
+      attrs: { tabbed: true, active: true },
+      held: [false, true, true],
+    },
+  ])(
+    "clicks with [ctrl, meta, shift] = $held for $key with $attrs on $platform",
+    async ({ platform, key, attrs, held }) => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+      const hints = makeLabelledHints();
+      const clicks = recordClicks();
+      await hints.create(makeTargets(2), hints.dispatchMouseClick, attrs);
+
+      pressKey(key);
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(clicks.map(({ modifiers }) => modifiers)).toEqual([held]);
+    },
+  );
+
+  it("forgets the shift of a capital label once the hints are gone", async () => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(2);
+    const clicks = recordClicks();
+
+    for (const key of ["S", "s"]) {
+      await hints.create(targets, hints.dispatchMouseClick);
+      pressKey(key);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+
+    expect(clicks.map(({ modifiers }) => modifiers)).toEqual([
+      [false, false, true],
+      [false, false, false],
+    ]);
+  });
+
+  it("focuses a labelled input and leaves it in insert mode", async () => {
+    const insert = makeModalInsert();
+    const hints = makeLabelledHints(insert);
+    const input = makeHintTarget("input");
+    await hints.create([makeHintTarget(), input], hints.dispatchMouseClick);
+
+    pressKey("s");
+
+    expect(document.activeElement).toBe(input);
+    expect(insert.enter).toHaveBeenCalledExactlyOnceWith(input);
+    expect(getCurrentMode()?.name).toBe("Insert");
+  });
+
+  it("stays in hints mode to pick one target after another with multipleHits", async () => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(3);
+    const picked: Element[] = [];
+    await hints.create(targets, (element: Element) => picked.push(element), {
+      multipleHits: true,
+    });
+
+    pressKey("a");
+    pressKey("s");
+
+    expect(indicesIn(targets, picked)).toEqual([0, 1]);
+    expect(getCurrentMode()?.name).toBe("Hints");
+  });
+
+  it.each([
+    { typed: "a then s", keys: [["a"], ["s"]], index: 4 },
+    { typed: "a, Backspace, then s", keys: [["a"], ["", 8], ["s"]], index: 0 },
+  ] as const)("picks target $index of five by typing $typed", async ({ keys, index }) => {
+    const hints = makeLabelledHints();
+    const targets = makeTargets(5);
+    const picked: Element[] = [];
+    await hints.create(targets, (element: Element) => picked.push(element));
+
+    for (const [key, keyCode] of keys) {
+      expect(picked).toEqual([]);
+      pressKey(key, keyCode == null ? {} : { keyCode });
+    }
+
+    expect(indicesIn(targets, picked)).toEqual([index]);
+    expect(getCurrentMode()).toBeUndefined();
+  });
+
+  it("picks the only target without a key press", async () => {
+    const hints = makeLabelledHints();
+    const target = makeHintTarget();
+    const picked: Element[] = [];
+
+    await hints.create([target], (element: Element) => picked.push(element));
+
+    expect(indicesIn([target], picked)).toEqual([0]);
+    expect(getCurrentMode()).toBeUndefined();
+  });
+
+  it("narrows numeric hints by the typed text until one target is left", async () => {
+    const hints = makeLabelledHints();
+    hints.setNumeric();
+    const targets = ["alpha", "beta", "bravo"].map((innerText) =>
+      Object.assign(makeHintTarget(), { innerText }),
+    );
+    const picked: Element[] = [];
+    await hints.create(targets, (element: Element) => picked.push(element));
+
+    pressKey("b");
+    expect(picked).toEqual([]);
+
+    pressKey("e");
+    expect(indicesIn(targets, picked)).toEqual([1]);
+    expect(getCurrentMode()).toBeUndefined();
+  });
+});
+
+describe("createHints — createInputLayer()", () => {
+  beforeEach(() => {
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(leaveHintsPage);
+
+  function showInputLayer(count: number) {
+    const insert = makeModalInsert();
+    const inputs = Array.from({ length: count }, () => makeHintTarget("input"));
+    createHints(insert, makeNormal(), makeClipboard()).createInputLayer();
+    return { insert, inputs };
+  }
+
+  it("cycles the focus through the inputs with Tab and Shift-Tab", () => {
+    const { insert, inputs } = showInputLayer(3);
+    const focused = [document.activeElement];
+
+    for (const shiftKey of [false, false, false, true]) {
+      const event = pressKey("<Tab>", { keyCode: 9, shiftKey }, document.activeElement ?? window);
+      expect(event.defaultPrevented).toBe(true);
+      focused.push(document.activeElement);
+    }
+
+    expect(indicesIn(inputs, focused)).toEqual([0, 1, 2, 0, 2]);
+    expect(insert.enter).not.toHaveBeenCalled();
+  });
+
+  it("enters insert mode on a typed character and lets the focused input receive it", () => {
+    const { insert, inputs } = showInputLayer(2);
+    pressKey("<Tab>", { keyCode: 9 });
+    const received = vi.fn();
+    inputs[1]?.addEventListener("keydown", received);
+
+    const event = pressKey("x", { keyCode: 88 }, document.activeElement ?? window);
+
+    expect(received).toHaveBeenCalledOnce();
+    expect(event.defaultPrevented).toBe(false);
+    expect(
+      indicesIn(
+        inputs,
+        insert.enter.mock.calls.map(([element]) => element),
+      ),
+    ).toEqual([1]);
+    expect(getCurrentMode()?.name).toBe("Insert");
+    expect(hintHosts()).toHaveLength(0);
+  });
+
+  it("goes straight to insert mode in the only input", () => {
+    const { insert, inputs } = showInputLayer(1);
+
+    expect(document.activeElement).toBe(inputs[0]);
+    expect(insert.enter).toHaveBeenCalledExactlyOnceWith(inputs[0]);
+    expect(getCurrentMode()?.name).toBe("Insert");
+  });
+});
+
+describe("createHints — previousPage() and nextPage()", () => {
+  const { pageUrlRegex } = conf;
+  const { href } = window.location;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubMouseEventView();
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+    // jsdom has no hit testing, and a null hit leaves every link counted as uncovered.
+    Object.defineProperty(document, "elementFromPoint", { value: () => null, configurable: true });
+    history.replaceState(null, "", "#p5");
+  });
+
+  afterEach(() => {
+    leaveHintsPage();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, "elementFromPoint");
+    history.replaceState(null, "", href);
+    conf.pageUrlRegex = pageUrlRegex;
+  });
+
+  function makePageLink(text: string): HTMLElement {
+    const link = makeHintTarget();
+    link.textContent = text;
+    link.setAttribute("href", `/${text}`);
+    link.style.cursor = "pointer";
+    return link;
+  }
+
+  it.each([
+    { direction: "previousPage", index: 0 },
+    { direction: "nextPage", index: 2 },
+  ] as const)("$direction() clicks the link that names it", async ({ direction, index }) => {
+    conf.pageUrlRegex = [/(.*#p)(\d+)(.*)/];
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const links = ["previous", "archive", "next"].map(makePageLink);
+    const clicks = recordClicks();
+
+    expect(hints[direction]()).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(
+      indicesIn(
+        links,
+        clicks.map(({ target }) => target),
+      ),
+    ).toEqual([index]);
+    expect(window.location.hash).toBe("#p5");
+  });
+
+  it("counts the page number in the URL when no link matches", () => {
+    conf.pageUrlRegex = [/(.*#p)(\d+)(.*)/];
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+
+    expect(hints.nextPage()).toBe(true);
+    expect(window.location.hash).toBe("#p6");
+
+    expect(hints.previousPage()).toBe(true);
+    expect(window.location.hash).toBe("#p5");
+  });
+
+  it.each(["previousPage", "nextPage"] as const)(
+    "%s() reports failure and stays put without a link or a URL pattern",
+    (direction) => {
+      conf.pageUrlRegex = [];
+      const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+
+      expect(hints[direction]()).toBe(false);
+      expect(window.location.hash).toBe("#p5");
+    },
+  );
 });
 
 describe("createHints — events targeting an element in an open shadow root", () => {
@@ -666,10 +1029,6 @@ describe("createHints — scroll keys while hints are shown", () => {
     const found = await hints.create([makeHintTarget(), makeHintTarget()], () => {});
     expect(found).toBe(2);
     expect(getCurrentMode()?.name).toBe("Hints");
-  }
-
-  function hintHosts(): NodeListOf<Element> {
-    return document.querySelectorAll(".surfingkeys_hints_host");
   }
 
   it("takes the hints off the document and leaves hints mode on Esc", async () => {

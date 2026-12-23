@@ -40,14 +40,44 @@ describe("tabOpenLink", () => {
     expect(openLinkUrls).toEqual(["https://x.com", "https://y.com"]);
   });
 
-  it("prompts with a showDialog when the URL count exceeds simultaneousness", () => {
-    const details = captureFrontEvents(() => {
+  it("opens only the anchors of a NodeList", () => {
+    const sendMessage = vi
+      .spyOn(chrome.runtime, "sendMessage")
+      .mockImplementation((() => {}) as any);
+    const container = document.createElement("div");
+    container.innerHTML =
+      '<a href="https://a.test/"></a><span>text</span><a href="https://b.test/"></a>';
+
+    tabOpenLink(container.childNodes);
+
+    expect(sendMessage.mock.calls.map(([message]: any[]) => message.url)).toEqual([
+      "https://a.test/",
+      "https://b.test/",
+    ]);
+  });
+
+  it("asks before exceeding the limit, then opens the first links and queues the rest", () => {
+    const sendMessage = vi
+      .spyOn(chrome.runtime, "sendMessage")
+      .mockImplementation((() => {}) as any);
+
+    const [dialog] = captureFrontEvents(() => {
       tabOpenLink("https://a\nhttps://b\nhttps://c", 2);
-    });
-    const dialog = details.find((d) => Array.isArray(d) && d[0] === "showDialog") as
-      | unknown[]
-      | undefined;
-    expect(dialog).toBeDefined();
-    expect(dialog![1]).toContain("3 links");
+    }) as [string, string, () => void][];
+
+    expect(dialog).toEqual([
+      "showDialog",
+      expect.stringContaining("3 links"),
+      expect.any(Function),
+    ]);
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    dialog?.[2]();
+
+    expect(sendMessage.mock.calls.map(([message]: any[]) => message)).toEqual([
+      { action: "openLink", tab: { tabbed: true }, url: "https://a", needResponse: false },
+      { action: "openLink", tab: { tabbed: true }, url: "https://b", needResponse: false },
+      { action: "queueURLs", urls: ["https://c"], needResponse: false },
+    ]);
   });
 });

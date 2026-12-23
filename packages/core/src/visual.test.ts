@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import KeyboardUtils from "./keyboardUtils";
+import { getCurrentMode } from "./mode";
 import { mapInMode } from "./utils";
 import createVisual from "./visual";
 
@@ -55,11 +56,21 @@ function enterRange(visual: ReturnType<typeof createVisual>): void {
 
 function captureEvents(target: EventTarget): { detail: unknown }[] {
   const captured: { detail: unknown }[] = [];
-  target.addEventListener("surfingkeys:front", (e) => {
+  const capture = (e: Event): void => {
     captured.push({ detail: (e as CustomEvent).detail });
-  });
+  };
+  target.addEventListener("surfingkeys:front", capture);
+  onTestFinished(() => target.removeEventListener("surfingkeys:front", capture));
   return captured;
 }
+
+afterEach(() => {
+  let leftover = getCurrentMode();
+  while (leftover != null) {
+    leftover.exit();
+    leftover = getCurrentMode();
+  }
+});
 
 describe("createVisual — mode identity", () => {
   it("creates a mode named 'Visual'", () => {
@@ -69,30 +80,7 @@ describe("createVisual — mode identity", () => {
 });
 
 describe("createVisual — mapping registrations", () => {
-  const singleKeys = [
-    "l",
-    "h",
-    "j",
-    "k",
-    "w",
-    "e",
-    "b",
-    ")",
-    "(",
-    "}",
-    "{",
-    "0",
-    "$",
-    "o",
-    "p",
-    "V",
-    "*",
-    "f",
-    "F",
-    ";",
-    ",",
-    "G",
-  ];
+  const singleKeys = ["o", "p", "V", "f", "F", ";", ","];
 
   for (const key of singleKeys) {
     it(`registers the mapping '${key}'`, () => {
@@ -101,13 +89,6 @@ describe("createVisual — mapping registrations", () => {
       expect(node?.meta, `expected mapping for key "${key}"`).toBeDefined();
     });
   }
-
-  it("registers 'gg' as a two-key sequence", () => {
-    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
-    const node = visual.mappings.find("gg");
-    expect(node?.meta).toBeDefined();
-    expect(node?.meta?.annotation).toContain("documentboundary");
-  });
 
   it("registers 'zt', 'zz', 'zb' as two-key sequences", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
@@ -142,11 +123,67 @@ describe("createVisual — motion mappings", () => {
     // jsdom does not implement Selection.modify.
     modify = vi.fn();
     selection.modify = modify;
+    // jsdom leaves document.scrollingElement unset, which G and gg scroll.
+    Object.defineProperty(document, "scrollingElement", {
+      configurable: true,
+      value: document.documentElement,
+    });
   });
 
   afterEach(() => {
+    Reflect.deleteProperty(document, "scrollingElement");
     Reflect.deleteProperty(document.getSelection()!, "modify");
     document.body.replaceChildren();
+  });
+
+  it.each([
+    ["l", "forward", "character"],
+    ["h", "backward", "character"],
+    ["j", "forward", "line"],
+    ["k", "backward", "line"],
+    ["w", "forward", "word"],
+    ["e", "forward", "word"],
+    ["b", "backward", "word"],
+    [")", "forward", "sentence"],
+    ["(", "backward", "sentence"],
+    ["}", "forward", "paragraphboundary"],
+    ["{", "backward", "paragraphboundary"],
+    ["$", "forward", "lineboundary"],
+    ["0", "backward", "lineboundary"],
+    ["G", "forward", "documentboundary"],
+    ["gg", "backward", "documentboundary"],
+  ])("%s moves the caret %s by one %s", (keys, direction, unit) => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.enter();
+
+    for (const key of keys) {
+      fireEvent(visual, "keydown", { sk_keyName: key });
+    }
+
+    expect(modify.mock.calls[0]).toEqual(["move", direction, unit]);
+  });
+
+  it("extends the selection in Range", () => {
+    modify.mockImplementation(() => document.getSelection()!.extend(document.body.firstChild!, 5));
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.enter();
+    visual.toggle();
+
+    fireEvent(visual, "keydown", { sk_keyName: "l" });
+
+    expect(modify.mock.calls).toEqual([["extend", "forward", "character"]]);
+  });
+
+  it("moves by a word when the mapped unit leaves the caret where it was", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.enter();
+
+    fireEvent(visual, "keydown", { sk_keyName: "l" });
+
+    expect(modify.mock.calls).toEqual([
+      ["move", "forward", "character"],
+      ["move", "forward", "word"],
+    ]);
   });
 
   it("moves by the mapped unit once a count above the repeat threshold is confirmed", () => {
@@ -499,6 +536,71 @@ describe("createVisual — visualEnter() while already in visual mode", () => {
   });
 });
 
+describe("createVisual — searching a page with several matches", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+    document.body.textContent = "cat dog cat cow cat";
+  });
+
+  afterEach(() => {
+    restoreLayout();
+    document.body.replaceChildren();
+  });
+
+  function position(captured: { detail: unknown }[]): [unknown, number] {
+    return [statusTexts(captured).findLast(Boolean), document.getSelection()!.focusOffset];
+  }
+
+  it("steps forward through every match and wraps to the first", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    const captured = captureEvents(document);
+
+    visual.visualEnter("cat");
+    const visited = [position(captured)];
+    for (let i = 0; i < 3; i++) {
+      visual.next();
+      visited.push(position(captured));
+    }
+
+    expect(visited).toEqual([
+      ["1 / 3", 0],
+      ["2 / 3", 8],
+      ["3 / 3", 16],
+      ["1 / 3", 0],
+    ]);
+  });
+
+  it("steps backward from the first match to the last", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    const captured = captureEvents(document);
+    visual.visualEnter("cat");
+
+    visual.next(true);
+    const wrapped = position(captured);
+    visual.next(true);
+
+    expect([wrapped, position(captured)]).toEqual([
+      ["3 / 3", 16],
+      ["2 / 3", 8],
+    ]);
+  });
+
+  it("* searches for the word under the caret without moving the caret", () => {
+    const notify = vi.fn();
+    const visual = createVisual(makeClipboard(), makeHints(), { ...makeEnv(), notify });
+    const captured = captureEvents(document);
+    document.getSelection()!.setPosition(document.body.firstChild, 5);
+    visual.enter();
+
+    fireEvent(visual, "keydown", { sk_keyName: "*" });
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith("updateInputHistory", { find: "dog" });
+    expect(position(captured)).toEqual(["1 / 1", 5]);
+  });
+});
+
 describe("createVisual — next() repeats an invalid regex query", () => {
   let savedLastQuery: string;
   let restoreLayout: () => void;
@@ -653,22 +755,46 @@ describe("createVisual — keydown: 'f' sets seekDirection=1 and updates statusL
   });
 });
 
-describe("createVisual — keydown: <Esc> when state <= 1 calls visualClear and exit", () => {
+describe("createVisual — <Esc>", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+    // The cursor is drawn only over an element with a height.
+    Object.defineProperty(document.body, "offsetHeight", { configurable: true, value: 100 });
+  });
+
   afterEach(() => {
+    Reflect.deleteProperty(document.body, "offsetHeight");
+    restoreLayout();
     document.body.replaceChildren();
   });
 
-  it("<Esc> in state=1 calls visualClear", () => {
+  function drawnParts(): number[] {
+    return [".surfingkeys_match_mark", ".surfingkeys_cursor"].map(
+      (selector) => document.querySelectorAll(selector).length,
+    );
+  }
+
+  it("goes from Range to Caret, then leaves the mode and erases its marks and cursor", () => {
+    document.body.textContent = "cat dog";
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
-    visual.onEnter!(); // state=1
-    const clearSpy = vi.spyOn(visual, "visualClear");
+    const pressEsc = (): Event =>
+      fireEvent(visual, "keydown", { sk_keyName: KeyboardUtils.encodeKeystroke("<Esc>") });
+    const selection = document.getSelection()!;
+    visual.visualEnter("dog");
+    visual.toggle();
+    selection.extend(document.body.firstChild!, 7);
 
-    const escKey = KeyboardUtils.encodeKeystroke("<Esc>");
-    fireEvent(visual, "keydown", { sk_keyName: escKey });
+    pressEsc();
+    expect(getCurrentMode()?.name).toBe("Visual");
+    expect(visual.statusLine).toBe("Visual - Caret");
+    expect([selection.type, selection.focusOffset]).toEqual(["Caret", 4]);
+    expect(drawnParts()).toEqual([1, 1]);
 
-    // visualClear is called at least once: directly by the <Esc> branch (state <= 1),
-    // and again via onExit when exit() is called. Both are observable effects.
-    expect(clearSpy).toHaveBeenCalled();
+    pressEsc();
+    expect(getCurrentMode()).toBeUndefined();
+    expect(drawnParts()).toEqual([0, 0]);
   });
 });
 
@@ -812,9 +938,9 @@ describe("createVisual — 'y' mapping", () => {
   function typeInCaret(...keys: string[]) {
     document.body.textContent = "hello world";
     const selection = document.getSelection()!;
-    selection.setPosition(document.body.firstChild, 0);
+    selection.setPosition(document.body.firstChild, 6);
     // jsdom does not implement Selection.modify.
-    selection.modify = vi.fn(() => selection.extend(document.body.firstChild!, 5));
+    selection.modify = vi.fn(() => selection.extend(document.body.firstChild!, 11));
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
     visual.onEnter!();
@@ -830,8 +956,10 @@ describe("createVisual — 'y' mapping", () => {
     const { clipboard, modify, statusLines } = typeInCaret("y", "w");
 
     expect(modify).toHaveBeenCalledExactlyOnceWith("extend", "forward", "word");
-    expect(clipboard.write).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(clipboard.write).toHaveBeenCalledExactlyOnceWith("world");
     expect(statusLines).toEqual(["Visual - Caret - yank", "Visual - Caret"]);
+    const { type, focusOffset } = document.getSelection()!;
+    expect([type, focusOffset]).toEqual(["Caret", 6]);
   });
 
   it("is no longer pending once a click changed the state", () => {
@@ -888,7 +1016,7 @@ describe("createVisual — 'o' mapping swaps anchor and focus", () => {
     document.body.replaceChildren();
   });
 
-  it("after 'o', the anchor and focus positions are swapped", () => {
+  it("after 'o', the anchor and focus position are swapped", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
 
     const p = document.createElement("p");

@@ -4,6 +4,7 @@ import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import createInsert, { deleteNextWord, nextNonWord } from "./insert";
 import KeyboardUtils from "./keyboardUtils";
+import { getCurrentMode, initModeHub } from "./mode";
 
 // insert only reaches the seam via getExtensionURL (for the emoji data); the rest are inert stubs.
 const makeEnv = (): EngineEnv => ({
@@ -14,6 +15,14 @@ const makeEnv = (): EngineEnv => ({
   getExtensionURL: (path: string) => path,
   log: () => {},
   surfingkeys: undefined,
+});
+
+afterEach(() => {
+  let leftover = getCurrentMode();
+  while (leftover != null) {
+    leftover.exit();
+    leftover = getCurrentMode();
+  }
 });
 
 describe("nextNonWord", () => {
@@ -816,6 +825,78 @@ describe("createInsert keydown event listener", () => {
         expect(execCommand.mock.calls).toEqual([["insertText", false, ","]]);
         expect(seen).toEqual([","]);
         expect(document.body.textContent).toBe("page");
+      });
+    });
+
+    function select(target: HTMLElement, start: number, end: number): void {
+      if (target instanceof HTMLInputElement) {
+        target.setSelectionRange(start, end);
+      } else {
+        const text = target.firstChild!;
+        document.getSelection()!.setBaseAndExtent(text, start, text, end);
+      }
+    }
+
+    function splitAtCaret(target: HTMLElement): [string, string] {
+      if (target instanceof HTMLInputElement) {
+        expect(target.selectionEnd).toBe(target.selectionStart);
+        const caret = target.selectionStart!;
+        return [target.value.slice(0, caret), target.value.slice(caret)];
+      }
+      const selection = document.getSelection()!;
+      expect(selection.isCollapsed).toBe(true);
+      const before = document.createRange();
+      before.selectNodeContents(target);
+      before.setEnd(selection.focusNode!, selection.focusOffset);
+      const caret = before.toString().length;
+      return [target.textContent.slice(0, caret), target.textContent.slice(caret)];
+    }
+
+    function cancelledKeys(target: HTMLElement, keys: string): boolean[] {
+      initModeHub(makeEnv());
+      insert.enter(target, true);
+      return Array.from(keys, (key) => {
+        const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    }
+
+    describe.each([
+      ["an input", (text: string) => makeInput(text, 0)],
+      [
+        "a contenteditable",
+        (text: string) => {
+          const div = makeEditableDiv();
+          div.textContent = text;
+          return div;
+        },
+      ],
+    ])("in %s", (_, make) => {
+      it.each([
+        ["at the caret", "ab", 1, 1, ["a,", "b"]],
+        ["over the selected text", "abcd", 1, 3, ["a,", "d"]],
+      ])("puts the prefix %s and lets the browser type the last key", (...args) => {
+        const [, text, start, end, expected] = args;
+        const target = make(text);
+        insert.mappings.add(",,", { code: () => {} });
+        select(target, start, end);
+
+        expect(cancelledKeys(target, ",m")).toEqual([true, false]);
+
+        expect(splitAtCaret(target)).toEqual(expected);
+      });
+
+      it("leaves the text alone when the sequence is completed", () => {
+        const target = make("ab");
+        const code = vi.fn();
+        insert.mappings.add(",,", { code });
+        select(target, 1, 1);
+
+        expect(cancelledKeys(target, ",,")).toEqual([true, true]);
+
+        expect(code).toHaveBeenCalledOnce();
+        expect(splitAtCaret(target)).toEqual(["a", "b"]);
       });
     });
   });

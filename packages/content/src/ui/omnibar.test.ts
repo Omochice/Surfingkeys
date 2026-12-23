@@ -773,15 +773,36 @@ function showUntilTestEnds(ui: any, args: Record<string, unknown>): void {
 // exposes `keyCode` as read-only after construction, so we supply it via the
 // constructor init dict and patch `sk_keyName` (the surfingkeys extension field)
 // via Object.defineProperty.
-function fireEnter(omnibar: any) {
+function fireEnter(omnibar: any, modifiers: KeyboardEventInit = {}) {
   const enterEvent = new KeyboardEvent("keydown", {
     bubbles: true,
     keyCode: 13,
     ctrlKey: false,
     shiftKey: false,
+    ...modifiers,
   } as KeyboardEventInit);
   Object.defineProperty(enterEvent, "sk_keyName", { value: "", writable: false });
   omnibar.input.dispatchEvent(enterEvent);
+}
+
+function pressKey(omnibar: any, keyCode: number): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, keyCode });
+  omnibar.input.dispatchEvent(event);
+  return event;
+}
+
+async function typeText(omnibar: any, text: string): Promise<void> {
+  omnibar.input.value = text;
+  omnibar.input.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush();
+}
+
+function promptText(): string | undefined {
+  return document.querySelector("#sk_omnibarSearchArea>span.prompt")?.textContent;
+}
+
+function openedLinks(): unknown[] {
+  return mockNotify.mock.calls.filter((c) => c[0] === "openLink").map((c) => c[1]);
 }
 
 describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request getTabs", () => {
@@ -1538,6 +1559,15 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       expectAllBookmarksListed(omnibar);
     });
 
+    it("lists the bookmarks again on a second comma", async () => {
+      const { omnibar } = await openBookmarks();
+      await pressComma(omnibar);
+
+      await pressComma(omnibar);
+
+      expectAllBookmarksListed(omnibar);
+    });
+
     it("is off again after reopening", async () => {
       const { omnibar, ui } = await openBookmarks();
       await pressComma(omnibar);
@@ -1571,6 +1601,87 @@ describe("OpenBookmarks handler — onInput + onResponse", () => {
       const { omnibar } = await openBookmarks();
 
       expectAllBookmarksListed(omnibar);
+    });
+  });
+
+  describe("folder navigation", () => {
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    async function openBookmarksWithFolder() {
+      const made = makeOmnibar();
+      const topLevel = [
+        { id: "2", title: "Page", url: "https://page.com" },
+        { id: "9", title: "F" },
+      ];
+      const inFolder = [
+        { id: "91", title: "One", url: "https://one.com" },
+        { id: "92", title: "Two", url: "https://two.com" },
+      ];
+      mockRequest.mockImplementation((action: any, args: any) => {
+        if (action === "getBookmarkFolders") return Promise.resolve({ folders: [] });
+        if (action === "getBookmarks") {
+          return Promise.resolve({ bookmarks: args?.parentId === "9" ? inFolder : topLevel });
+        }
+        return new Promise(() => {});
+      });
+      showUntilTestEnds(made.ui, { type: "Bookmarks" });
+      await flush();
+      made.omnibar.focusItem(1);
+      return made;
+    }
+
+    function listed(omnibar: any): unknown[] {
+      return omnibar.results().map((r: any) => r.data.url ?? r.data.folderId);
+    }
+
+    it("enters the focused folder on Enter and leaves it on Backspace", async () => {
+      const { omnibar, front } = await openBookmarksWithFolder();
+
+      fireEnter(omnibar);
+      await flush();
+
+      expect(promptText()).toBe("F➤");
+      expect(listed(omnibar)).toEqual(["https://one.com", "https://two.com"]);
+      expect(front.hidePopup).not.toHaveBeenCalled();
+
+      const backspace = pressKey(omnibar, 8);
+      await flush();
+
+      expect(backspace.defaultPrevented).toBe(true);
+      expect(promptText()).toBe("bookmark➤");
+      expect(listed(omnibar)).toEqual(["https://page.com", "9"]);
+      expect(omnibar.focusedResult()?.data.folderId).toBe("9");
+    });
+
+    it("opens the folder's bookmarks in background tabs on Ctrl-Enter and stays open", async () => {
+      const { omnibar, front } = await openBookmarksWithFolder();
+
+      fireEnter(omnibar, { ctrlKey: true });
+      await flush();
+
+      expect(openedLinks()).toEqual([
+        { tab: { tabbed: true, active: false }, url: "https://one.com" },
+        { tab: { tabbed: true, active: false }, url: "https://two.com" },
+      ]);
+      expect(front.hidePopup).not.toHaveBeenCalled();
+    });
+
+    it("reopens in the folder on the bookmark last opened from it", async () => {
+      const { omnibar, ui } = await openBookmarksWithFolder();
+      fireEnter(omnibar);
+      await flush();
+      omnibar.focusItem(1);
+      fireEnter(omnibar);
+
+      ui.onHide();
+      ui.onShow({ type: "Bookmarks" });
+      await flush();
+
+      expect(promptText()).toBe("F➤");
+      expect(listed(omnibar)).toEqual(["https://one.com", "https://two.com"]);
+      expect(omnibar.focusedResult()?.data.url).toBe("https://two.com");
     });
   });
 
@@ -1653,6 +1764,99 @@ describe("OpenURLs handler — Enter opens a typed URL in the current tab", () =
     const tabbed =
       typeof tab === "object" && tab !== null && "tabbed" in tab ? tab.tabbed : undefined;
     expect(typeof tabbed).toBe("boolean");
+  });
+});
+
+describe("SearchEngine handler — onEnter searches with the engine", () => {
+  beforeEach(() => {
+    mockNotify.mockReset();
+    localStorage.clear();
+  });
+
+  function openWithEngine(args: Record<string, unknown>) {
+    const made = makeOmnibar();
+    made.front.actions["addSearchAlias"]({
+      alias: "g",
+      prompt: "google",
+      url: "https://g.com/?q=",
+      suggestionURL: undefined,
+    });
+    showUntilTestEnds(made.ui, args);
+    return made;
+  }
+
+  it.each([
+    { key: "Enter", modifiers: {}, tab: { tabbed: true, active: true }, timesHidden: 1 },
+    {
+      key: "Ctrl-Enter",
+      modifiers: { ctrlKey: true },
+      tab: { tabbed: true, active: false },
+      timesHidden: 0,
+    },
+    {
+      key: "Shift-Enter",
+      modifiers: { shiftKey: true },
+      tab: { tabbed: false, active: true },
+      timesHidden: 1,
+    },
+  ])("searches for the whole typed text on $key", async ({ modifiers, tab, timesHidden }) => {
+    const { omnibar, front } = openWithEngine({ type: "SearchEngine", extra: "g" });
+    await typeText(omnibar, "c++ & x");
+
+    fireEnter(omnibar, modifiers);
+
+    expect(openedLinks()).toEqual([{ tab, url: "https://g.com/?q=c%2B%2B%20%26%20x" }]);
+    expect(front.hidePopup).toHaveBeenCalledTimes(timesHidden);
+  });
+
+  it("searches for the focused suggestion instead of the typed text", async () => {
+    const { omnibar } = openWithEngine({ type: "SearchEngine", extra: "g" });
+    await typeText(omnibar, "c");
+    omnibar.listWords(["c# primer"]);
+    omnibar.focusItem(0);
+
+    fireEnter(omnibar);
+
+    expect(openedLinks()).toEqual([
+      { tab: { tabbed: true, active: true }, url: "https://g.com/?q=c%23%20primer" },
+    ]);
+  });
+
+  it("opens the focused URL instead of searching for it", async () => {
+    const { omnibar } = openWithEngine({ type: "SearchEngine", extra: "g" });
+    await typeText(omnibar, "example.com");
+    omnibar.focusItem(0);
+
+    fireEnter(omnibar);
+
+    expect(openedLinks()).toEqual([
+      { tab: { tabbed: true, active: true }, url: "http://example.com" },
+    ]);
+  });
+
+  it("takes over the URL omnibar on alias and Space until Backspace on the empty input", async () => {
+    const { omnibar } = openWithEngine({ type: "URLs" });
+    await typeText(omnibar, "g");
+    omnibar.input.setSelectionRange(1, 1);
+
+    const space = pressKey(omnibar, 32);
+
+    expect(space.defaultPrevented).toBe(true);
+    expect(promptText()).toBe("google➤");
+    expect(omnibar.input.value).toBe("");
+
+    await typeText(omnibar, "cat");
+    fireEnter(omnibar);
+
+    expect(openedLinks()).toEqual([
+      { tab: { tabbed: true, active: true }, url: "https://g.com/?q=cat" },
+    ]);
+
+    await typeText(omnibar, "");
+    const backspace = pressKey(omnibar, 8);
+
+    expect(backspace.defaultPrevented).toBe(true);
+    expect(promptText()).toBe("➤");
   });
 });
 
@@ -1778,38 +1982,55 @@ describe("AddBookmark handler — onEnter creates bookmark in focused folder", (
     localStorage.clear();
   });
 
-  it("onEnter calls request createBookmark with the folder from focusedResult", async () => {
-    const { omnibar, ui } = makeOmnibar();
-    conf.focusFirstCandidate = true;
+  afterEach(() => {
+    localStorage.clear();
+  });
 
+  async function openAddBookmark() {
+    const made = makeOmnibar();
     const folders = [
       { id: "10", title: "/Bookmarks Bar/" },
       { id: "20", title: "/Other/" },
     ];
-
-    let createBookmarkArgs: any = null;
+    const created: unknown[] = [];
     mockRequest.mockImplementation((action: any, args: any) => {
       if (action === "getBookmarkFolders") return Promise.resolve({ folders });
       if (action === "getBookmark") return Promise.resolve({ bookmarks: [] });
-      if (action === "createBookmark") {
-        createBookmarkArgs = args;
-        return Promise.resolve({});
-      }
+      if (action === "createBookmark") created.push(structuredClone(args.page));
       return new Promise(() => {});
     });
-
-    ui.onShow({
+    showUntilTestEnds(made.ui, {
       type: "AddBookmark",
       extra: { url: "https://new-page.com", title: "New Page" },
     });
     await flush();
+    return { ...made, created };
+  }
 
-    expect(omnibar.focusedIndex()).toBeGreaterThanOrEqual(0);
+  it("saves the page under its own title in the focused folder", async () => {
+    const { omnibar, front, created } = await openAddBookmark();
+    omnibar.focusItem(1);
 
     fireEnter(omnibar);
 
-    expect(createBookmarkArgs).not.toBeNull();
-    expect(createBookmarkArgs.page.folder).toBeDefined();
+    expect(created).toEqual([
+      { url: "https://new-page.com", title: "New Page", folder: "20", path: [] },
+    ]);
+    expect(front.hidePopup).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["/Other/new/Title", { folder: "20", path: ["new"], title: "Title" }],
+    ["/zzz/Title", { folder: "10", path: ["zzz"], title: "Title" }],
+    ["/Other/new/", { folder: "20", path: ["new"], title: "New Page" }],
+  ])("saves the page to the typed path %s", async (path, expected) => {
+    const { omnibar, created } = await openAddBookmark();
+    await typeText(omnibar, path);
+    expect(omnibar.focusedIndex()).toBe(-1);
+
+    fireEnter(omnibar);
+
+    expect(created).toEqual([{ url: "https://new-page.com", ...expected }]);
   });
 });
 
