@@ -10,6 +10,75 @@ afterEach(() => {
   g.chrome = realChrome;
 });
 
+type Visit = { url: string; minutesAgo: number };
+
+/**
+ * Answers `chrome.history.search` as Chromium does: one item per URL visited before `endTime`,
+ * newest first, each reporting the URL's latest visit overall rather than the one that matched.
+ */
+function historySearchStub(visits: Visit[]) {
+  const now = Date.now();
+  const newestFirst = visits
+    .map(({ url, minutesAgo }) => ({ url, time: now - minutesAgo * 60_000 }))
+    .toSorted((a, b) => b.time - a.time);
+  let calls = 0;
+  return async (query: { endTime?: number; maxResults: number }) => {
+    if (++calls > 50) {
+      throw new Error("history.search called more than 50 times");
+    }
+    const inWindow = newestFirst.filter((visit) => visit.time < (query.endTime ?? Infinity));
+    return [...new Set(inWindow.map((visit) => visit.url))]
+      .slice(0, query.maxResults)
+      .map((url) => ({
+        id: url,
+        url,
+        lastVisitTime: newestFirst.find((visit) => visit.url === url)?.time,
+      }));
+  };
+}
+
+function pages(name: string, count: number, minutesAgo: number): Visit[] {
+  return Array.from({ length: count }, (_, i) => ({
+    url: `https://${name}${i}.test/`,
+    minutesAgo: minutesAgo + i,
+  }));
+}
+
+describe("chromeSpecifics.getLatestHistoryItem", () => {
+  it("ends when no URL matches and one was visited again recently", async () => {
+    g.chrome = {
+      history: {
+        search: historySearchStub([
+          { url: "https://hot.test/", minutesAgo: 1 },
+          ...pages("a", 9, 2),
+          ...pages("b", 9, 12),
+          { url: "https://hot.test/", minutesAgo: 60 },
+        ]),
+      },
+    };
+
+    expect(await chromeSpecifics.getLatestHistoryItem("z", 1)).toEqual([]);
+  });
+
+  it("lists each match once, including matches older than the first batch", async () => {
+    g.chrome = {
+      history: {
+        search: historySearchStub([
+          { url: "https://q.test/", minutesAgo: 1 },
+          ...pages("a", 29, 2),
+          ...pages("b", 5, 40),
+          { url: "https://q-old.test/", minutesAgo: 50 },
+          { url: "https://q.test/", minutesAgo: 60 },
+        ]),
+      },
+    };
+
+    const items = await chromeSpecifics.getLatestHistoryItem("q", 3);
+
+    expect(items.map((item) => item.url)).toEqual(["https://q.test/", "https://q-old.test/"]);
+  });
+});
+
 describe("chromeSpecifics.loadRawSettings", () => {
   it("degrades gracefully when the sync write fails instead of rejecting", async () => {
     // Local is newer than sync, so settings are mirrored back to sync. In MV3 the
