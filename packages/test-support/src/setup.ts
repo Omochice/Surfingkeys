@@ -41,3 +41,22 @@ if (typeof Element.prototype.setHTML !== "function") {
     this.innerHTML = DOMPurify.sanitize(html);
   };
 }
+
+// jsdom has no Element.checkVisibility, so production code calling it would throw under tests.
+// Without layout, the computed styles are all this shim can answer from.
+if (typeof Element.prototype.checkVisibility !== "function") {
+  Element.prototype.checkVisibility = function checkVisibility(
+    this: Element,
+    { visibilityProperty = false }: CheckVisibilityOptions = {},
+  ): boolean {
+    if (visibilityProperty && getComputedStyle(this).visibility !== "visible") {
+      return false;
+    }
+    for (let element: Element | null = this; element != null; element = element.parentElement) {
+      if (getComputedStyle(element).display === "none") {
+        return false;
+      }
+    }
+    return true;
+  };
+}

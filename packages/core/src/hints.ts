@@ -25,6 +25,7 @@ import {
   isEditable,
   isElementClickable,
   isElementDrawn,
+  listElements,
   refreshHints,
   setSanitizedContent,
 } from "./utils";
@@ -99,6 +100,20 @@ function placeHintsHost(host: HTMLElement): void {
     topLayerElement = document.documentElement;
   }
   topLayerElement.appendChild(host);
+}
+
+const CLICKING_MARK = "surfingkeys--hints--clicking";
+
+function takeMarkedElements(): Element[] {
+  const marked = listElements(
+    document.documentElement,
+    NodeFilter.SHOW_ELEMENT,
+    (n): n is Element => n instanceof Element && n.classList.contains(CLICKING_MARK),
+  );
+  marked.forEach((element) => {
+    element.classList.remove(CLICKING_MARK);
+  });
+  return marked;
 }
 
 function createRegionalHints(clipboard: ClipboardLike): RegionalHintsMode {
@@ -364,9 +379,6 @@ div.hint-scrollable {
         }
       } else {
         const key = event.sk_keyName ?? "";
-        if (isCapital(key)) {
-          shiftKey = true;
-        }
         if (key !== "") {
           if (numeric) {
             if (key >= "0" && key <= "9") {
@@ -377,7 +389,7 @@ div.hint-scrollable {
             }
             handleHint(event);
           } else if (characters.toLowerCase().includes(key.toLowerCase())) {
-            prefix = prefix + key.toUpperCase();
+            prefix += key;
             handleHint(event);
           } else {
             if (normal.isScrollKeyInHints(key)) {
@@ -389,6 +401,8 @@ div.hint-scrollable {
           }
         }
       }
+    } else if (normal.isScrollKeyInHints(event.sk_keyName ?? "")) {
+      event.sk_stopPropagation = false;
     }
   });
   mode.addEventListener("keyup", (event) => {
@@ -440,8 +454,8 @@ div.hint-scrollable {
         altKey?: boolean | undefined;
         shiftKey?: boolean | undefined;
         metaKey?: boolean | undefined;
-      } = { shiftKey: shiftKey || active };
-      if (shiftKey && conf.hintShiftNonActive) {
+      } = { shiftKey: hasCapital(prefix) || active };
+      if (hasCapital(prefix) && conf.hintShiftNonActive) {
         tabbed = true;
         mouseEventModifiers.shiftKey = false;
       }
@@ -449,10 +463,12 @@ div.hint-scrollable {
         const modKey = navigator.platform.includes("Mac") ? "metaKey" : "ctrlKey";
         mouseEventModifiers[modKey] = true;
       }
+      // Reading behaviours once the flash is over would click, as hide() has reset them by then.
+      const { mouseEvents } = behaviours;
       flashPressedLink(element, () => {
         {
           self.mouseoutLastElement();
-          dispatchMouseEvent(element, behaviours.mouseEvents, mouseEventModifiers);
+          dispatchMouseEvent(element, mouseEvents, mouseEventModifiers);
           dispatchSKEvent("observer", ["turnOn"]);
           lastMouseTarget = element;
           if (
@@ -470,7 +486,6 @@ div.hint-scrollable {
         }
       });
     }
-    element.classList.remove("surfingkeys--hints--clicking");
   };
 
   const MOUSE_EVENTS = [
@@ -492,18 +507,14 @@ div.hint-scrollable {
   const holder = createElementWithContent("section", "", {
     style: "display: block; opacity: 1;",
   });
-  let shiftKey = false;
   let lastCreateAttrs: { activeInput?: number; [key: string]: unknown } = {};
   // Holds a caller-provided onHintKey typed for its own hint target shape (see create()'s parameter).
   // eslint-disable-next-line typescript/no-explicit-any
   let lastOnHintKey: ((element: any) => void) | null = dispatchMouseClick;
   let lastCssSelector: string | Element[] | RegExp = "";
 
-  function isCapital(key: string): boolean {
-    return (
-      key === key.toUpperCase() && key !== key.toLowerCase()
-      // in case key is a symbol or special character
-    );
+  function hasCapital(keys: string): boolean {
+    return keys !== keys.toLowerCase();
   }
 
   function getZIndex(node: Node | null): number {
@@ -525,13 +536,13 @@ div.hint-scrollable {
 
   function handleHint(evt?: Event & { keyCode?: number }): void {
     const hints = holder.querySelectorAll<HTMLElement>("div:not(:empty)");
-    const hintState = refreshHints(hints, prefix);
+    const hintState = refreshHints(hints, prefix.toUpperCase());
     // The matched hint payload is polymorphic (element, text-anchor array, or label) and branched on
     // below via constructor checks; it is handed to the caller's onHintKey typed for that shape.
     // eslint-disable-next-line typescript/no-explicit-any
     const elm: any = hintState.matched;
     if (elm) {
-      normal.appendKeysForRepeat("Hints", prefix);
+      normal.appendKeysForRepeat("Hints", prefix.toUpperCase());
       if (typeof lastOnHintKey === "function") {
         if (behaviours.regionalHints) {
           setTimeout(() => {
@@ -549,10 +560,10 @@ div.hint-scrollable {
           elm[0] = "__EVENT_TARGET__";
           dispatchSKEvent("user", ["onHintClicked", elm], target);
         } else {
-          dispatchSKEvent("user", ["onHintClicked", shiftKey], elm);
+          dispatchSKEvent("user", ["onHintClicked", hasCapital(prefix)], elm);
         }
       }
-      if (behaviours.multipleHits) {
+      if (behaviours.multipleHits && getCurrentMode() === mode) {
         prefix = "";
         refreshHints(hints, prefix);
       } else {
@@ -603,7 +614,6 @@ div.hint-scrollable {
     hintsHost.remove();
     prefix = "";
     textFilter = "";
-    shiftKey = false;
     mode.exit();
   }
 
@@ -689,7 +699,18 @@ div.hint-scrollable {
    * @name Hints.click
    */
   const click = (links: string | Element[], force?: boolean): void => {
-    const list: Element[] = typeof links === "string" ? getClickableElements(links) : links;
+    let list: Element[];
+    if (links === `.${CLICKING_MARK}`) {
+      // getClickableElements would drop the marked elements that have no pointer cursor.
+      list = takeMarkedElements().filter(
+        (element) =>
+          isElementDrawn(element) &&
+          element.checkVisibility({ visibilityProperty: true }) &&
+          getComputedStyle(element).pointerEvents !== "none",
+      );
+    } else {
+      list = typeof links === "string" ? getClickableElements(links) : links;
+    }
     if (list.length > 1) {
       if (force) {
         list.forEach((u) => {
@@ -1215,7 +1236,8 @@ div.hint-scrollable {
 
   const feedkeys = (keys: string): void => {
     setTimeout(() => {
-      prefix = keys.toUpperCase();
+      // Keeping the capitals that recorded labels consist of would click with Shift.
+      prefix = keys.toLowerCase();
       handleHint();
     }, 1);
   };
