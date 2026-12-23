@@ -403,6 +403,58 @@ describe("createHints — mouse events on the picked element", () => {
     expect(shiftKeys).toEqual([true, false]);
   });
 
+  function shownHints(): Element | null {
+    return document.querySelector(".surfingkeys_hints_host");
+  }
+
+  function makeInputTarget(): HTMLInputElement {
+    const input = document.createElement("input");
+    document.body.append(input);
+    Object.defineProperty(input, "offsetWidth", { value: 50, configurable: true });
+    Object.defineProperty(input, "offsetHeight", { value: 20, configurable: true });
+    input.getBoundingClientRect = () => new DOMRect(10, 10, 50, 20);
+    return input;
+  }
+
+  it("takes the hints down once an input is picked among multiple hits", async () => {
+    const insert = makeInsert();
+    const hints = createHints(insert, makeNormal(), makeClipboard());
+    const input = makeInputTarget();
+
+    await hints.create([input, makeHintTarget()], hints.dispatchMouseClick, {
+      multipleHits: true,
+    });
+    pressKey("a");
+    await vi.runAllTimersAsync();
+
+    expect(insert.enter).toHaveBeenCalledExactlyOnceWith(input);
+    expect(shownHints()).toBeNull();
+  });
+
+  it("takes the only hint of multiple hits down after picking it", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const picked = vi.fn();
+
+    await hints.create([makeHintTarget()], picked, { multipleHits: true });
+
+    expect(picked).toHaveBeenCalledOnce();
+    expect(shownHints()).toBeNull();
+  });
+
+  it("keeps the hints up after a link is picked among multiple hits", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+
+    await hints.create([makeHintTarget(), makeHintTarget()], hints.dispatchMouseClick, {
+      multipleHits: true,
+    });
+    pressKey("a");
+    await vi.runAllTimersAsync();
+
+    expect(shownHints()).not.toBeNull();
+    pressKey("<Esc>");
+    expect(shownHints()).toBeNull();
+  });
+
   function pressBackspace(): void {
     window.dispatchEvent(Object.assign(new Event("keydown"), { keyCode: 8 }));
   }

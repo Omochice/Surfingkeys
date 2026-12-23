@@ -563,7 +563,7 @@ div.hint-scrollable {
           dispatchSKEvent("user", ["onHintClicked", hasCapital(prefix)], elm);
         }
       }
-      if (behaviours.multipleHits) {
+      if (behaviours.multipleHits && getCurrentMode() === mode) {
         prefix = "";
         refreshHints(hints, prefix);
       } else {
