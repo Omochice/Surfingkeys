@@ -383,6 +383,7 @@ function bootWith(
             addListener: (fn: MessageHandler) => (dispatch = fn),
             removeListener: () => {},
           },
+          ...namespaces["runtime"],
         };
       }
       if (typeof prop === "string" && prop in namespaces) {
@@ -1003,6 +1004,38 @@ describe("start — handleMessage dispatch", () => {
     const dispatch = bootWith({}, { openIncognito: extra });
     dispatch({ action: "openIncognito", url: "https://x.com" }, {}, vi.fn());
     expect(extra).not.toHaveBeenCalled();
+  });
+
+  describe("under manifest version 3", () => {
+    const mv3Runtime = {
+      getManifest: () => ({ version: "0.0.0", manifest_version: 3 }),
+      onInstalled: { addListener: () => {} },
+    };
+
+    it("answers messages in a browser that lacks runtime.onUserScriptMessage", async () => {
+      const dispatch = bootWith({ runtime: mv3Runtime });
+      const sendResponse = vi.fn();
+      dispatch({ action: "getQueueURLs", needResponse: true }, {}, sendResponse);
+      await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ queueURLs: [] }));
+    });
+
+    it("keeps a user script's channel open until an asynchronous handler answers", async () => {
+      const addListener = vi.fn();
+      bootWith({
+        runtime: { ...mv3Runtime, onUserScriptMessage: { addListener } },
+        tabs: { query: async () => [] },
+      });
+      const sendResponse = vi.fn();
+
+      const returned = addListener.mock.calls[0]?.[0](
+        { action: "getTabs", needResponse: true },
+        { tab: { id: 1 } },
+        sendResponse,
+      );
+
+      expect(returned).toBe(true);
+      await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ tabs: [] }));
+    });
   });
 });
 

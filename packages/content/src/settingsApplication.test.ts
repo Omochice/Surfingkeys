@@ -329,7 +329,6 @@ describe("applySettings", () => {
 
     applySettings(api, normal, {
       showAdvanced: true,
-      isMV3: true, // prevents snippet execution path
       basicMappings: { a: "b" },
       disabledSearchAliases: { g: "Google" },
     });
@@ -433,18 +432,47 @@ describe("applySettings userSettingsApplied event", () => {
   });
 
   it("announces completion in advanced mode when there are no snippets to run", () => {
-    applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true, isMV3: true });
+    applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true });
 
     expect(applied).toHaveBeenCalledTimes(1);
   });
 
-  it("stays silent while the MV3 user script still has snippets to apply", () => {
-    applySettings(makeFakeApi(), makeFakeNormal(), {
+  it("stays silent while the user script still has snippets to apply", () => {
+    const api = makeFakeApi();
+
+    applySettings(api, makeFakeNormal(), {
       showAdvanced: true,
-      isMV3: true,
       snippets: "api.map('H', 'S');",
     });
 
+    expect(api.map).not.toHaveBeenCalled();
     expect(applied).not.toHaveBeenCalled();
+  });
+});
+
+describe("applySettings with patterns set by a snippet", () => {
+  let savedTextAnchorPattern: RegExp;
+  let savedPageUrlRegex: (string | RegExp)[];
+
+  beforeEach(() => {
+    savedTextAnchorPattern = runtime.conf.textAnchorPattern;
+    savedPageUrlRegex = runtime.conf.pageUrlRegex;
+  });
+
+  afterEach(() => {
+    runtime.conf.textAnchorPattern = savedTextAnchorPattern;
+    runtime.conf.pageUrlRegex = savedPageUrlRegex;
+  });
+
+  it("turns serialized patterns into working RegExps once the snippet has been applied", () => {
+    const conf = runtime.conf as Record<string, unknown>;
+    applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true, snippets: "snippet" });
+
+    conf["textAnchorPattern"] = { source: String.raw`QQ\w+`, flags: "g" };
+    conf["pageUrlRegex"] = [{ source: String.raw`(list-)(\d+)(\.html)`, flags: "i" }, "(p=)(1)()"];
+    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+
+    expect(runtime.conf.textAnchorPattern).toEqual(/QQ\w+/g);
+    expect(runtime.conf.pageUrlRegex).toEqual([/(list-)(\d+)(\.html)/i, "(p=)(1)()"]);
   });
 });

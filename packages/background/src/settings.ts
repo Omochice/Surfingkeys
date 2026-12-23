@@ -272,7 +272,8 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
     if (Result.isSuccess(r)) {
       const resp = r.value;
       await updateAndPostSettings({ localPath: url, snippets: resp });
-      await registerUserScript(resp);
+      const stored = await loadSettings("showAdvanced");
+      await registerUserScript(stored["showAdvanced"] ? resp : null);
       return { status: "Succeeded", snippets: resp };
     }
     return { status: "Failed" };
@@ -306,13 +307,16 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       };
       if (r.length > 0) {
         const registered = r[0];
-        if (registered?.js?.[0]?.code !== code || registered.runAt !== script.runAt) {
-          await chrome.userScripts.unregister({ ids: [userScriptId] });
-          await chrome.userScripts.register([script]);
+        if (registered?.js?.[0]?.code === code && registered.runAt === script.runAt) {
+          return;
         }
-      } else {
-        await chrome.userScripts.register([script]);
+        await chrome.userScripts.unregister({ ids: [userScriptId] });
       }
+      await chrome.userScripts.configureWorld({
+        csp: "script-src 'self' 'unsafe-eval'",
+        messaging: true,
+      });
+      await chrome.userScripts.register([script]);
     } else {
       const r = await chrome.userScripts.getScripts({ ids: [userScriptId] });
       if (r.length > 0) {
@@ -513,22 +517,20 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
         }
         return { error };
       }
-      if (settings["showAdvanced"] && isMV3) {
-        if (!isUserScriptsAvailable()) {
-          return {
-            error:
-              "Advanced mode is only available when Developer mode is turned on from chrome://extensions/.",
-          };
-        }
-        chrome.userScripts.configureWorld({
-          csp: "script-src 'self' 'unsafe-eval'",
-          messaging: true,
-        });
-        await updateAndPostSettings(settings);
-        await registerUserScript(settings["snippets"]);
-        return { error };
+      if (settings["showAdvanced"] && isMV3 && !isUserScriptsAvailable()) {
+        return {
+          error:
+            "Advanced mode is only available when Developer mode is turned on from chrome://extensions/.",
+        };
       }
       await updateAndPostSettings(settings);
+      if (
+        isUserScriptsAvailable() &&
+        ["showAdvanced", "snippets", "localPath"].some((key) => Object.hasOwn(settings, key))
+      ) {
+        const stored = await loadSettings(null);
+        await registerUserScript(stored["showAdvanced"] ? stored["snippets"] : null);
+      }
       return { error };
     },
     updateInputHistory: async (message: unknown) => {

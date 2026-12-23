@@ -1,6 +1,3 @@
-import { Result } from "@praha/byethrow";
-import { LOG } from "@sk/adapter/log";
-import { userCodeError } from "@sk/common/result";
 import type createAPI from "@sk/core/api";
 import type { StoredSettings } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
@@ -9,7 +6,6 @@ import { showModeStatus } from "@sk/core/mode";
 import type createNormal from "@sk/core/normal";
 import { reportError } from "@sk/core/report";
 import type { TrieMeta } from "@sk/core/trie";
-import { applyUserSettings } from "@sk/core/utils";
 import { notify, request, runtime } from "@sk/messaging/runtime";
 
 type Api = ReturnType<typeof createAPI>;
@@ -75,21 +71,33 @@ export function applyBasicMappings(
   }
 }
 
+function restoreRegExp(value: unknown): unknown {
+  if (
+    value == null ||
+    typeof value !== "object" ||
+    value instanceof RegExp ||
+    !("source" in value) ||
+    typeof value.source !== "string"
+  ) {
+    return value;
+  }
+  const flags = "flags" in value ? value.flags : undefined;
+  return new RegExp(value.source, typeof flags === "string" ? flags : undefined);
+}
+
 export function ensureRegex(regexName: string): void {
   const conf: Record<string, unknown> = runtime.conf;
-  const r = conf[regexName];
-  if (r != null && typeof r === "object" && !(r instanceof RegExp) && "source" in r) {
-    const source = r.source;
-    const flags = "flags" in r ? r.flags : undefined;
-    if (typeof source === "string") {
-      conf[regexName] = new RegExp(source, typeof flags === "string" ? flags : undefined);
-    }
-  }
+  const value = conf[regexName];
+  conf[regexName] = Array.isArray(value) ? value.map(restoreRegExp) : restoreRegExp(value);
 }
 
 function applyRuntimeConf(normal: Normal): Promise<void> {
   ensureRegex("prevLinkRegex");
   ensureRegex("nextLinkRegex");
+  // Restoring blocklistPattern and lurkingPattern too would fail the getState request below, because
+  // Chrome sends a RegExp as an empty object.
+  ensureRegex("textAnchorPattern");
+  ensureRegex("pageUrlRegex");
   ensureRegex("clickablePattern");
   return request<{ state: string }>("getState", {
     blocklistPattern: runtime.conf.blocklistPattern || undefined,
@@ -131,8 +139,7 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
     const findHistory = Array.isArray(stored.findHistory) ? stored.findHistory : [];
     runtime.conf.lastQuery = findHistory[0] ?? "";
   }
-  // The MV3 user script's match patterns exclude the extension's own pages, and the inline path
-  // below skips them too.
+  // The user script's match patterns exclude the extension's own pages.
   const onExtensionPage = document.location.href.startsWith(chrome.runtime.getURL("/"));
   const snippetsPending = Boolean(stored.showAdvanced && stored.snippets && !onExtensionPage);
   // A snippet can still change the conf the runtime state is derived from, so derive it again once
@@ -157,22 +164,6 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
         api.removeSearchAlias(key);
       }
     }
-  } else if (!stored.isMV3 && stored.snippets && !onExtensionPage) {
-    const settings = {};
-    const snippets = stored.snippets;
-    const r = Result.try({
-      try: (): void => {
-        new Function("settings", "api", snippets)(settings, api);
-      },
-      catch: (cause) => userCodeError("snippet", cause),
-    });
-    applyUserSettings(
-      {
-        settings,
-        error: Result.isFailure(r) ? String(r.error.cause) : "",
-      },
-      LOG,
-    );
   }
 
   const storedApplied = applyRuntimeConf(normal);

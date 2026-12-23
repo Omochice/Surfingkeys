@@ -115,8 +115,8 @@ function initModules(): Modes {
 function initContent(modes: Modes): void {
   window.frameId = generateQuickGuid();
   runtime.on("settingsUpdated", (response) => {
-    const settings = response.settings;
-    applySettings(modes.api, modes.normal, settings);
+    // Keeping the snippets would wait for a user script that runs only when the page loads.
+    applySettings(modes.api, modes.normal, { ...response.settings, snippets: "" });
   });
 
   if (
