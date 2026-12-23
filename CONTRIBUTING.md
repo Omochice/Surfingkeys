@@ -61,6 +61,10 @@ pnpm check                       # run linting, formatting, and type checks
 pnpm fmt                         # apply formatting fixes
 ```
 
+`pnpm check` also enforces the main boundaries that the package READMEs describe.
+`.oxlintrc.json` rejects import cycles, imports that cross a layer, raw runtime messaging in the engine, content and extension packages, and the `chrome` and `browser` globals in `@sk/core`, `@sk/common` and `@sk/log`.
+A package exposes only the modules listed in the `exports` map of its `package.json`, so add an entry there when another package needs a new module.
+
 ## Load Extension
 
 When you need to load a build manually rather than through `pnpm dev`:

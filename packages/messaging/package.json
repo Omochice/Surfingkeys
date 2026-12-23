@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./src/*.ts"
+    "./messagingActions": "./src/messagingActions.ts",
+    "./runtime": "./src/runtime.ts"
   },
   "scripts": {
     "check": "npm-run-all2 --parallel --aggregate-output check:*",
