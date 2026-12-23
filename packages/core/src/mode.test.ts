@@ -316,16 +316,15 @@ describe("handleStack dispatch — suppression, stopPropagation and Disabled bre
   });
 });
 
-describe("key buffering before user settings are applied", () => {
+describe("key buffering while the page boots", () => {
   afterEach(() => {
     for (let i = 0; i < 5; i++) {
       getCurrentMode()?.exit();
     }
-    // Release the buffer so a later test is not left in the buffering state.
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    releaseBufferedKeyEvents();
   });
 
-  it("does not deliver a keydown to mode handlers before settings are applied", () => {
+  it("does not deliver a keydown to mode handlers before the release", () => {
     initModeHub(makeTestEnv());
     beginBufferingKeyEvents();
     const mode = new ModeHandle("Normal");
@@ -338,7 +337,7 @@ describe("key buffering before user settings are applied", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it("delivers buffered keydown to handlers once settings are applied", () => {
+  it("delivers buffered keydown to handlers on release", () => {
     initModeHub(makeTestEnv());
     beginBufferingKeyEvents();
     const mode = new ModeHandle("Normal");
@@ -349,11 +348,11 @@ describe("key buffering before user settings are applied", () => {
     window.dispatchEvent(new Event("keydown"));
     expect(handler).not.toHaveBeenCalled();
 
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    releaseBufferedKeyEvents();
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps buffering while a snippet has yet to be applied", () => {
+  it("keeps buffering when the settings are applied, as the page may still turn out to be disabled", () => {
     initModeHub(makeTestEnv());
     beginBufferingKeyEvents();
     const mode = new ModeHandle("Normal");
@@ -363,12 +362,10 @@ describe("key buffering before user settings are applied", () => {
 
     window.dispatchEvent(new Event("keydown"));
 
-    // The stored settings have arrived, but a snippet applied by the MV3 user script may still
-    // be about to override the built-in mapping this key would otherwise hit.
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsLoaded"));
+    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
     expect(handler).not.toHaveBeenCalled();
 
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    releaseBufferedKeyEvents();
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
@@ -387,14 +384,14 @@ describe("key buffering before user settings are applied", () => {
     window.dispatchEvent(first);
     window.dispatchEvent(second);
 
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    releaseBufferedKeyEvents();
     expect(seen).toEqual([first, second]);
   });
 
-  it("delivers keydown immediately once settings have been applied", () => {
+  it("delivers keydown immediately after the release", () => {
     initModeHub(makeTestEnv());
     beginBufferingKeyEvents();
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    releaseBufferedKeyEvents();
     const mode = new ModeHandle("Normal");
     const handler = vi.fn();
     mode.addEventListener("keydown", handler);
@@ -404,7 +401,7 @@ describe("key buffering before user settings are applied", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  it("buffers keyup until settings are applied, then delivers it", () => {
+  it("buffers keyup until the release, then delivers it", () => {
     initModeHub(makeTestEnv());
     beginBufferingKeyEvents();
     const mode = new ModeHandle("Normal");
@@ -415,7 +412,7 @@ describe("key buffering before user settings are applied", () => {
     window.dispatchEvent(new Event("keyup"));
     expect(handler).not.toHaveBeenCalled();
 
-    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    releaseBufferedKeyEvents();
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
@@ -447,18 +444,6 @@ describe("key buffering before user settings are applied", () => {
     expect(stopImmediatePropagation).not.toHaveBeenCalled();
 
     mode.exit();
-  });
-
-  it("removes the userSettingsApplied listener when the buffer is released", () => {
-    initModeHub(makeTestEnv());
-    const removeEventListener = vi.spyOn(document, "removeEventListener");
-    beginBufferingKeyEvents();
-    releaseBufferedKeyEvents();
-    expect(removeEventListener).toHaveBeenCalledWith(
-      "surfingkeys:userSettingsApplied",
-      releaseBufferedKeyEvents,
-    );
-    removeEventListener.mockRestore();
   });
 
   it("releases the buffer when released directly (e.g. settings fetch failed)", () => {
@@ -546,7 +531,7 @@ describe("key buffering before user settings are applied", () => {
       expect(seen).toHaveLength(0);
 
       mode.enter(1);
-      document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+      releaseBufferedKeyEvents();
 
       expect(seen).toEqual([first, second]);
     } finally {
@@ -578,7 +563,7 @@ describe("key buffering before user settings are applied", () => {
       expect(preventDefault).toHaveBeenCalled();
 
       mode.enter(1);
-      document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+      releaseBufferedKeyEvents();
       expect(handler).toHaveBeenCalledTimes(1);
 
       mode.exit();

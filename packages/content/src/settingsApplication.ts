@@ -87,11 +87,11 @@ export function ensureRegex(regexName: string): void {
   }
 }
 
-function applyRuntimeConf(normal: Normal): void {
+function applyRuntimeConf(normal: Normal): Promise<void> {
   ensureRegex("prevLinkRegex");
   ensureRegex("nextLinkRegex");
   ensureRegex("clickablePattern");
-  request<{ state: string }>("getState", {
+  return request<{ state: string }>("getState", {
     blocklistPattern: runtime.conf.blocklistPattern || undefined,
     lurkingPattern: runtime.conf.lurkingPattern || undefined,
   }).then((resp) => {
@@ -115,7 +115,11 @@ function applyRuntimeConf(normal: Normal): void {
   }, reportError);
 }
 
-export function applySettings(api: Api, normal: Normal, stored: StoredSettings): void {
+/**
+ * Applies the stored settings. Resolves once the page is known to be enabled, lurking or disabled
+ * under all of them, a pending snippet's included.
+ */
+export function applySettings(api: Api, normal: Normal, stored: StoredSettings): Promise<void> {
   const conf: Record<string, unknown> = runtime.conf;
   for (const k in stored) {
     if (Object.hasOwn(runtime.conf, k)) {
@@ -131,17 +135,19 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
   // below skips them too.
   const onExtensionPage = document.location.href.startsWith(chrome.runtime.getURL("/"));
   const snippetsPending = Boolean(stored.showAdvanced && stored.snippets && !onExtensionPage);
-  if (snippetsPending) {
-    // A snippet can still change the conf the runtime state is derived from, so derive it again
-    // once the snippet has been applied.
-    document.addEventListener(
-      "surfingkeys:userSettingsApplied",
-      () => {
-        applyRuntimeConf(normal);
-      },
-      { once: true },
-    );
-  }
+  // A snippet can still change the conf the runtime state is derived from, so derive it again once
+  // the snippet has been applied.
+  const snippetApplied = new Promise<void>((resolve) => {
+    if (snippetsPending) {
+      document.addEventListener(
+        "surfingkeys:userSettingsApplied",
+        () => {
+          resolve(applyRuntimeConf(normal));
+        },
+        { once: true },
+      );
+    }
+  });
   if (!stored.showAdvanced) {
     if (stored.basicMappings) {
       applyBasicMappings(api, normal, stored.basicMappings);
@@ -169,8 +175,10 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
     );
   }
 
-  applyRuntimeConf(normal);
-  if (!snippetsPending) {
-    dispatchSKEvent("userSettingsApplied");
+  const storedApplied = applyRuntimeConf(normal);
+  if (snippetsPending) {
+    return snippetApplied;
   }
+  dispatchSKEvent("userSettingsApplied");
+  return storedApplied;
 }
