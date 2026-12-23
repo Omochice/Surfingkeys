@@ -178,6 +178,24 @@ describe("start — user script", () => {
   });
 });
 
+describe("start — settings saved while the page is open", () => {
+  it("applies them without waiting for their snippets", async () => {
+    await boot();
+    answerGetSettings({});
+    await settle();
+    const applied = vi.fn();
+    document.addEventListener("surfingkeys:userSettingsApplied", applied);
+
+    receiveMessage({
+      subject: "settingsUpdated",
+      settings: { showAdvanced: true, snippets: "x" },
+    });
+    await settle();
+
+    expect(applied).toHaveBeenCalledOnce();
+  });
+});
+
 describe("start — disabled page", () => {
   it("leaves keys to the page", async () => {
     responses["getState"] = { state: "disabled" };
