@@ -607,7 +607,7 @@ const Front = (() => {
       buildUsage(metas)
         .map((g) => `<div>${g}</div>`)
         .join("") +
-      `<p style='float:right; width:100%; text-align:right'><a href='https://github.com/brookhong/surfingkeys' target='_blank' style='color:#0095dd'>More help</a></p>`;
+      `<p style='float:right; width:100%; text-align:right'><a href='https://github.com/Omochice/Surfingkeys' target='_blank' style='color:#0095dd'>More help</a></p>`;
     top!.postMessage(
       {
         surfingkeysUiHostData: {
