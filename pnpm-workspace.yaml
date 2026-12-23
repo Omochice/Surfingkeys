@@ -4,7 +4,7 @@ packages:
 catalog:
   "@praha/byethrow": 0.13.0
   "@solidjs/vite-plugin": 3.0.1
-  "@solidjs/web": 2.0.5
+  "@solidjs/web": 2.0.6
   "@types/chrome": 0.3.10
   dompurify: 3.5.2
   fast-check: 4.11.1
