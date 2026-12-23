@@ -475,6 +475,48 @@ describe("createNormal scroll — byRatio positions relative to scrollHeight", (
   });
 });
 
+describe("createNormal — counts above repeatThreshold", () => {
+  let savedThreshold: number;
+  const onFront = vi.fn();
+
+  beforeEach(() => {
+    savedThreshold = conf.repeatThreshold;
+    conf.repeatThreshold = 9;
+    onFront.mockClear();
+    document.addEventListener("surfingkeys:front", onFront);
+  });
+
+  afterEach(() => {
+    conf.repeatThreshold = savedThreshold;
+    document.removeEventListener("surfingkeys:front", onFront);
+  });
+
+  function type(notify: EngineEnv["notify"], keys: string): unknown[] {
+    const normal = createNormal(insertStub, { ...env, notify });
+    for (const sk_keyName of keys) {
+      normal.keymap.handleKey({ isTrusted: true, sk_keyName });
+    }
+    return onFront.mock.calls.map(([event]) => event.detail[0]);
+  }
+
+  it.each([
+    { keys: "10E", action: "previousTab" },
+    { keys: "10R", action: "nextTab" },
+  ])("sends $action once for $keys without asking", ({ keys, action }) => {
+    const notify = vi.fn();
+
+    expect(type(notify, keys)).not.toContain("showDialog");
+    expect(notify.mock.calls.filter(([name]) => name === action)).toHaveLength(1);
+  });
+
+  it.each(["e", "U", "d", "P", "gg", "G", "j", "k", "h", "l", "$"])(
+    "scrolls for 10%s without asking",
+    (key) => {
+      expect(type(vi.fn(), `10${key}`)).not.toContain("showDialog");
+    },
+  );
+});
+
 describe("createNormal isScrollKeyInHints", () => {
   it("returns true for a key whose scroll binding is marked for Hints mode", () => {
     const normal = createNormal(insertStub, env);
