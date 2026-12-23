@@ -23,7 +23,7 @@ function updateStatus(blocklist: Record<string, unknown>) {
   const disabled = Object.hasOwn(blocklist, ".*");
   disableAll.textContent = (disabled ? "Enable " : "Disable ") + version;
   RUNTIME("setSurfingkeysIcon", {
-    status: disabled,
+    status: disabled ? "disabled" : "enabled",
   });
 }
 
