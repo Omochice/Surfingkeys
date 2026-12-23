@@ -4,6 +4,7 @@ import { userCodeError } from "@sk/common/result";
 import type createAPI from "@sk/core/api";
 import type { StoredSettings } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
+import KeyboardUtils from "@sk/core/keyboardUtils";
 import { showModeStatus } from "@sk/core/mode";
 import type createNormal from "@sk/core/normal";
 import { reportError } from "@sk/core/report";
@@ -14,6 +15,8 @@ import { notify, request, runtime } from "@sk/messaging/runtime";
 type Api = ReturnType<typeof createAPI>;
 type Normal = ReturnType<typeof createNormal>;
 
+const replacedMetas = new WeakMap<Normal["mappings"], Map<string, TrieMeta[]>>();
+
 /*
  * Apply custom key mappings for basic users, the input is like
  * {"a": "b", "b": "a", "c": "d"}
@@ -23,27 +26,48 @@ export function applyBasicMappings(
   normal: Normal,
   mappings: Record<string, string>,
 ): void {
+  const { encodeKeystroke } = KeyboardUtils;
+  const trie = normal.mappings;
+  // Mapping on top of the previous application would move actions it already moved once more.
+  for (const [key, metas] of replacedMetas.get(trie) ?? []) {
+    trie.remove(key);
+    for (const meta of metas) {
+      trie.add(meta.word, meta);
+    }
+  }
+  const replaced = new Map<string, TrieMeta[]>();
+  for (const [originKey, newKey] of Object.entries(mappings)) {
+    if (newKey != null) {
+      const key = encodeKeystroke(newKey || originKey);
+      replaced.set(key, trie.find(key)?.getMetas(() => true) ?? []);
+    }
+  }
+  replacedMetas.set(trie, replaced);
+  // Removing a disabled key while mapping would also drop an action already moved onto it.
+  for (const originKey in mappings) {
+    if (mappings[originKey] === "") {
+      normal.mappings.remove(encodeKeystroke(originKey));
+    }
+  }
   const originKeys = new Set(Object.keys(mappings));
   const originMappings: Record<string, TrieMeta> = {};
   for (const originKey in mappings) {
     const newKey = mappings[originKey];
-    if (newKey == null) {
+    if (!newKey) {
       continue;
     }
     // The new key is itself an original key that will be overridden later, so its
     // meta must be saved before the current map loses it (the `a` in the example).
     if (originKeys.has(newKey)) {
-      const target = normal.mappings.find(newKey);
+      const target = normal.mappings.find(encodeKeystroke(newKey));
       if (target?.meta) {
         originMappings[newKey] = target.meta;
       }
     }
-    if (newKey === "") {
-      normal.mappings.remove(originKey);
-    } else if (Object.hasOwn(originMappings, originKey)) {
+    if (Object.hasOwn(originMappings, originKey)) {
       const meta = originMappings[originKey];
       if (meta != null) {
-        normal.mappings.add(newKey, meta);
+        normal.mappings.add(encodeKeystroke(newKey), meta);
       }
     } else {
       api.map(newKey, originKey);

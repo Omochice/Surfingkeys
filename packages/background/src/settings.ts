@@ -475,7 +475,9 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       // after both settle so the reload observes the cleared storage rather than
       // racing it and broadcasting stale settings.
       await Promise.all([chrome.storage.local.clear(), chrome.storage.sync.clear()]);
-      const data = await loadSettings(null);
+      // Broadcasting only the cleared settings would leave open tabs with their exchanged keys, because
+      // a tab keeps every setting that a broadcast does not name.
+      const data = { ...(await loadSettings(null)), basicMappings: {} };
       await broadcastSettings(data);
       // Leaving the snippet registered would let the next page set its tab settings again.
       await onFullSettingsRequested(data);

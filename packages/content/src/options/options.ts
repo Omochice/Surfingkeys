@@ -2,7 +2,7 @@ import type { StoredSettings } from "@sk/core/conf";
 // Type-only: the ModeHandle constructor itself is injected through optionsMain's parameters.
 import type { ModeHandle } from "@sk/core/mode";
 import { reportError } from "@sk/core/report";
-import { hide, requireElement, show } from "@sk/core/utils";
+import { format, hide, requireElement, show } from "@sk/core/utils";
 
 type NotifyFn = (action: string, args?: Record<string, unknown>) => void;
 type RequestFn = <R = unknown>(action: string, args?: Record<string, unknown>) => Promise<R>;
@@ -118,14 +118,13 @@ export default function optionsMain(deps: OptionsDeps): void {
   const advancedSettingDiv = requireElement("#advancedSetting");
   const advancedToggler = requireElement<HTMLInputElement>("#advancedToggler");
   function showAdvanced(flag?: boolean): void {
+    advancedToggler.checked = Boolean(flag);
     if (flag) {
       hide(basicSettingsDiv);
       show(advancedSettingDiv);
-      advancedToggler.setAttribute("checked", "checked");
     } else {
       show(basicSettingsDiv);
       hide(advancedSettingDiv);
-      advancedToggler.removeAttribute("checked");
     }
   }
 
@@ -160,6 +159,7 @@ export default function optionsMain(deps: OptionsDeps): void {
       },
     }).then((resp) => {
       if (resp.error) {
+        advancedToggler.checked = !newFlag;
         showBanner(resp.error, 3000);
       } else {
         showAdvanced(newFlag);
@@ -370,20 +370,24 @@ export default function optionsMain(deps: OptionsDeps): void {
   }
 
   function renderKeyMappings(settings: StoredSettings): void {
+    const customKeys: string[] = [];
     const customization = basicMappings.map((w) => {
       let newKey: string | undefined = w.origin;
       if (settings.basicMappings && Object.hasOwn(settings.basicMappings, w.origin)) {
         newKey = settings.basicMappings[w.origin];
       }
-      const annotation = typeof w.annotation === "string" ? w.annotation : "";
+      customKeys.push(newKey ?? "");
+      const [template = "", ...args] = [w.annotation ?? ""].flat();
       return `<div>
-                    <span class=annotation>${annotation}</span>
-                    <span class=kbd-span><kbd data-origin="${w.origin}" data-custom="${newKey ?? ""}">${newKey ? htmlEncode(newKey) : "🚫"}</kbd></span>
+                    <span class=annotation>${format(template, ...args)}</span>
+                    <span class=kbd-span><kbd data-origin="${w.origin}">${newKey ? htmlEncode(newKey) : "🚫"}</kbd></span>
                 </div>`;
     });
 
     setSanitizedContent(basicMappingsDiv, customization.join(""));
-    basicMappingsDiv.querySelectorAll("kbd").forEach((d) => {
+    basicMappingsDiv.querySelectorAll("kbd").forEach((d, i) => {
+      // Interpolating a double quote into the markup would end the attribute and disable the key.
+      d.dataset["custom"] = customKeys[i] ?? "";
       d.onclick = () => {
         KeyPicker.enter(d);
       };

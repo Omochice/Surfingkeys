@@ -648,6 +648,28 @@ describe("createSettings — jumpVIMark", () => {
 });
 
 describe("createSettings — resetSettings", () => {
+  it("tells open tabs to withdraw the basic mappings", async () => {
+    g.chrome.storage = {
+      local: { set: vi.fn(), clear: vi.fn() },
+      sync: { set: vi.fn(), clear: vi.fn() },
+    };
+    g.chrome.tabs = { query: vi.fn().mockResolvedValue([{ id: 11 }]) };
+    const sendTabMessage = vi.fn();
+    const { unit } = makeUnit({
+      sendTabMessage,
+      browser: { loadRawSettings: vi.fn().mockResolvedValue({ blocklist: {} }) },
+    });
+
+    const resetSettings = unit.handlers["resetSettings"];
+    expectDefined(resetSettings);
+    await resetSettings({}, {}, vi.fn());
+
+    expect(sendTabMessage).toHaveBeenCalledWith(11, -1, {
+      subject: "settingsUpdated",
+      settings: expect.objectContaining({ blocklist: {}, basicMappings: {} }),
+    });
+  });
+
   it("clears both storage areas and broadcasts the freshly loaded defaults", async () => {
     const localClear = vi.fn();
     const syncClear = vi.fn();
