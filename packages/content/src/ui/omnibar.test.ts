@@ -832,6 +832,24 @@ describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request ge
     expect(omnibar.results()[0]?.data.uid).toBe("T1:10");
   });
 
+  it("focuses the tab whose row is clicked and hides the popup", async () => {
+    const { front, ui } = makeOmnibar();
+    const tabs = [
+      { url: "https://a.com", title: "Alpha", width: 800, windowId: 1, id: 10 },
+      { url: "https://b.com", title: "Beta", width: 800, windowId: 2, id: 11 },
+    ];
+    mockRequest.mockImplementation((action: any) =>
+      action === "getTabs" ? Promise.resolve({ tabs }) : new Promise(() => {}),
+    );
+    ui.onShow({ type: "Tabs" });
+    await flush();
+
+    document.querySelectorAll<HTMLElement>("#sk_omnibarSearchResult li")[1]!.click();
+
+    expect(mockNotify.mock.calls).toEqual([["focusTab", { windowId: 2, tabId: 11 }]]);
+    expect(front.hidePopup).toHaveBeenCalledTimes(1);
+  });
+
   it("sets prompt to 'Gather filtered tabs into current window' when action=gather", async () => {
     const { ui } = makeOmnibar();
     runtime.conf.tabsThreshold = 100;
@@ -913,6 +931,30 @@ describe("OpenWindows handler — onInput builds window results", () => {
   beforeEach(() => {
     mockNotify.mockReset();
     localStorage.clear();
+  });
+
+  it("moves the tab to the window whose row is clicked and hides the popup", async () => {
+    const { front, ui } = makeOmnibar();
+    const windows = [
+      { id: "10", tabs: [{ title: "Tab A", url: "https://a.com" }] },
+      {
+        id: "20",
+        tabs: [
+          { title: "Tab B", url: "https://b.com" },
+          { title: "Tab C", url: "https://c.com" },
+        ],
+      },
+    ];
+    mockRequest.mockImplementation((action: any) =>
+      action === "getWindows" ? Promise.resolve({ windows }) : new Promise(() => {}),
+    );
+    ui.onShow({ type: "Windows" });
+    await flush();
+
+    document.querySelectorAll<HTMLElement>("#sk_omnibarSearchResult li")[1]!.click();
+
+    expect(mockNotify.mock.calls).toEqual([["moveToWindow", { windowId: 20 }]]);
+    expect(front.hidePopup).toHaveBeenCalledTimes(1);
   });
 
   it("populates one result per window returned by request getWindows", async () => {

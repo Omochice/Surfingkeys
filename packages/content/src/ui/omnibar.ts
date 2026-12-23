@@ -618,7 +618,14 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     if (!d) {
       return;
     }
-    if (d.url) {
+    if (d.uid?.startsWith("T")) {
+      const [windowId = "", tabId = ""] = d.uid.slice(1).split(":");
+      notify("focusTab", { windowId: Number.parseInt(windowId), tabId: Number.parseInt(tabId) });
+      front.hidePopup();
+    } else if (d.windowId != null) {
+      notify("moveToWindow", { windowId: d.windowId });
+      front.hidePopup();
+    } else if (d.url) {
       notify("openLink", { tab: { tabbed: true, active: true }, url: d.url });
     } else {
       setQuery(d.query ?? "");
