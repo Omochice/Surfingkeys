@@ -5,6 +5,7 @@ import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import { dispatchSKEvent } from "./events";
 import KeyboardUtils from "./keyboardUtils";
+import { getRealEdit, isEditable } from "./utils";
 
 // The hub is module-level rather than a factory, so it receives its env once via initModeHub
 // instead of as a constructor argument.
@@ -23,6 +24,7 @@ const keysNeedKeyupSuppressed: number[] = [];
 let settingsReady = true;
 let bufferedKeyEvents: { name: "keydown" | "keyup"; event: StackEvent }[] = [];
 let bufferReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+const keydownHeldBack = new Map<number, boolean>();
 
 // Safety net: release the buffer even if nobody else does (e.g. the background never responds), so
 // keys can never be held indefinitely.
@@ -46,14 +48,27 @@ const listenedEvents: Record<string, (event: StackEvent) => void> = {
       dispatchSKEvent("iframeBoot");
     }
     if (!settingsReady) {
-      bufferKeyEvent("keydown", event);
+      const keyCode = event.keyCode ?? -1;
+      const typing = isTyping(event);
+      // Letting the last keydown decide would release a held-back key that repeats into an input.
+      keydownHeldBack.set(keyCode, !typing || keydownHeldBack.get(keyCode) === true);
+      if (!typing) {
+        bufferKeyEvent("keydown", event);
+      }
       return;
     }
     handleStack("keydown", event);
   },
   keyup: (event) => {
     if (!settingsReady) {
-      bufferKeyEvent("keyup", event);
+      const keyCode = event.keyCode ?? -1;
+      // Judging a keyup by its own target would replay a keydown that never ends when the focus
+      // moves into an input in between.
+      const heldBack = keydownHeldBack.get(keyCode) ?? !isTyping(event);
+      keydownHeldBack.delete(keyCode);
+      if (heldBack) {
+        bufferKeyEvent("keyup", event);
+      }
       return;
     }
     handleKeyup(event);
@@ -99,6 +114,12 @@ function handleKeyup(event: StackEvent): void {
   });
 }
 
+function isTyping(event: StackEvent): boolean {
+  const target = getRealEdit(event);
+  // Counting an editable body as typing would insert keys that Normal mode owns until `i`.
+  return isEditable(target) && !(conf.editableBodyCare && target === document.body);
+}
+
 function bufferKeyEvent(name: "keydown" | "keyup", event: StackEvent): void {
   // Stop the browser from acting on the key while it is held; it is replayed on release.
   event.preventDefault();
@@ -129,6 +150,7 @@ export function releaseBufferedKeyEvents(): void {
 
 /** Hold key events until `releaseBufferedKeyEvents` is called or a safety timeout expires. */
 export function beginBufferingKeyEvents(): void {
+  keydownHeldBack.clear();
   settingsReady = false;
   bufferedKeyEvents = [];
   bufferReleaseTimer = setTimeout(releaseBufferedKeyEvents, SETTINGS_BUFFER_TIMEOUT_MS);

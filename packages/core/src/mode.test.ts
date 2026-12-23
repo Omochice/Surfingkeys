@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import {
   ModeHandle,
@@ -509,6 +510,118 @@ describe("key buffering while the page boots", () => {
 
     expect(preventDefault).toHaveBeenCalled();
     expect(stopImmediatePropagation).toHaveBeenCalled();
+  });
+
+  it.each(["keydown", "keyup"])("leaves a %s aimed at an input to the page", (eventName) => {
+    initModeHub(makeTestEnv());
+    beginBufferingKeyEvents();
+    const mode = new ModeHandle("Normal");
+    const handler = vi.fn();
+    mode.addEventListener(eventName, handler);
+    mode.enter(1);
+    const input = document.createElement("input");
+    document.body.append(input);
+    const onInput = vi.fn();
+    input.addEventListener(eventName, onInput);
+
+    const event = new Event(eventName, { bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    input.remove();
+    releaseBufferedKeyEvents();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(onInput).toHaveBeenCalledTimes(1);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  describe("when the focus moves while a key is down", () => {
+    let input: HTMLInputElement;
+    let replayed: string[];
+
+    beforeEach(() => {
+      initModeHub(makeTestEnv());
+      beginBufferingKeyEvents();
+      replayed = [];
+      const mode = new ModeHandle("Normal");
+      for (const name of ["keydown", "keyup"]) {
+        mode.addEventListener(name, (event) => {
+          replayed.push(`${name} ${event.keyCode}`);
+        });
+      }
+      mode.enter(1);
+      input = document.createElement("input");
+      document.body.append(input);
+    });
+
+    afterEach(() => {
+      input.remove();
+      releaseBufferedKeyEvents();
+    });
+
+    /** Dispatch a key event and tell whether it was held back from the page. */
+    function press(name: "keydown" | "keyup", keyCode: number, target: HTMLElement): boolean {
+      const event = new KeyboardEvent(name, { keyCode, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    it("holds back the keyup of a held-back keydown even if an input has the focus", () => {
+      press("keydown", 74, document.body);
+
+      expect(press("keyup", 74, input)).toBe(true);
+
+      releaseBufferedKeyEvents();
+      expect(replayed).toEqual(["keydown 74", "keyup 74"]);
+    });
+
+    it("holds back the keyup when the held key has repeated into the input", () => {
+      press("keydown", 74, document.body);
+
+      expect(press("keydown", 74, input)).toBe(false);
+      expect(press("keyup", 74, input)).toBe(true);
+
+      releaseBufferedKeyEvents();
+      expect(replayed).toEqual(["keydown 74", "keyup 74"]);
+    });
+
+    it("leaves other keys typed into the input to the page", () => {
+      press("keydown", 74, document.body);
+
+      expect(press("keydown", 75, input)).toBe(false);
+      expect(press("keyup", 75, input)).toBe(false);
+    });
+
+    it("leaves the key to the page again once its held-back press has ended", () => {
+      press("keydown", 74, document.body);
+      press("keyup", 74, input);
+
+      expect(press("keydown", 74, input)).toBe(false);
+      expect(press("keyup", 74, input)).toBe(false);
+    });
+
+    it("leaves the keyup of a key typed into an input to the page after the input loses focus", () => {
+      press("keydown", 74, input);
+
+      expect(press("keyup", 74, document.body)).toBe(false);
+
+      releaseBufferedKeyEvents();
+      expect(replayed).toEqual([]);
+    });
+  });
+
+  it("buffers a keydown aimed at an editable body while editableBodyCare is on", () => {
+    const savedCare = conf.editableBodyCare;
+    conf.editableBodyCare = true;
+    Object.defineProperty(document.body, "isContentEditable", { value: true, configurable: true });
+    initModeHub(makeTestEnv());
+    beginBufferingKeyEvents();
+
+    const event = new Event("keydown", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    Reflect.deleteProperty(document.body, "isContentEditable");
+    conf.editableBodyCare = savedCare;
+
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("buffers multiple iframe keys pressed before boot and delivers them in order", () => {
