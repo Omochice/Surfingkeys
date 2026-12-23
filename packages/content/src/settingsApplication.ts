@@ -47,21 +47,33 @@ export function applyBasicMappings(
   }
 }
 
+function restoreRegExp(value: unknown): unknown {
+  if (
+    value == null ||
+    typeof value !== "object" ||
+    value instanceof RegExp ||
+    !("source" in value) ||
+    typeof value.source !== "string"
+  ) {
+    return value;
+  }
+  const flags = "flags" in value ? value.flags : undefined;
+  return new RegExp(value.source, typeof flags === "string" ? flags : undefined);
+}
+
 export function ensureRegex(regexName: string): void {
   const conf: Record<string, unknown> = runtime.conf;
-  const r = conf[regexName];
-  if (r != null && typeof r === "object" && !(r instanceof RegExp) && "source" in r) {
-    const source = r.source;
-    const flags = "flags" in r ? r.flags : undefined;
-    if (typeof source === "string") {
-      conf[regexName] = new RegExp(source, typeof flags === "string" ? flags : undefined);
-    }
-  }
+  const value = conf[regexName];
+  conf[regexName] = Array.isArray(value) ? value.map(restoreRegExp) : restoreRegExp(value);
 }
 
 function applyRuntimeConf(normal: Normal): void {
   ensureRegex("prevLinkRegex");
   ensureRegex("nextLinkRegex");
+  // Restoring blocklistPattern and lurkingPattern too would fail the getState request below, because
+  // Chrome sends a RegExp as an empty object.
+  ensureRegex("textAnchorPattern");
+  ensureRegex("pageUrlRegex");
   ensureRegex("clickablePattern");
   request<{ state: string }>("getState", {
     blocklistPattern: runtime.conf.blocklistPattern || undefined,

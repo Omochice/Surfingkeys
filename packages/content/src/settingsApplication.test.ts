@@ -283,3 +283,30 @@ describe("applySettings userSettingsApplied event", () => {
     expect(applied).not.toHaveBeenCalled();
   });
 });
+
+describe("applySettings with patterns set by a snippet", () => {
+  let savedTextAnchorPattern: RegExp;
+  let savedPageUrlRegex: (string | RegExp)[];
+
+  beforeEach(() => {
+    savedTextAnchorPattern = runtime.conf.textAnchorPattern;
+    savedPageUrlRegex = runtime.conf.pageUrlRegex;
+  });
+
+  afterEach(() => {
+    runtime.conf.textAnchorPattern = savedTextAnchorPattern;
+    runtime.conf.pageUrlRegex = savedPageUrlRegex;
+  });
+
+  it("turns serialized patterns into working RegExps once the snippet has been applied", () => {
+    const conf = runtime.conf as Record<string, unknown>;
+    applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true, snippets: "snippet" });
+
+    conf["textAnchorPattern"] = { source: String.raw`QQ\w+`, flags: "g" };
+    conf["pageUrlRegex"] = [{ source: String.raw`(list-)(\d+)(\.html)`, flags: "i" }, "(p=)(1)()"];
+    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+
+    expect(runtime.conf.textAnchorPattern).toEqual(/QQ\w+/g);
+    expect(runtime.conf.pageUrlRegex).toEqual([/(list-)(\d+)(\.html)/i, "(p=)(1)()"]);
+  });
+});
