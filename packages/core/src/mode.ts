@@ -121,7 +121,7 @@ function isTyping(event: StackEvent): boolean {
 }
 
 function bufferKeyEvent(name: "keydown" | "keyup", event: StackEvent): void {
-  // Stop the browser from acting on the key while it is held; it is replayed on release.
+  // Letting the key through would let the browser and the page act on it before a mapping can claim it on replay.
   event.preventDefault();
   event.stopImmediatePropagation();
   bufferedKeyEvents.push({ name, event });
@@ -236,7 +236,6 @@ export class ModeHandle {
     if (pos !== -1) {
       this.priority = 0;
       if (peek) {
-        // A peek exit leaves the modes stacked above this one in place.
         modeStack.splice(pos, 1);
       } else {
         dropModesAbove(pos);
@@ -261,8 +260,8 @@ export function suppressKeyUp(keyCode: number): void {
 }
 
 /**
- * Inject the engine env and install the global window listeners that drive the mode hub. The env is
- * stored synchronously so it is reachable even when init itself is deferred.
+ * Inject the engine env and install the window listeners that drive the mode hub. In an empty
+ * `about:blank` frame the listeners are installed once the frame has loaded.
  */
 export function initModeHub(env: EngineEnv, cb?: () => void): void {
   engineEnv = env;

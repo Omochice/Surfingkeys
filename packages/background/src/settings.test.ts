@@ -147,10 +147,6 @@ describe("save", () => {
   });
 
   it("still writes to local storage when the snippet fetch fails", async () => {
-    // A failed fetch must not strand callers: the resolved promise is what
-    // `updateSettings` chains `afterSet` onto, and the `updateSettings` handler
-    // ultimately settles `_response` from there, so leaving it pending hangs the
-    // response forever.
     mockRequest.mockResolvedValue(Result.fail(httpError("/snips.js", new Error("404"), 404)));
     const set = vi.fn();
     const local = { set };
@@ -356,10 +352,6 @@ describe("createSettings — updateSettings", () => {
   });
 
   it("handles a rejected sync write instead of leaving it unhandled", async () => {
-    // The local write succeeds and settles the response, but the fire-and-forget
-    // sync write can reject (e.g. sync quota). That rejection must be caught and
-    // logged rather than surfacing as an unhandled rejection that can terminate
-    // the service worker.
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const localSet = vi.fn().mockResolvedValue(undefined);
     const syncSet = vi.fn().mockRejectedValue(new Error("QUOTA_BYTES quota exceeded"));
@@ -877,8 +869,6 @@ describe("createSettings — resetSettings", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(order).not.toContain("load");
 
-    // Resolving only the local clear must not let the reload run; the sync clear
-    // is still pending.
     resolveLocalClear();
     await new Promise((r) => setTimeout(r, 0));
     expect(order).not.toContain("load");

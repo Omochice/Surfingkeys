@@ -3,11 +3,11 @@ import { setSanitizedContent } from "./utils";
 /** The label the user types to choose a hint element. */
 const hintLabel = new WeakMap<HTMLElement, string>();
 
-/** What choosing a hint element yields. */
-// Hint payload store: values are a heterogeneous mix (HTMLElement for regional hints, a label string,
-// or a { id, windowId } tab descriptor) consumed polymorphically; `unknown` would cascade narrowing
-// across every matched-payload reader.
-// eslint-disable-next-line typescript/no-explicit-any
+/**
+ * What each hint stands for: an element, a text-anchor tuple, a tab's `{ id, windowId }`, or a
+ * dialog label.
+ */
+// eslint-disable-next-line typescript/no-explicit-any -- heterogeneous hint payloads; `unknown` would force narrowing on every reader
 const hintLink = new WeakMap<HTMLElement, any>();
 
 type Hint = HTMLElement;

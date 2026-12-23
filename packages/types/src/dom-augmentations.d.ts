@@ -1,10 +1,7 @@
-// Pure-DOM ambient augmentations shared by every package program that compiles source touching
-// these globals. Each package's tsconfig lists this file in `include` (ambient script .d.ts are
-// not pulled in by following module imports, only by a program's own include/files). It contains
-// no chrome/WebExtension types, so @sk/core can include it while keeping `types: []`.
+// Programs load these augmentations through `types: ["@sk/types"]`, because code that uses the globals imports nothing that would pull them in.
+// A chrome/WebExtension type declared here would leak extension globals into @sk/core.
 //
-// Ambient declaration-merging onto built-in interfaces must use `interface`; the oxlint
-// `typescript/consistent-type-definitions` rule is disabled for this file via .oxlintrc.json.
+// A `type` alias would not merge with the built-in interfaces, so .oxlintrc.json turns `typescript/consistent-type-definitions` off for this file.
 
 declare global {
   interface Element {

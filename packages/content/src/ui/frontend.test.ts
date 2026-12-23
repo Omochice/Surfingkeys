@@ -5,9 +5,9 @@
  * beforeAll.
  *
  * Two paths are absent because jsdom reports zeroes for the layout geometry they read: the position
- * math in actions["showBubble"] (offsetWidth/offsetHeight) and RenderTabs
- * (getBoundingClientRect().height). ShowRichHints is absent for a different reason: its pendingHint
- * timer, in the richHintsForKeystroke range only, is hard to drive reliably.
+ * math in actions["showBubble"] (offsetWidth/offsetHeight) and renderTabs
+ * (getBoundingClientRect().height). The showRichHints path is absent for a different reason: its
+ * pendingHint timer, in the richHintsForKeystroke range only, is hard to drive reliably.
  */
 
 import { conf } from "@sk/core/conf";

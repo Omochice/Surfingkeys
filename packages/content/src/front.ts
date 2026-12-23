@@ -63,9 +63,7 @@ type FrontDeps = {
 };
 
 function createFront({ insert, normal, visual }: FrontDeps) {
-  // Structural self: the dynamic front stub is built up with dozens of expando methods across this
-  // factory and consumed untyped across the postMessage boundary; typing it needs a full rewrite.
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- expando methods are added across this factory and consumed untyped by the postMessage handlers
   const self: any = {};
 
   const uiUserSettings: Record<string, unknown>[] = [];
@@ -159,9 +157,7 @@ function createFront({ insert, normal, visual }: FrontDeps) {
     });
   };
 
-  // Dispatch registry: handlers are stored with their own concrete message types then invoked with a
-  // parsed message; an `unknown` parameter would reject those typed handlers (contravariance).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own message type, which an `unknown` parameter would reject
   const actions: Record<string, (message: any) => any> = {};
   let skCallbacks: Record<string, (res: unknown) => void> = {};
 
@@ -310,15 +306,7 @@ function createFront({ insert, normal, visual }: FrontDeps) {
     }
   };
 
-  /**
-   * Open the omnibar.
-   *
-   * @param {object} args `type` the sub type for the omnibar, which can be `Bookmarks`,
-   *   `AddBookmark`, `History`, `URLs`, `RecentlyClosed`, `TabURLs`, `Tabs`, `Windows`, `VIMarks`,
-   *   `SearchEngine`, `Commands`, `OmniQuery` and `UserURLs`. `initialQuery` prefills the input;
-   *   `tabbed: false` opens in the current tab.
-   * @name Front.openOmnibar
-   */
+  /** Open the omnibar; `type` in `args` selects its kind. */
   self.openOmnibar = (args: Record<string, unknown>) => {
     args["action"] = "openOmnibar";
     self.command(args);
@@ -372,15 +360,7 @@ function createFront({ insert, normal, visual }: FrontDeps) {
     }
   };
 
-  /**
-   * Register an inline query.
-   *
-   * @param {object} args `url`: string or function, the dictionary service url or a function to
-   *   return the dictionary service url, `parseResult`: function, a function to parse result from
-   *   dictionary service and return a HTML string to render explanation, `headers`:
-   *   object[optional], in case your dictionary service needs authentication.
-   * @name Front.registerInlineQuery
-   */
+  /** Turn inline queries on; the user script holds the registered query and answers them. */
   self.registerInlineQuery = () => {
     inlineQuery = true;
   };
@@ -451,7 +431,6 @@ function createFront({ insert, normal, visual }: FrontDeps) {
         insert.enableEmojiInsertion();
       }
       if (window === top) {
-        // left settings are for background, need not broadcast the update, neither persist into storage
         // Skipping an empty report would keep the values of a snippet that has set some before.
         notify("updateSettings", {
           scope: "snippets",

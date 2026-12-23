@@ -81,10 +81,8 @@ describe("chromeSpecifics.getLatestHistoryItem", () => {
 
 describe("chromeSpecifics.loadRawSettings", () => {
   it("degrades gracefully when the sync write fails instead of rejecting", async () => {
-    // Local is newer than sync, so settings are mirrored back to sync. In MV3 the
-    // promise-based storage API rejects on failure (it does not set
-    // chrome.runtime.lastError), so a sync-quota error must be caught and surfaced
-    // as `error` on the returned settings rather than rejecting the whole load.
+    // Local is newer than sync, so the settings are mirrored to sync; that write is the one
+    // rejecting here.
     g.chrome = {
       storage: {
         local: {

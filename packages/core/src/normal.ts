@@ -302,7 +302,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     return state;
   };
   const revertToLurk = (): void => {
-    // peeking exit to keep modes such hints above normal.
+    // A plain exit would also pop the modes stacked above normal, such as hints.
     mode.exit(true);
     if (window === top) {
       notify("setSurfingkeysIcon", {
@@ -353,7 +353,6 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
             unmarkNewlyCreated(newlyCreated);
             keymap.handleKey(event);
           } else {
-            // keep cursor where it is
             insert.enter(realTarget, true);
             if (!event.sk_stopPropagation) {
               // Insert now sits above Normal, so leaving this key to the mode stack would skip Insert.
@@ -391,7 +390,6 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       if (elm && isEditable(elm)) {
         if (passFocusFlag || isAutoFocusMarked(elm)) {
           if (!conf.enableAutoFocus) {
-            // prevent focus on input only when enableAutoFocus is turned off.
             passFocusFlag = false;
           }
         } else {
@@ -407,7 +405,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     }, 0);
   });
   mode.addEventListener("mousedown", (event) => {
-    // only a click from a human being may focus an input
+    // Without enableAutoFocus, trusting a dispatched click would let a page script focus an input.
     if (conf.enableAutoFocus) {
       self.passFocus(true);
     } else {
@@ -416,7 +414,6 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
 
     const realTarget = getRealEdit(event);
     if (realTarget && isEditable(realTarget)) {
-      // keep cursor where it is
       insert.enter(realTarget, true);
     } else {
       insert.exit();
@@ -458,11 +455,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
 
   const passThroughMode = createPassThrough();
   /**
-   * Enter PassThrough mode.
-   *
-   * @param {number} [timeout] How many milliseconds to linger in PassThrough mode, to ignore it
-   *   will stay in PassThrough mode until an Escape key is pressed.
-   * @name Normal.passThrough
+   * Enter PassThrough mode until Escape is pressed or, when `timeout` is given, until that many
+   * milliseconds pass without a key press.
    */
   const passThrough = (timeout?: number): PassThroughMode => {
     passThroughMode.setTimeout(timeout);
@@ -514,7 +508,6 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         } else {
           dispatchSKEvent("hints", ["scrollStarted"]);
           elm.scrollBy({
-            // "instant" is a valid runtime value the lib types omit.
             behavior: "instant",
             left: x,
             top: y,
@@ -690,11 +683,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
   }
 
   /**
-   * Scroll within current target.
-   *
-   * @param {string} type Down | up | pageDown | fullPageDown | pageUp | fullPageUp | top | bottom |
-   *   left | right | leftmost | rightmost | byRatio
-   * @name Normal.scroll
+   * Scroll the current target; `type` names the direction and distance, such as `down` or
+   * `fullPageUp`.
    */
   const scroll = (type: string): void => {
     initScrollIndex();
@@ -843,12 +833,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     });
   };
 
-  /**
-   * Feed keys into Normal mode.
-   *
-   * @param {string} keys The keys to be fed into Normal mode.
-   * @name Normal.feedkeys
-   */
+  /** Feed keys to normal mode as if they were typed. */
   const feedkeys = (keys: string): void => {
     setTimeout(() => {
       const evt = new Event("keydown");
@@ -887,12 +872,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     showBanner(`Mark '${mark}' added for: ${url}.`);
   };
 
-  /**
-   * Jump to a vim-like mark.
-   *
-   * @param {string} mark A vim-like mark.
-   * @name Normal.jumpVIMark
-   */
+  /** Jump to a vim-like mark; `'` returns to the position before the last scroll. */
   const jumpVIMark = (mark: string): void => {
     if (mark === "'") {
       initScrollIndex();
@@ -1031,7 +1011,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         }
       };
 
-      // wait 500 millisecond for keystrokes of Surfingkeys to hide
+      // Capturing at once would put the still visible keystroke hint into the image.
       setTimeout(shoot, 500);
     }, reportError);
   };
@@ -1076,7 +1056,6 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     },
   });
 
-  // Bound scroll actions that may also be used to scroll in Hints mode.
   const hintScrollCodes = new WeakSet<(...args: string[]) => void>();
   const bindScrollForHints = (action: string): (() => void) => {
     const f = () => scroll(action);
@@ -1224,8 +1203,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       !isElementClickable(target) &&
       !target.matches(".cm-matchhighlight")
     ) {
-      // perform inline query after 1 ms
-      // to avoid calling on selection collapse
+      // Querying at once would still see a selection that this click is about to collapse.
       setTimeout(() => {
         dispatchSKEvent("front", ["querySelectedWord"]);
       }, 1);

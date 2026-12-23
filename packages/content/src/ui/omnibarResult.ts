@@ -52,11 +52,8 @@ export function buildOmnibarResult(
 }
 
 /**
- * Order the items the omnibar will render: bottom-positioned omnibars list results in reverse so
- * the first match sits next to the input at the screen bottom.
- *
- * Non-destructive on purpose: the items may be a shared cache reused across keystrokes, so
- * `toReversed` builds a new array rather than reordering in place.
+ * Order the items for display: reversed when `bottom` is set, so the first match sits next to the
+ * input at the screen bottom. `items` itself is never reordered.
  */
 export function orderItemsForDisplay<T>(items: readonly T[], bottom: boolean): readonly T[] {
   return bottom ? items.toReversed() : items;

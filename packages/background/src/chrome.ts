@@ -32,9 +32,8 @@ async function loadRawSettings(
     delete syncSet["localPath"];
     extendObject(rawSet, localSet);
     extendObject(rawSet, syncSet);
-    // The local write is fire-and-forget (sync is the source of truth in this
-    // branch), but a rejection (e.g. local quota) must be caught: an unhandled
-    // rejection can terminate the MV3 service worker.
+    // Propagating a local quota error would fail the whole load, although sync is the source of truth
+    // in this branch.
     save(chrome.storage.local, syncSet).catch((error) => {
       LOG("error", "Failed to mirror sync settings to local storage:", error);
     });

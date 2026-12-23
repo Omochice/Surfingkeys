@@ -677,7 +677,6 @@ describe("goToLastTab", () => {
       handlers: {},
     });
 
-    // onActivatedCb is assigned inside the addListener closure above; assert non-null
     onActivatedCb!({ tabId: 5 });
     onActivatedCb!({ tabId: 6 });
 

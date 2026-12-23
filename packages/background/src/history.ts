@@ -2,8 +2,6 @@ import * as v from "valibot";
 
 import type { MessageHandler } from "./messageHandler";
 
-// Search/history request payloads cross the chrome.runtime boundary, so each is
-// validated before its fields are consumed.
 const searchQuerySchema = v.object({ query: v.optional(v.string()) });
 const getAllURLsSchema = v.object({
   query: v.optional(v.string()),

@@ -2,8 +2,6 @@ import * as v from "valibot";
 
 import type { MessageHandler } from "./messageHandler";
 
-// Bookmark request payloads arrive over chrome.runtime messaging (a trust
-// boundary), so each is validated before use instead of being trusted as-is.
 const bookmarkPageSchema = v.object({
   url: v.string(),
   title: v.string(),

@@ -8,8 +8,6 @@ import type { MessageHandler } from "./messageHandler";
 import { request } from "./request";
 import { saveSession } from "./session";
 
-// Settings fields read from storage are validated before use; storage is a
-// trust boundary, so each consumed field is narrowed from `unknown`.
 const patternSchema = v.optional(v.object({ source: v.string(), flags: v.string() }));
 const blocklistSchema = v.record(v.string(), v.unknown());
 const mouseSelectToQuerySchema = v.optional(v.array(v.string()));
@@ -96,13 +94,9 @@ export async function save(
     if (Result.isSuccess(r)) {
       toSave["snippets"] = r.value;
     } else {
-      // Leave the cached snippets untouched on failure, but still persist so the
-      // chained `afterSet` (and the `updateSettings` response) never hangs on a
-      // bad/unreachable snippet URL.
+      // Throwing here would lose the other settings in `data` over one unreachable snippet URL.
       LOG("error", "Failed to fetch snippets from", localPath, r.error);
     }
-    // storage.set may throw (e.g. quota); swallow so a caller awaiting save
-    // (and the response it settles) never hangs on a bad snippet path.
     try {
       await storage.set(toSave);
     } catch (error) {
@@ -186,9 +180,8 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
   async function updateSettings(diffSettings: Record<string, unknown>): Promise<void> {
     diffSettings["savedAt"] = Date.now();
     await save(chrome.storage.local, diffSettings);
-    // The sync write is fire-and-forget (local is the source of truth), but a
-    // rejection here (e.g. sync quota) must be caught: an unhandled rejection can
-    // terminate the MV3 service worker.
+    // Propagating a sync quota error would report the save as failed, although the local write above
+    // has already gone through.
     save(chrome.storage.sync, diffSettings).catch((error) => {
       LOG("error", "Failed to sync settings:", error);
     });
@@ -486,9 +479,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       return undefined;
     },
     resetSettings: async () => {
-      // The two clears are independent; run them concurrently but reload only
-      // after both settle so the reload observes the cleared storage rather than
-      // racing it and broadcasting stale settings.
+      // Reloading before both clears settle would broadcast stale settings.
       await Promise.all([chrome.storage.local.clear(), chrome.storage.sync.clear()]);
       // Broadcasting only the cleared settings would leave open tabs with their exchanged keys, because
       // a tab keeps every setting that a broadcast does not name.
@@ -519,7 +510,8 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       const { scope, settings, completed = false } = v.parse(updateSettingsMessageSchema, message);
       const error = "";
       if (scope === "snippets") {
-        // Saving these with the stored settings would keep them in effect after the snippet is gone.
+        // Storing and broadcasting these would write to local and sync storage and re-apply the
+        // settings in every tab on each page load that runs the snippet.
         // Accepting the report of a page that still runs a removed snippet would keep its values
         // in effect, because no later page reports.
         if (await isSnippetRegistered()) {

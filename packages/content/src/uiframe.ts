@@ -151,9 +151,7 @@ function createUiHost(onload: (uiHost: UiHost) => void): void {
       replacedOverflow = null;
     }
   };
-  // Dispatch registry: handlers are stored with their own response types then invoked with a parsed
-  // message; an `unknown` parameter would reject those typed handlers (contravariance).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own response type, which an `unknown` parameter would reject
   const actions: Record<string, (response: any) => void> = {};
   let activeContent: ActiveContent = null;
   actions["initFrontendAck"] = () => {
@@ -172,7 +170,8 @@ function createUiHost(onload: (uiHost: UiHost) => void): void {
     if (response.pointerEvents === "none") {
       uiHost.blur();
       iframe.blur();
-      // test with https://docs.google.com/ and https://web.whatsapp.com/
+      // Giving focus back while the frame was already inactive would steal it from the page.
+      // https://docs.google.com/ and https://web.whatsapp.com/ are the sites to check this on.
       if (lastStateOfPointerEvents !== response.pointerEvents && activeContent) {
         activeContent.window.postMessage(
           {

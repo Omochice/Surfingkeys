@@ -16,7 +16,7 @@ function createClipboard(env: EngineEnv): Clipboard {
 
   function clipboardActionWithSelectionPreserved(cb: (selection: Selection | null) => void): void {
     actionWithSelectionPreserved((selection: Selection | null) => {
-      // avoid editable body
+      // Appending to an editable body would put the holder inside the page's own editable content.
       document.documentElement.appendChild(holder);
 
       cb(selection);
@@ -26,16 +26,7 @@ function createClipboard(env: EngineEnv): Clipboard {
   }
 
   return {
-    /**
-     * Read from clipboard.
-     *
-     * @example
-     *   Clipboard.read(function (response) {
-     *     console.log(response.data);
-     *   });
-     *
-     * @name Clipboard.read
-     */
+    /** Read the clipboard; `onReady` receives a response whose `data` is the content. */
     read(onReady) {
       if (
         getBrowserName() === "Firefox" &&
@@ -43,8 +34,8 @@ function createClipboard(env: EngineEnv): Clipboard {
         typeof navigator.clipboard.readText === "function"
       ) {
         navigator.clipboard.readText().then((data) => {
-          // call back onReady in a different thread to avoid breaking UI operations
-          // such as Front.openOmnibar
+          // Calling onReady straight from the promise would break UI operations such as
+          // Front.openOmnibar.
           setTimeout(() => {
             onReady({ data });
           }, 0);
@@ -64,14 +55,7 @@ function createClipboard(env: EngineEnv): Clipboard {
       onReady({ data });
     },
 
-    /**
-     * Write text to clipboard.
-     *
-     * @example
-     *   Clipboard.write(window.location.href);
-     *
-     * @name Clipboard.write
-     */
+    /** Write text to the clipboard. */
     write(text) {
       const cb = () => {
         showBanner("Copied: " + text);

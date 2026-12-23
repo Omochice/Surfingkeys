@@ -18,9 +18,8 @@ const variantSize = 48;
 // otherwise greyed icon.
 const lurkingForeground = ["#gradient-1", "#gradient-3"];
 
-// Expand the viewBox to restore the ~12% margin the previous icons framed with.
-// Applied to both the full and foreground SVGs to keep the lurking overlay
-// aligned with its grey base.
+// Rendering the viewBox as it is would leave the icons without their ~12% margin.
+// Reframing only one of the two SVGs would misalign the lurking overlay with its grey base.
 const frameScale = 1.13;
 const reframe = (svg: string): string => {
   let matched = false;

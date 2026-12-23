@@ -15,9 +15,9 @@ type Normal = ReturnType<typeof createNormal>;
 
 const replacedMetas = new WeakMap<Normal["mappings"], Map<string, TrieMeta[]>>();
 
-/*
- * Apply custom key mappings for basic users, the input is like
- * {"a": "b", "b": "a", "c": "d"}
+/**
+ * Apply key remappings given as `{ originKey: newKey }`. Swaps such as `{ a: "b", b: "a" }` keep
+ * both actions, and an empty `newKey` removes the mapping.
  */
 export function applyBasicMappings(
   api: Api,
@@ -54,8 +54,7 @@ export function applyBasicMappings(
     if (!newKey) {
       continue;
     }
-    // The new key is itself an original key that will be overridden later, so its
-    // meta must be saved before the current map loses it (the `a` in the example).
+    // Mapping over `newKey` first would lose the meta its own entry in `mappings` still needs.
     if (originKeys.has(newKey)) {
       const target = normal.mappings.find(encodeKeystroke(newKey));
       if (target?.meta) {
@@ -87,6 +86,7 @@ function restoreRegExp(value: unknown): unknown {
   return new RegExp(value.source, typeof flags === "string" ? flags : undefined);
 }
 
+/** Turn the named setting back into a RegExp when it holds a serialized `{ source, flags }`. */
 export function ensureRegex(regexName: string): void {
   const settings: Record<string, unknown> = conf;
   const value = settings[regexName];

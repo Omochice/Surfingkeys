@@ -9,9 +9,9 @@ export const tabHistoryStateSchema = v.object({
 type TabHistoryState = v.InferOutput<typeof tabHistoryStateSchema>;
 
 /**
- * Most-recently-used tab navigation ring: the order tabs were activated in (capped at the last 10)
- * plus a cursor for stepping back and forth through it. The activation a navigation triggers is
- * ignored rather than rewriting the ring.
+ * Most-recently-used tab navigation ring: the order tabs were activated in, capped at 11 entries,
+ * plus a cursor for stepping back and forth through it. The `record` of a tab that `navigate` has
+ * just returned leaves the ring unchanged.
  */
 export type TabHistory = {
   /** Record an external tab activation. */
@@ -32,6 +32,7 @@ export type TabHistory = {
   restore(state: TabHistoryState): void;
 };
 
+/** Creates an empty tab history. */
 export function createTabHistory(): TabHistory {
   let tabHistory: number[] = [];
   let tabHistoryIndex = 0;

@@ -51,9 +51,7 @@ const frontendMessageEnvelopeSchema = v.looseObject({
   }),
 });
 
-// Dispatch registry entry: handlers are stored with their own concrete message types then invoked
-// with a parsed message; an `unknown` parameter would reject those typed handlers (contravariance).
-// eslint-disable-next-line typescript/no-explicit-any
+// eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own message type, which an `unknown` parameter would reject
 type FrontActionFn = (message?: any) => any;
 
 type FrontMode = {
@@ -80,8 +78,7 @@ const Front = (() => {
   const { clipboard, insert, normal, hints, visual } = createModeGraph(engineEnv);
 
   const actions: Record<string, FrontActionFn> = {};
-  // Response callbacks are stored with their callers' concrete message types (see FrontActionFn).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- callbacks declare their own message type, as for FrontActionFn
   const callbacks: Record<string, (msg: any) => unknown> = {};
   const destroyListeners: (() => void)[] = [];
   const topSize: [number, number] = [0, 0];
@@ -274,7 +271,6 @@ const Front = (() => {
   }
   function visualCommand(args: { action: string; query?: string | undefined }): void {
     if (usageElement.style.display !== "none") {
-      // Only the in-frame find dispatches here, so the three find actions are exhaustive.
       switch (args.action) {
         case "visualClear": {
           visual.visualClear();
@@ -578,8 +574,7 @@ const Front = (() => {
     modes[mode]?.mappings.remove(KeyboardUtils.encodeKeystroke(keystroke));
   };
   actions["addCommand"] = (message: { name: string; description: string }) => {
-    // User command callback: forwards whatever arguments the user-defined command was invoked with.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- user command callback of arbitrary signature
     const proxyAction = (...args: any[]) => {
       self.contentCommand({
         action: "executeUserCommand",
@@ -590,8 +585,6 @@ const Front = (() => {
     omnibarCommand(message.name, proxyAction, { annotation: message.description });
   };
   actions["getUsage"] = (message: unknown) => {
-    // The ack flag the dispatcher may attach is irrelevant here; only metas and the correlation id
-    // are read, so validate just those and let the schema drop the rest.
     const { metas, id } = v.parse(
       v.object({ metas: v.array(usageMetaSchema), id: v.unknown() }),
       message,
@@ -990,7 +983,6 @@ const StatusBar = (() => {
   let timerHide: ReturnType<typeof setTimeout> | null = null;
   const ui = Front.statusBar;
 
-  // mode: 0, search: 1, searchResult: 2
   const [cells, setCells] = createSignal<StatusCell[]>(["", "", ""]);
   // No JSX in this file, so the component is invoked through a getter prop, which is what keeps
   // `cells` reactive.

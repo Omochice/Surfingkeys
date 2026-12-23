@@ -288,7 +288,6 @@ describe("createVisual — visualEnter()", () => {
     document.body.textContent = "no match here";
     const captured = captureEvents(document);
 
-    // Stub window.find so no match is found.
     const origFind = (window as any).find;
     (window as any).find = () => false;
     try {
@@ -708,8 +707,6 @@ describe("createVisual — getCursorPixelPos()", () => {
   it("returns a DOMRect (all zeros in jsdom since cursor is not in DOM)", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
     const rect = visual.getCursorPixelPos();
-    // In jsdom getBoundingClientRect always returns zeros; the important
-    // contract is that a DOMRect-shaped object is returned, not null/undefined.
     expect(rect).toBeDefined();
     expect(typeof rect.top).toBe("number");
     expect(typeof rect.left).toBe("number");

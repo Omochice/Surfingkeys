@@ -115,8 +115,6 @@ describe("start — initGist", () => {
   });
 
   it("still settles the response when the gist-creation response lacks an id", async () => {
-    // Well-formed JSON whose shape does not match the schema (no `id`): valibot
-    // rejects it just like a parse failure, so the sender still settles.
     mockRequest
       .mockResolvedValueOnce(Result.succeed("[]"))
       .mockResolvedValueOnce(Result.succeed(JSON.stringify({ url: "https://example" })));
@@ -230,8 +228,6 @@ describe("start — readComment", () => {
   it("still settles the response when the comment list entries lack an id", async () => {
     const dispatch = bootDispatch();
     await primeGist(dispatch, "tok-read-list-bad-shape");
-    // Well-formed array whose entries miss the consumed `id` field; valibot
-    // rejects it so the handler reports failure instead of mapping to undefined.
     mockRequest.mockResolvedValue(Result.succeed(JSON.stringify([{ body: "x" }])));
     const sendResponse = vi.fn();
 
@@ -289,8 +285,7 @@ describe("start — requestImage", () => {
 
   /**
    * Stubs the OffscreenCanvas pipeline so the handler reaches a `FileReader` whose `readAsDataURL`
-   * fires the event named by `settleVia`, exercising the error/abort paths the handler must now
-   * reject on instead of hanging.
+   * fires the event named by `settleVia`.
    */
   function stubImagePipeline(
     settleVia: "onerror" | "onabort",
@@ -950,8 +945,7 @@ describe("start — handleMessage dispatch", () => {
   });
 
   it("sends the result synchronously when needResponse is true and the handler returns a truthy value", () => {
-    // getTopURL returns a value synchronously, so with needResponse=true it
-    // should call sendResponse immediately rather than pushing to pendingPorts.
+    // getTopURL is one of the handlers that returns its value synchronously.
     const dispatch = bootDispatch();
     const sendResponse = vi.fn();
     dispatch({ action: "getTopURL", needResponse: true }, {}, sendResponse);
@@ -1273,9 +1267,6 @@ describe("start — initGist returns cached gist when token matches", () => {
     const dispatch = bootDispatch();
     await primeGist(dispatch, "tok-cached");
 
-    // Second initGist with the same token: Gist.initGist resolves the cached gist
-    // id without a network round-trip, and the dispatcher forwards the {gist}
-    // payload asynchronously (keeping the channel open).
     const sendResponse = vi.fn();
     const ret = dispatch(
       { action: "initGist", token: "tok-cached", needResponse: true },
@@ -1293,11 +1284,8 @@ describe("start — readComment malformed per-comment JSON", () => {
     const dispatch = bootDispatch();
     await primeGist(dispatch, "tok-read-comment-bad-json");
 
-    // The Gist closure is a module singleton, so its cachedComments cache leaks across
-    // bootDispatch() calls. Overwrite it with a known single-entry list first so
-    // the malformed-body branch is exercised in isolation regardless of prior
-    // tests; the per-comment read fails here (no more mock) which only re-primes
-    // the cache and is irrelevant to the assertion below.
+    // Without a cached comment id, the response under test would be consumed by the list request
+    // instead.
     mockRequest
       .mockResolvedValueOnce(Result.succeed(JSON.stringify([{ id: "c1" }]))) // listComment
       .mockResolvedValueOnce(Result.succeed(JSON.stringify({ body: "hello" }))); // readComment
@@ -1306,8 +1294,6 @@ describe("start — readComment malformed per-comment JSON", () => {
     await vi.waitFor(() => expect(prime).toHaveBeenCalled());
     mockRequest.mockReset();
 
-    // index 0 now hits the cached entry; its per-comment body is malformed JSON,
-    // so parseGist returns null and readComment settles with status 1.
     mockRequest.mockResolvedValueOnce(Result.succeed("not-json"));
     const sendResponse = vi.fn();
     dispatch(
@@ -1324,8 +1310,8 @@ describe("start — readComment malformed per-comment JSON", () => {
     const dispatch = bootDispatch();
     await primeGist(dispatch, "tok-read-comment-bad-shape");
 
-    // Prime the singleton's cachedComments cache with a single known entry (see the
-    // malformed-JSON sibling test for why the per-comment read here is ignored).
+    // Without a cached comment id, the response under test would be consumed by the list request
+    // instead.
     mockRequest
       .mockResolvedValueOnce(Result.succeed(JSON.stringify([{ id: "c1" }]))) // listComment
       .mockResolvedValueOnce(Result.succeed(JSON.stringify({ body: "hello" }))); // readComment
@@ -1334,8 +1320,6 @@ describe("start — readComment malformed per-comment JSON", () => {
     await vi.waitFor(() => expect(prime).toHaveBeenCalled());
     mockRequest.mockReset();
 
-    // Well-formed JSON whose shape misses the consumed `body` field; valibot
-    // rejects it so readComment settles with status 1.
     mockRequest.mockResolvedValueOnce(Result.succeed(JSON.stringify({ id: "c1" })));
     const sendResponse = vi.fn();
     dispatch(
@@ -1352,8 +1336,8 @@ describe("start — readComment malformed per-comment JSON", () => {
     const dispatch = bootDispatch();
     await primeGist(dispatch, "tok-read-comment-bad-uri");
 
-    // Prime the singleton's cachedComments cache with a single known entry (see the
-    // malformed-JSON sibling test for why the per-comment read here is ignored).
+    // Without a cached comment id, the response under test would be consumed by the list request
+    // instead.
     mockRequest
       .mockResolvedValueOnce(Result.succeed(JSON.stringify([{ id: "c1" }]))) // listComment
       .mockResolvedValueOnce(Result.succeed(JSON.stringify({ body: "hello" }))); // readComment
@@ -1362,9 +1346,7 @@ describe("start — readComment malformed per-comment JSON", () => {
     await vi.waitFor(() => expect(prime).toHaveBeenCalled());
     mockRequest.mockReset();
 
-    // A lone "%" passes the body schema but is malformed percent-encoding, so
-    // decodeURIComponent throws; without a guard the callback never settles and
-    // the runtime sender hangs forever.
+    // A lone "%" is a valid string to the body schema, but decodeURIComponent throws on it.
     mockRequest.mockResolvedValueOnce(Result.succeed(JSON.stringify({ body: "%" })));
     const sendResponse = vi.fn();
     dispatch(
@@ -1412,10 +1394,7 @@ describe("start — initGist clears cachedComments when token changes", () => {
     await vi.waitFor(() => expect(switchDone).toHaveBeenCalledWith({ gist: "gist-B" }));
     mockRequest.mockReset();
 
-    // Now readComment index 0 must NOT reuse stale "cA1" from gist A's cache.
-    // If cachedComments were not cleared the implementation would skip straight
-    // to fetchComment("cA1"), issuing exactly one request.  With the fix it
-    // must re-list gist B's comments first (two requests: list then fetch).
+    // Reusing the "cA1" cached for gist A would skip the list request and issue a single one.
     mockRequest
       .mockResolvedValueOnce(Result.succeed(JSON.stringify([{ id: "cB1" }]))) // listComment gist-B
       .mockResolvedValueOnce(Result.succeed(JSON.stringify({ body: "world" }))); // fetchComment cB1

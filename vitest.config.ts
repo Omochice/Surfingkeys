@@ -11,8 +11,8 @@ export default defineConfig({
       "packages/content/vitest.browser.config.ts",
     ],
     coverage: {
-      // istanbul, not v8: @vitest/coverage-v8 cannot instrument browser-mode projects, and the
-      // browser project (vitest.browser.config.ts) is part of this coverage run.
+      // istanbul, not v8: v8 coverage would fail on the Firefox instance of the browser project,
+      // which has no V8 to instrument.
       provider: "istanbul",
       reporter: ["text", "lcov", "json-summary"],
       include: ["packages/*/src/**/*.{ts,tsx}", "apps/*/src/**/*.{ts,tsx}"],

@@ -26,8 +26,7 @@ type ClipboardLike = { write(text: string): void };
 type HintsLike = {
   create(
     cssSelector: string | Element[] | RegExp,
-    // Mirrors hints.create: the hint target is polymorphic and the callback is typed per callsite.
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- polymorphic hint target, as declared by hints.create
     onHintKey: ((element: any) => void) | null,
     attrs?: Record<string, unknown>,
   ): Promise<number>;
@@ -941,17 +940,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   const styleMap: Record<string, string> = {};
-  /**
-   * Set styles for visual mode.
-   *
-   * @example
-   *   Visual.style("marks", "background-color: #89a1e2;");
-   *   Visual.style("cursor", "background-color: #9065b7;");
-   *
-   * @param {string} element Element in visual mode, which can be `marks` and `cursor`.
-   * @param {string} style Css style
-   * @name Visual.style
-   */
+  /** Set the style of the visual-mode `element`, either `marks` or `cursor`. */
   const style = (element: string, style: string): void => {
     styleMap[element] = style;
 

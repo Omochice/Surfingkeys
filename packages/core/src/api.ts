@@ -20,8 +20,7 @@ import {
 type ModeWithMappings = { name: string; mappings: Trie };
 
 type KeyTarget = {
-  // User keypress handler of arbitrary signature (see mapkey's jscode).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
   code: (...args: any[]) => void;
   repeatIgnore?: boolean;
   takesCount?: boolean;
@@ -74,12 +73,10 @@ export type SearchAliasKeyOptions = {
 export type SearchAliasOptions = SearchAliasKeyOptions & {
   /** The caption shown in front of the omnibar. */
   prompt?: string;
-  /** The query is appended to it to fetch the omnibar's suggestions. */
+  /** Fetches the omnibar's suggestions; takes the query the same way `searchUrl` does. */
   suggestionUrl?: string;
   /** Turns the response from `suggestionUrl` into the list of suggestions. */
-  // User-provided suggestion parser; callers type its response/request for their own engine, which
-  // an `unknown` parameter would reject (contravariance).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- `unknown` parameters would reject parsers typed for their own engine
   parseSuggestion?: (...args: any[]) => unknown;
   skipMaps?: boolean;
   faviconUrl?: string;
@@ -124,8 +121,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     defaultGroup: "insertMode",
   };
   function createKeyTarget(
-    // User keypress handler of arbitrary signature (see mapkey's jscode).
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
     code: (...args: any[]) => void,
     options: {
       annotation: string | string[] | null;
@@ -165,9 +161,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     target: MapkeyTarget,
     keys: string,
     binding: {
-      // User keypress handler of arbitrary signature; `unknown[]` would reject user callbacks that
-      // declare typed parameters (e.g. (mark: string) => void).
-      // eslint-disable-next-line typescript/no-explicit-any
+      // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
       jscode: (...args: any[]) => void;
       options?: MapOptions | undefined;
     },
@@ -221,69 +215,37 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Create a shortcut in normal mode to execute your own action.
-   *
-   * @example
-   *   mapkey("<Space>", function() {
-   *   var btn = document.querySelector("button.ytp-ad-overlay-close-button") || document.querySelector("button.ytp-ad-skip-button") || document.querySelector('ytd-watch-flexy button.ytp-play-button');
-   *   btn.click();
-   *   }, {annotation: "pause/resume on youtube", domain: /youtube.com/i});
-   *
-   * @param jscode If it takes a parameter, the next pressed key is fed to it.
-   */
+  /** Map keys in normal mode; a `jscode` that takes a parameter is fed the next pressed key. */
   function mapkey(
     keys: string,
-    // User keypress handler of arbitrary signature; `unknown[]` would reject user callbacks that
-    // declare typed parameters (e.g. (mark: string) => void).
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
     jscode: (...args: any[]) => void,
     options?: MapOptions,
   ): void {
     mapkeyInMode(normalTarget, keys, { jscode, options });
   }
 
-  /**
-   * Create a shortcut in visual mode to execute your own action.
-   *
-   * @see mapkey
-   */
+  /** Map keys in visual mode, as {@link mapkey} does in normal mode. */
   function vmapkey(
     keys: string,
-    // User keypress handler of arbitrary signature; `unknown[]` would reject user callbacks that
-    // declare typed parameters (e.g. (mark: string) => void).
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
     jscode: (...args: any[]) => void,
     options?: MapOptions,
   ): void {
     mapkeyInMode(visualTarget, keys, { jscode, options });
   }
 
-  /**
-   * Create a shortcut in insert mode to execute your own action.
-   *
-   * @see mapkey
-   */
+  /** Map keys in insert mode, as {@link mapkey} does in normal mode. */
   function imapkey(
     keys: string,
-    // User keypress handler of arbitrary signature; `unknown[]` would reject user callbacks that
-    // declare typed parameters (e.g. (mark: string) => void).
-    // eslint-disable-next-line typescript/no-explicit-any
+    // eslint-disable-next-line typescript/no-explicit-any -- user keypress handler; `unknown[]` would reject callbacks with typed parameters
     jscode: (...args: any[]) => void,
     options?: MapOptions,
   ): void {
     mapkeyInMode(insertTarget, keys, { jscode, options });
   }
 
-  /**
-   * Map a key sequence to another in normal mode.
-   *
-   * @example
-   *   map(";d", "<Ctrl-Alt-d>");
-   *
-   * @param {string} newKeystroke A key sequence to replace
-   * @param {string} oldKeystroke A key sequence to be replaced
-   */
+  /** Map a key sequence in normal mode to the action of `oldKeystroke`, or to a `:command`. */
   function map(newKeystroke: string, oldKeystroke: string, options?: RemapOptions): void {
     const { domain, annotation, group } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -319,14 +281,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Unmap a key sequence in normal mode.
-   *
-   * @example
-   *   unmap("<<", { domain: /youtube.com/ });
-   *
-   * @param {string} keystroke A key sequence to be removed.
-   */
+  /** Unmap a key sequence in normal mode. */
   function unmap(keystroke: string, options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -348,14 +303,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Unmap all keybindings except those specified.
-   *
-   * @example
-   *   unmapAllExcept(["E", "R", "T"], { domain: /google.com|twitter.com/ });
-   *
-   * @param {array} keystrokes The keybindings you want to keep.
-   */
+  /** Unmap every key sequence of normal and insert mode except `keystrokes`. */
   function unmapAllExcept(keystrokes: string[], options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -376,13 +324,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Map a key sequence to another in insert mode.
-   *
-   * @param {string} newKeystroke A key sequence to replace
-   * @param {string} oldKeystroke A key sequence to be replaced
-   * @see map
-   */
+  /** Map a key sequence in insert mode to the action of `oldKeystroke`. */
   function imap(newKeystroke: string, oldKeystroke: string, options?: RemapInModeOptions): void {
     const { domain, annotation } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -390,12 +332,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Unmap a key sequence in insert mode.
-   *
-   * @param {string} keystroke A key sequence to be removed.
-   * @see unmap
-   */
+  /** Unmap a key sequence in insert mode. */
   function iunmap(keystroke: string, options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -403,13 +340,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Map a key sequence to another in omnibar.
-   *
-   * @param {string} newKeystroke A key sequence to replace
-   * @param {string} oldKeystroke A key sequence to be replaced
-   * @see map
-   */
+  /** Map a key sequence in the omnibar to the action of `oldKeystroke`. */
   function cmap(newKeystroke: string, oldKeystroke: string, options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -417,15 +348,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Unmap a key sequence in omnibar.
-   *
-   * @example
-   *   cunmap("<Ctrl-j>");
-   *
-   * @param {string} keystroke A key sequence to be removed.
-   * @see unmap
-   */
+  /** Unmap a key sequence in the omnibar. */
   function cunmap(keystroke: string, options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -433,13 +356,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Map a key sequence to another in visual mode.
-   *
-   * @param {string} newKeystroke A key sequence to replace
-   * @param {string} oldKeystroke A key sequence to be replaced
-   * @see map
-   */
+  /** Map a key sequence in visual mode to the action of `oldKeystroke`. */
   function vmap(newKeystroke: string, oldKeystroke: string, options?: RemapInModeOptions): void {
     const { domain, annotation } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -447,12 +364,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Unmap a key sequence in visual mode.
-   *
-   * @param {string} keystroke A key sequence to be removed.
-   * @see unmap
-   */
+  /** Unmap a key sequence in visual mode. */
   function vunmap(keystroke: string, options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -460,13 +372,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Map a key sequence to another in lurk mode.
-   *
-   * @param {string} newKeystroke A key sequence to replace
-   * @param {string} oldKeystroke A key sequence to be replaced
-   * @see map
-   */
+  /** Map a key sequence in lurk mode to the action of `oldKeystroke`. */
   function lmap(newKeystroke: string, oldKeystroke: string, options?: DomainOptions): void {
     const { domain } = options ?? {};
     if (isDomainApplicable(domain)) {
@@ -475,21 +381,9 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
   }
 
   /**
-   * Add a search engine alias into Omnibar.
+   * Add a search engine reachable from the omnibar and from `searchLeaderKey` + `alias`.
    *
-   * @example
-   *   addSearchAlias("d", "https://duckduckgo.com/?q=", {
-   *     prompt: "duckduckgo",
-   *     suggestionUrl: "https://duckduckgo.com/ac/?q=",
-   *     parseSuggestion: function (response) {
-   *       return JSON.parse(response.text).map(function (r) {
-   *         return r.phrase;
-   *       });
-   *     },
-   *   });
-   *
-   * @param alias Typed in the omnibar and followed by `space` to switch to this engine.
-   * @param searchUrl The query is appended, or replaces `{0}` when the URL holds one.
+   * @param searchUrl The query is appended, or replaces `{0}` or `%s` when the URL holds one.
    * @throws When `alias` contains a non-ASCII character.
    */
   function addSearchAlias(alias: string, searchUrl: string, options?: SearchAliasOptions): void {
@@ -546,12 +440,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Remove a search engine alias from Omnibar.
-   *
-   * @example
-   *   removeSearchAlias("d");
-   */
+  /** Remove a search engine added by {@link addSearchAlias}, along with its key mappings. */
   function removeSearchAlias(alias: string, options?: SearchAliasKeyOptions): void {
     const searchLeaderKey = options?.searchLeaderKey || "s";
     const onlyThisSiteKey = options?.onlyThisSiteKey || "o";
@@ -572,12 +461,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     }
   }
 
-  /**
-   * Search selected with.
-   *
-   * @example
-   *   searchSelectedWith("https://translate.google.com/?hl=en#auto/en/");
-   */
+  /** Search the selected text, or the clipboard when nothing is selected. */
   function searchSelectedWith(searchUrl: string, options?: SearchSelectedWithOptions): void {
     const { onlyThisSite, interactive, alias } = options ?? {};
     let query = window.getSelection()!.toString();

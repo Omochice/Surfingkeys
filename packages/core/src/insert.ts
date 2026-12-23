@@ -141,7 +141,6 @@ function createInsert(env: EngineEnv): InsertMode {
   function setEndOfContenteditable(contentEditableElement: HTMLElement): void {
     const range = document.createRange();
     range.selectNodeContents(contentEditableElement);
-    // false collapses to the end rather than the start
     range.collapse(false);
     const selection = window.getSelection()!;
     selection.removeAllRanges();
@@ -264,8 +263,7 @@ function createInsert(env: EngineEnv): InsertMode {
     annotation: "Exit insert mode",
     group: "insertMode",
     stopPropagation: (key: string) => {
-      // return true only if bind key is not an ASCII key
-      // so that imap(',,', "<Esc>") won't leave a comma in input
+      // Letting the last key of an alias such as imap(",,", "<Esc>") through would leave a comma in the input.
       return key.charCodeAt(0) < 256;
     },
     code: () => {
@@ -305,8 +303,7 @@ function createInsert(env: EngineEnv): InsertMode {
     }
     if (event.sk_keyName?.length) {
       keymap.handleKey(event, (last) => {
-        // for insert mode to insert unmapped chars with preceding chars same as some mapkeys
-        // such as, to insert `,m` in case of mapkey `,,` defined.
+        // Dropping the keys a partial match swallowed would lose them from the input, such as the first comma of `,m` when `,,` is mapped.
         const prefixWord = last.getPrefixWord();
         if (prefixWord) {
           const editEl = getRealEdit();
@@ -352,8 +349,8 @@ function createInsert(env: EngineEnv): InsertMode {
   });
   mode.addEventListener("focus", (event) => {
     const realTarget = getRealEdit(event);
-    // We get a focus event with target = window when the browser window looses focus.
-    // Ignore this event.
+    // The window itself is the target when the browser window regains focus.
+    // Exiting then would drop insert mode from an input that is still focused.
     if (event.target !== window && !isEditable(realTarget)) {
       self.exit();
     } else {

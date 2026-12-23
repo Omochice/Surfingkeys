@@ -1,9 +1,6 @@
 import DOMPurify from "dompurify";
 
-// Minimal WebExtension API stub so content-script modules, which touch
-// `chrome.*` at import time (e.g. runtime.js registers an onMessage listener),
-// can be imported under jsdom. Tests that need specific behaviour should
-// override individual members with vi.fn().
+// Modules such as @sk/messaging/runtime touch `chrome.*` at import time, so importing them under jsdom would throw without this stub.
 const noop = (): void => {};
 
 const chromeStub = {

@@ -2,11 +2,6 @@ import { chromeRuntimeError } from "@sk/common/result";
 import { repeatCount } from "@sk/core/repeatCount";
 import { reportError } from "@sk/core/report";
 
-// notify stays on the raw, callback-less chrome.runtime.sendMessage rather than the
-// promise-based BrowserAdapter: the polyfill's promise form would turn every unanswered
-// send into an unhandled rejection. request wraps that same callback-form send for
-// callers that do handle a rejection. onMessage stays here for the same callback contract.
-
 const actionsRepeatBackground = [
   "closeTab",
   "nextTab",
@@ -27,8 +22,8 @@ function buildPayload(
   const a: Record<string, unknown> = args || {};
   a["action"] = action;
   if (actionsRepeatBackground.includes(action)) {
-    // if the action can only be repeated in background, pass repeats to background with args,
-    // and set repeatCount.value 1, so that it won't be repeated in foreground's _handleMapKey
+    // The background applies the repeats itself.
+    // Leaving repeatCount above 1 would make the keymap repeat the whole action here as well.
     a["repeats"] = repeatCount.value;
     repeatCount.value = 1;
   }
@@ -74,9 +69,7 @@ function request<R = unknown>(action: string, args?: Record<string, unknown>): P
 }
 
 type MessageHandler = (
-  // Dispatch registry: handlers narrow the message themselves; a shared `unknown` parameter would
-  // reject handlers declared with their own concrete message type (contravariance).
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- handlers declare their own message type, which an `unknown` parameter would reject
   msg: any,
   sender: unknown,
   sendResponse: (response?: unknown) => void,

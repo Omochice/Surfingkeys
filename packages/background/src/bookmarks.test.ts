@@ -133,9 +133,6 @@ describe("createBookmarkHandlers", () => {
   });
 
   it("createBookmark still creates the new bookmark when an old removal fails", async () => {
-    // A bookmark removed concurrently elsewhere makes chrome.bookmarks.remove
-    // reject; that must not abort the create (matches the original
-    // fire-and-forget tolerance).
     const created: any[] = [];
     g.chrome.bookmarks = {
       search: vi.fn().mockResolvedValue([{ id: "gone" }]),
@@ -170,8 +167,6 @@ describe("createBookmarkHandlers", () => {
     expect(remove.mock.calls.map((c) => c[0])).toEqual(["7", "8"]);
   });
 
-  // `sender` is optional in the MessageHandler signature, so it can be undefined
-  // entirely (not just missing a tab); the handlers must not throw.
   it("getBookmark returns empty bookmarks without querying when there is no sender", async () => {
     const search = vi.fn();
     g.chrome.bookmarks = { search };

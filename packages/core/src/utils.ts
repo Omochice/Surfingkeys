@@ -73,43 +73,27 @@ function isElementClickable(e: Element): boolean {
 }
 
 /**
- * Show message in banner.
+ * Show a message in a banner.
  *
- * @example
- *   Front.showBanner(window.location.href);
- *
- * @param {string} msg The message to be displayed in banner.
- * @param {number} [timeout=1600] Milliseconds after which the banner will disappear. Default is
- *   `1600`
- * @name Front.showBanner
+ * @param timeout Milliseconds before the banner hides.
  */
 function showBanner(msg: string, timeout?: number): void {
   dispatchSKEvent("front", ["showBanner", msg, timeout]);
 }
 
-/**
- * Show message in popup.
- *
- * @example
- *   Front.showPopup(window.location.href);
- *
- * @param {string} msg The message to be displayed in popup.
- * @name Front.showPopup
- */
+/** Show a message in a popup. */
 function showPopup(msg: string): void {
   dispatchSKEvent("front", ["showPopup", msg]);
 }
 
 function initSKFunctionListener(
   name: string,
-  // Heterogeneous handler registry: each listener has its own concrete parameter list and is invoked
-  // with the event's spread detail, so no single non-any signature accepts and calls them all.
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- each listener has its own parameter list, which no other signature accepts
   interfaces: Record<string, (...args: any[]) => void>,
   capture?: boolean,
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- each callback has its own parameter list, as in `interfaces`
 ): Record<string, (...args: any[]) => void> {
-  // eslint-disable-next-line typescript/no-explicit-any
+  // eslint-disable-next-line typescript/no-explicit-any -- each callback has its own parameter list, as in `interfaces`
   const callbacks: Record<string, (...args: any[]) => void> = {};
 
   const opts = capture ? { capture: true } : {};
@@ -269,12 +253,9 @@ function isElementDrawn(e: Element, rect?: DOMRect): boolean {
 }
 
 /**
- * Check whether an element is in viewport.
+ * Whether any part of an element is in the viewport.
  *
- * @param {Element} el The element to be checked.
- * @param {boolean} [ignoreSize=false] Whether to ignore size of the element, otherwise the element
- *   must be with size 4*4. Default is `false`
- * @returns {boolean}
+ * @param ignoreSize Counts an element with no drawn size as visible.
  */
 function isElementPartiallyInViewport(el: Element, ignoreSize?: boolean): boolean {
   const rect = el.getBoundingClientRect();
@@ -485,16 +466,8 @@ function filterOverlapElements(elements: Element[]): Element[] {
 }
 
 /**
- * Get all clickable elements. SurfingKeys has its own logic to identify clickable elements, such as
- * a `HTMLAnchorElement` or elements with cursor as pointer. This function provides two parameters
- * to identify those clickable elements that SurfingKeys failed to identify.
- *
- * @example
- *   var elms = getClickableElements("[rel=link]", /click this/);
- *
- * @param {string} selectorString Extra css selector of those clickable elements.
- * @param {regex} pattern A regular expression that matches text of the clickable elements.
- * @returns {array} Array of clickable elements.
+ * The visible pointer-cursor elements that match `selectorString`, or whose text or `aria-label`
+ * matches `pattern`.
  */
 function getClickableElements(selectorString: string, pattern?: RegExp): Element[] {
   const nodes = listElements(
@@ -515,7 +488,12 @@ function getClickableElements(selectorString: string, pattern?: RegExp): Element
   return filterOverlapElements(nodes);
 }
 
-// `flag === 0` returns the live TreeWalker; every other flag collects matching nodes.
+/**
+ * The visible text nodes under `root` that match `pattern`.
+ *
+ * @param flag `0` returns the live TreeWalker, `1` the first match, `-1` the last, `2` the parent
+ *   of every match, and any other value every match.
+ */
 function getTextNodes(root: Node, pattern: RegExp, flag: 0): TreeWalker;
 function getTextNodes(root: Node, pattern: RegExp, flag?: number): Node[];
 function getTextNodes(root: Node, pattern: RegExp, flag?: number): Node[] | TreeWalker {
@@ -679,7 +657,6 @@ function mapInMode(
   if (oldMap?.meta == null) return undefined;
   const newKeystroke = KeyboardUtils.encodeKeystroke(remap.newKeystroke);
   mode.mappings.remove(newKeystroke);
-  // meta.word need to be new
   let meta: Omit<TrieMeta, "word"> = { ...oldMap.meta };
   if (remap.annotation) {
     meta = { ...meta, annotation: normalizeAnnotation(remap.annotation) };

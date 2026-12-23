@@ -1,10 +1,8 @@
 import { SAFE_HTML_OPTIONS, setSanitizedContent } from "@sk/core/utils";
 import { describe, expect, it } from "vitest";
 
-// Runs in a real browser (vitest.browser.config.ts): jsdom has no Element.setHTML, and the unit
-// suite shims it with DOMPurify, which would mask the real sanitizer dropping class/data-*
-// attributes. This pins the behaviour the styling and key-picker hooks depend on, guarding against
-// the regression where setHTML's default sanitizer stripped those attributes.
+// jsdom has no Element.setHTML, and the DOMPurify shim of the unit suite would mask the real
+// sanitizer dropping the class and data-* attributes that styling and the key picker need.
 describe("Element.setHTML attribute preservation in a real browser", () => {
   it("keeps the class and data-* attributes that styling and behaviour rely on", () => {
     const el = document.createElement("div");
@@ -31,10 +29,9 @@ describe("Element.setHTML attribute preservation in a real browser", () => {
   });
 
   it("keeps style attributes intentionally, matching DOMPurify and the UI that depends on them", () => {
-    // The native sanitizer is stricter than DOMPurify, but DOMPurify (the predecessor) also kept
-    // style by default, and internal markup relies on it (favicon backgrounds, the omnibar search
-    // icon's width, opacity hints). removeAttributes:[] preserves it deliberately; assert on a
-    // substring since the browser normalises the style value.
+    // Internal markup relies on style (favicon backgrounds, the omnibar search icon's width), which
+    // the default sanitizer would drop.
+    // The browser normalises the value, so an exact match would fail.
     const el = document.createElement("div");
     el.setHTML('<span style="width: 20px;">x</span>', SAFE_HTML_OPTIONS);
     expect(el.querySelector("span")?.getAttribute("style")).toContain("20px");

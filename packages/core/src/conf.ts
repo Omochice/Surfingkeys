@@ -54,7 +54,7 @@ type RuntimeConf = {
   tabsThreshold: number;
   verticalTabs: boolean;
   textAnchorPattern: RegExp;
-  /** Frame origins for which `getFrameId` skips content-script initialization. */
+  /** Origins of frames skipped when cycling through the frames of a page. */
   ignoredFrameHosts: string[];
   scrollFriction: number;
   /** Limits visual-mode hints to `[top, left, bottom, right]`. */

@@ -10,10 +10,7 @@ export type ResultItemProps = {
   className?: string | undefined;
   focused: boolean;
   onSelect: () => void;
-  /**
-   * Favicon URL set on the row's `<img class=icon>` after render, bypassing sanitization on
-   * purpose: Chrome's `chrome-extension://…/_favicon` URLs would otherwise be stripped.
-   */
+  /** Favicon URL set on the row's `<img class=icon>` after render. */
   faviconSrc?: string | undefined;
 };
 
