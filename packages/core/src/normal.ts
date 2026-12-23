@@ -1,3 +1,5 @@
+import { type SkError, chromeRuntimeError } from "@sk/common/result";
+
 import { conf } from "./conf";
 import { isAutoFocusMarked, isNewlyCreated, unmarkNewlyCreated } from "./domFlags";
 import type { EngineEnv } from "./engineEnv";
@@ -923,6 +925,8 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     request<{ width: number }>("getCaptureSize").then((response) => {
       const scale = response.width / window.innerWidth;
 
+      const scrollBehavior = elm.style.scrollBehavior;
+      elm.style.scrollBehavior = "auto";
       elm.scrollTop = 0;
       elm.scrollLeft = 0;
       let lastScrollTop = -1;
@@ -934,6 +938,13 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       const borderStyle = elm.style.borderStyle;
       elm.style.borderStyle = "none";
       dispatchSKEvent("front", ["toggleStatus", false]);
+      const restore = (): void => {
+        dispatchSKEvent("front", ["toggleStatus", true]);
+        elm.style.overflowY = overflowY;
+        elm.style.overflowX = overflowX;
+        elm.style.borderStyle = borderStyle;
+        elm.style.scrollBehavior = scrollBehavior;
+      };
 
       let destinationX = 0;
       let destinationY = 0;
@@ -970,6 +981,22 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       const ctx = canvas.getContext("2d")!;
 
       const img = document.createElement("img");
+      const abort = (error: SkError): void => {
+        restore();
+        reportError(error);
+      };
+      const shoot = (): void => {
+        request<{ dataUrl?: string; error?: string }>("captureVisibleTab").then(
+          ({ dataUrl, error }) => {
+            if (dataUrl == null) {
+              abort(chromeRuntimeError("captureVisibleTab", error));
+            } else {
+              img.src = dataUrl;
+            }
+          },
+          abort,
+        );
+      };
 
       img.onload = function () {
         ctx.drawImage(
@@ -985,52 +1012,27 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         );
         if (lastScrollTop === elm.scrollTop) {
           if (lastScrollLeft === elm.scrollLeft) {
-            dispatchSKEvent("front", ["toggleStatus", true]);
+            restore();
             showPopup(`<img src='${canvas.toDataURL("image/png")}' />`);
-            elm.style.overflowY = overflowY;
-            elm.style.overflowX = overflowX;
-            elm.style.borderStyle = borderStyle;
           } else {
             lastScrollTop = -1;
             elm.scrollTop = 0;
             destinationY = 0;
             lastScrollLeft = elm.scrollLeft;
-            if (elm.scrollLeft + 2 * viewportWidth < contentWidth) {
-              elm.scrollLeft += viewportWidth;
-              destinationX += viewportWidth * scale;
-            } else {
-              elm.scrollLeft += contentWidth % viewportWidth;
-              destinationX = elm.scrollLeft * scale;
-            }
-            setTimeout(() => {
-              request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-                img.src = response.dataUrl;
-              }, reportError);
-            }, 1000);
+            elm.scrollLeft = Math.min(elm.scrollLeft + viewportWidth, contentWidth - viewportWidth);
+            destinationX = elm.scrollLeft * scale;
+            setTimeout(shoot, 1000);
           }
         } else {
           lastScrollTop = elm.scrollTop;
-          if (elm.scrollTop + 2 * viewportHeight < contentHeight) {
-            elm.scrollTop += viewportHeight;
-            destinationY += viewportHeight * scale;
-          } else {
-            elm.scrollTop += contentHeight % viewportHeight;
-            destinationY = elm.scrollTop * scale;
-          }
-          setTimeout(() => {
-            request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-              img.src = response.dataUrl;
-            }, reportError);
-          }, 1000);
+          elm.scrollTop = Math.min(elm.scrollTop + viewportHeight, contentHeight - viewportHeight);
+          destinationY = elm.scrollTop * scale;
+          setTimeout(shoot, 1000);
         }
       };
 
       // wait 500 millisecond for keystrokes of Surfingkeys to hide
-      setTimeout(() => {
-        request<{ dataUrl: string }>("captureVisibleTab").then((response) => {
-          img.src = response.dataUrl;
-        }, reportError);
-      }, 500);
+      setTimeout(shoot, 500);
     }, reportError);
   };
 

@@ -1,3 +1,4 @@
+import { chromeRuntimeError } from "@sk/common/result";
 import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1289,6 +1290,7 @@ describe("createNormal captureElement", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+    document.documentElement.removeAttribute("style");
     Reflect.deleteProperty(document, "scrollingElement");
   });
 
@@ -1371,6 +1373,121 @@ describe("createNormal captureElement", () => {
       (e) => Array.isArray(e.detail) && e.detail[0] === "toggleStatus" && e.detail[1] === false,
     );
     expect(toggleFalseEvents.length).toBeGreaterThan(0);
+  });
+
+  describe("of a pane larger than the window", () => {
+    let pane: HTMLElement;
+    let draws: { shown: [number, number]; at: [number, number] }[];
+
+    beforeEach(() => {
+      pane = document.createElement("div");
+      document.body.append(pane);
+      draws = [];
+    });
+
+    afterEach(() => {
+      pane.remove();
+    });
+
+    async function capture(
+      width: number,
+      height: number,
+      screenshot: () => Promise<unknown> = async () => ({ dataUrl: "data:shot" }),
+    ): Promise<void> {
+      const offset = { scrollLeft: 0, scrollTop: 0 };
+      const defineOffset = (name: keyof typeof offset, max: number): void => {
+        Object.defineProperty(pane, name, {
+          get: () => offset[name],
+          set: (value: number) => {
+            const move = (): void => {
+              offset[name] = Math.min(max, Math.max(0, value));
+            };
+            if (pane.style.scrollBehavior === "smooth") setTimeout(move, 300);
+            else move();
+          },
+        });
+      };
+      defineOffset("scrollLeft", width - window.innerWidth);
+      defineOffset("scrollTop", height - window.innerHeight);
+      Object.defineProperties(pane, {
+        scrollWidth: { value: width },
+        scrollHeight: { value: height },
+      });
+      pane.getBoundingClientRect = () => new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+
+      let shown: [number, number] = [0, 0];
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+        drawImage: (...args: number[]) => draws.push({ shown, at: [args[5]!, args[6]!] }),
+      } as any);
+      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:,");
+      vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+        this: HTMLImageElement,
+        value: unknown,
+      ) {
+        if (value != null) this.onload?.(new Event("load"));
+      });
+      const request = async (action: string): Promise<unknown> => {
+        if (action === "getCaptureSize") return { width: window.innerWidth };
+        shown = [offset.scrollLeft, offset.scrollTop];
+        return screenshot();
+      };
+      const captureEnv = { ...env, request } as EngineEnv;
+
+      createNormal(insertStub, captureEnv).captureElement(pane);
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+
+    it("draws every screen when the pane is an exact number of screens in size", async () => {
+      const { innerWidth, innerHeight } = window;
+
+      await capture(2 * innerWidth, 3 * innerHeight);
+
+      expect(new Set(draws.map(({ at }) => at.join()))).toEqual(
+        new Set(
+          [0, innerWidth].flatMap((x) =>
+            [0, innerHeight, 2 * innerHeight].map((y) => [x, y].join()),
+          ),
+        ),
+      );
+    });
+
+    it("draws every screen where it belongs when the pane scrolls smoothly", async () => {
+      pane.style.scrollBehavior = "smooth";
+
+      await capture(window.innerWidth, 2.5 * window.innerHeight);
+
+      expect(draws.filter(({ shown, at }) => shown.join() !== at.join())).toEqual([]);
+      expect(pane.style.scrollBehavior).toBe("smooth");
+    });
+
+    it.each([
+      // The background answers a handler that rejected with an `error` response.
+      ["is answered with an error", async () => ({ error: "cannot capture" })],
+      [
+        "cannot be requested",
+        () => Promise.reject(chromeRuntimeError("captureVisibleTab", "cannot capture")),
+      ],
+    ])("restores the page and reports when a screenshot %s", async (_, failure) => {
+      pane.style.overflowY = "auto";
+      const front: unknown[] = [];
+      const record = (e: Event): void => {
+        front.push((e as CustomEvent).detail);
+      };
+      document.addEventListener("surfingkeys:front", record);
+      const screenshot = vi
+        .fn<() => Promise<unknown>>(failure)
+        .mockResolvedValueOnce({ dataUrl: "data:shot" });
+
+      await capture(window.innerWidth, 3 * window.innerHeight, screenshot);
+      document.removeEventListener("surfingkeys:front", record);
+
+      expect(pane.getAttribute("style")).toBe("overflow-y: auto;");
+      expect(front).toEqual([
+        ["toggleStatus", false],
+        ["toggleStatus", true],
+        ["showPopup", "[runtime exception] captureVisibleTab: cannot capture"],
+      ]);
+    });
   });
 });
 
