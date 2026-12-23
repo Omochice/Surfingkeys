@@ -18,7 +18,7 @@ export const Usage: Component<UsageProps> = (props) => {
       <For each={props.groups}>{(group) => <div ref={setSafeHtml(() => group)} />}</For>
       <p style={{ float: "right", width: "100%", "text-align": "right" }}>
         <a
-          href="https://github.com/brookhong/surfingkeys"
+          href="https://github.com/Omochice/Surfingkeys"
           target="_blank"
           style={{ color: "#0095dd" }}
         >
