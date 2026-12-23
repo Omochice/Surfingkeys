@@ -126,15 +126,10 @@ type AddBookmarkHandler = OmnibarHandler & { page?: BookmarkPage };
 /** Debounced onInput, so the cancelable variant is kept. */
 type OpenURLsHandler = OmnibarHandler & { onInput?: DebouncedFunction };
 
-/**
- * The omnibar API surface the per-type handlers drive. `cachedPromise` is a shared slot cleared on
- * close; each handler resolves it with its own type and reads it back through a local typed
- * promise.
- */
+/** The omnibar API surface the per-type handlers drive. */
 type Omnibar = {
   input: HTMLInputElement;
   resultsDiv: HTMLElement;
-  cachedPromise?: Promise<unknown>;
   command?: (
     cmd: string,
     jscode: (args: string[]) => void,
@@ -921,8 +916,6 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
   };
 
   ui.onHide = () => {
-    delete self.cachedPromise;
-    // `delete` only removes object properties, so these locals are nulled instead.
     urlItems = null;
     bookmarkFolders = null;
     refocusDeletable = false;
@@ -1539,7 +1532,6 @@ function OpenTabs(omnibar: Omnibar): OmnibarHandler {
     filter?: string;
     tabsThreshold?: number;
   } = {};
-  // A locally-typed view of the shared cache slot so onInput reads typed tabs.
   let tabsPromise: Promise<TabItem[]> | undefined;
   self.getResults = () => {
     tabsPromise = new Promise<TabItem[]>((resolve) => {
@@ -1554,7 +1546,6 @@ function OpenTabs(omnibar: Omnibar): OmnibarHandler {
         reportError,
       );
     });
-    omnibar.cachedPromise = tabsPromise;
   };
   self.onOpen = (args?: { action?: string; filter?: string }) => {
     if (args && args.action === "gather") {
@@ -1595,7 +1586,6 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
     focusFirstCandidate: true,
   };
 
-  // A locally-typed view of the shared cache slot so onInput reads typed tabs.
   let tabsPromise: Promise<TabItem[]> | undefined;
   self.getResults = () => {
     tabsPromise = new Promise<TabItem[]>((resolve) => {
@@ -1605,7 +1595,6 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
         resolve(response.tabs);
       }, reportError);
     });
-    omnibar.cachedPromise = tabsPromise;
   };
   self.onOpen = () => {
     self.prompt = "close tabs";
@@ -1653,7 +1642,6 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
     prompt: "Move current tab to window",
   };
 
-  // A locally-typed view of the shared cache slot so onInput reads typed windows.
   let windowsPromise: Promise<WindowItem[]> | undefined;
   self.getResults = () => {
     windowsPromise = new Promise<WindowItem[]>((resolve) => {
@@ -1661,7 +1649,6 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
         resolve(response.windows);
       }, reportError);
     });
-    omnibar.cachedPromise = windowsPromise;
   };
   self.onEnter = () => {
     const fi = omnibar.focusedResult();

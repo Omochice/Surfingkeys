@@ -45,10 +45,6 @@ function makeVisual() {
   };
 }
 
-function makeBrowser() {
-  return {};
-}
-
 type MessageHandlerFn = (event: MessageEvent) => void;
 
 function captureMessageHandler(): {
@@ -138,7 +134,6 @@ describe("createFront window message handler — action dispatch", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -159,7 +154,7 @@ describe("createFront window message handler — action dispatch", () => {
   it("calls visual.visualClear for visualClear action", () => {
     const visual = makeVisual();
     const { handler, restore } = captureMessageHandler();
-    createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual });
     restore();
     const messageHandler = handler()!;
 
@@ -171,7 +166,7 @@ describe("createFront window message handler — action dispatch", () => {
   it("calls visual.emptySelection for emptySelection action", () => {
     const visual = makeVisual();
     const { handler, restore } = captureMessageHandler();
-    createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual });
     restore();
     const messageHandler = handler()!;
 
@@ -183,7 +178,7 @@ describe("createFront window message handler — action dispatch", () => {
   it("calls visual.visualEnter with query for visualEnter action", () => {
     const visual = makeVisual();
     const { handler, restore } = captureMessageHandler();
-    createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual });
     restore();
     const messageHandler = handler()!;
 
@@ -197,7 +192,7 @@ describe("createFront window message handler — action dispatch", () => {
     try {
       const visual = makeVisual();
       const { handler, restore } = captureMessageHandler();
-      createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+      createFront({ insert: makeInsert(), normal: makeNormal(), visual });
       restore();
       const messageHandler = handler()!;
 
@@ -216,7 +211,7 @@ describe("createFront window message handler — action dispatch", () => {
     try {
       const visual = makeVisual();
       const { handler, restore } = captureMessageHandler();
-      createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+      createFront({ insert: makeInsert(), normal: makeNormal(), visual });
       restore();
       const messageHandler = handler()!;
 
@@ -235,7 +230,7 @@ describe("createFront window message handler — action dispatch", () => {
   it("deactivated/activated actions toggle the frontActive flag", () => {
     const visual = makeVisual();
     const { handler, restore } = captureMessageHandler();
-    createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual });
     restore();
     const messageHandler = handler()!;
 
@@ -256,7 +251,6 @@ describe("createFront addSearchAlias — getSearchSuggestions with function list
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -292,7 +286,6 @@ describe("createFront getSearchSuggestions — non-function listSuggestion dispa
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -334,7 +327,6 @@ describe("createFront actions[dialogResponse] — triggers onDialogResponseOk ca
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restoreMsg();
     restoreSK();
@@ -356,7 +348,6 @@ describe("createFront actions[dialogResponse] — triggers onDialogResponseOk ca
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restoreMsg();
     restoreSK();
@@ -389,7 +380,6 @@ describe("createFront registerInlineQuery — performInlineQuery dispatches user
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     front.registerInlineQuery();
@@ -431,7 +421,6 @@ describe("createFront chooseTab — notify delegation", () => {
       insert: makeInsert(),
       normal,
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     front.chooseTab();
@@ -452,7 +441,6 @@ describe("createFront openOmnibar", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     front.openOmnibar({ type: "OmniQuery", extra: "search term", style: "" });
@@ -471,7 +459,6 @@ describe("createFront showUsage / getAllAnnotations — includes lurk mode trie"
       insert: makeInsert(),
       normal,
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     front.showUsage();
@@ -491,7 +478,6 @@ describe("createFront SKEvent front channel — hideKeystroke / showKeystroke", 
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const frontHandler = skHandler()!;
@@ -516,7 +502,7 @@ describe("createFront SKEvent front channel — removeMapkey", () => {
 
   it("sends a removeMapkey command carrying the mode and the keystroke", async () => {
     const mockCreateUiHost = createUiHost as ReturnType<typeof vi.fn>;
-    mockCreateUiHost.mockImplementation((_browser: unknown, onReady: (host: unknown) => void) => {
+    mockCreateUiHost.mockImplementation((onReady: (host: unknown) => void) => {
       onReady({});
     });
 
@@ -525,7 +511,6 @@ describe("createFront SKEvent front channel — removeMapkey", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const frontHandler = skHandler()!;
@@ -564,7 +549,7 @@ describe("createFront applySettingsFromSnippets — enableEmojiInsertion propaga
   it("calls insert.enableEmojiInsertion when the snippet enables it", () => {
     const insert = makeInsert();
     const { handler: skHandler, restore } = captureFrontSKHandler();
-    createFront({ insert, normal: makeNormal(), visual: makeVisual(), browser: makeBrowser() });
+    createFront({ insert, normal: makeNormal(), visual: makeVisual() });
     restore();
     const frontHandler = skHandler()!;
 
@@ -589,12 +574,7 @@ describe("createFront applySettingsFromSnippets — report to the background", (
   function reportsOf(settings: Record<string, unknown>, completed = true): unknown[] {
     const sendMessage = vi.spyOn(chrome.runtime, "sendMessage");
     const { handler: skHandler, restore } = captureFrontSKHandler();
-    createFront({
-      insert: makeInsert(),
-      normal: makeNormal(),
-      visual: makeVisual(),
-      browser: makeBrowser(),
-    });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual: makeVisual() });
     restore();
     invokeFrontSK(skHandler()!, ["applySettingsFromSnippets", settings, { completed }]);
     return sendMessage.mock.calls.map(([message]) => message);
@@ -639,7 +619,6 @@ describe("createFront runtime.on focusFrame — highlights when frameId matches"
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     const focusFrameHandler = capturedHandlers["focusFrame"];
@@ -663,7 +642,7 @@ describe("createFront window message handler — DictoriumViewReady activates wh
   it("sets frontActive=true on DictoriumViewReady, enabling subsequent actions", () => {
     const visual = makeVisual();
     const { handler, restore } = captureMessageHandler();
-    createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual });
     restore();
     const messageHandler = handler()!;
 
@@ -686,7 +665,7 @@ describe("createFront window message handler — activated message while inactiv
   it("routes the activated message through the inactive path and re-activates", () => {
     const visual = makeVisual();
     const { handler, restore } = captureMessageHandler();
-    createFront({ insert: makeInsert(), normal: makeNormal(), visual, browser: makeBrowser() });
+    createFront({ insert: makeInsert(), normal: makeNormal(), visual });
     restore();
     const messageHandler = handler()!;
 
@@ -705,7 +684,6 @@ describe("createFront window message handler — stopImmediatePropagation behavi
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -731,7 +709,6 @@ describe("createFront window message handler — stopImmediatePropagation behavi
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -758,7 +735,6 @@ describe("createFront removeSearchAlias — queues applyUICommand for removeSear
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     expect(() => {
@@ -778,7 +754,6 @@ describe("createFront setHintsCharacters — queues applyUICommand", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     expect(() => {
@@ -798,7 +773,6 @@ describe("createFront executeCommand — triggers newFrontEnd", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     front.executeCommand("tabNext");
@@ -816,7 +790,6 @@ describe("createFront getUsage — builds annotations and delivers via newFrontE
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     const cb = vi.fn();
     front.getUsage(cb);
@@ -832,7 +805,6 @@ describe("createFront actions[getPageText] — ack path posts body text", () => 
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -868,7 +840,6 @@ describe("createFront actions[getBackFocus] — calls window.focus", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -890,7 +861,6 @@ describe("createFront addSearchAlias — without suggestionURL skips listSuggest
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -944,7 +914,6 @@ describe("createFront window message — frontendDestroyed resets frontend", () 
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restore();
     const messageHandler = handler()!;
@@ -975,7 +944,6 @@ describe("createFront self.attach — calls showModeStatus", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     expect(() => {
@@ -993,7 +961,6 @@ describe("createFront self.attach — calls showModeStatus", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
 
     front.attach();
@@ -1014,7 +981,7 @@ describe("createFront self.detach — schedules tryDetach on the uiHost", () => 
     const tryDetach = vi.fn();
     const mockCreateUiHost = createUiHost as ReturnType<typeof vi.fn>;
     mockCreateUiHost.mockClear();
-    mockCreateUiHost.mockImplementation((_browser: any, cb: (res: any) => void) => {
+    mockCreateUiHost.mockImplementation((cb: (res: any) => void) => {
       cb({ tryDetach });
     });
 
@@ -1022,7 +989,6 @@ describe("createFront self.detach — schedules tryDetach on the uiHost", () => 
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     front.attach();
 
@@ -1045,7 +1011,7 @@ describe("createFront self.attach — cancels pending detach timer", () => {
     const tryDetach = vi.fn();
     const mockCreateUiHost = createUiHost as ReturnType<typeof vi.fn>;
     mockCreateUiHost.mockClear();
-    mockCreateUiHost.mockImplementation((_browser: any, cb: (res: any) => void) => {
+    mockCreateUiHost.mockImplementation((cb: (res: any) => void) => {
       cb({ tryDetach });
     });
 
@@ -1053,7 +1019,6 @@ describe("createFront self.attach — cancels pending detach timer", () => {
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     front.attach();
 
@@ -1079,7 +1044,6 @@ describe("createFront actions[getSearchSuggestions] — non-function dispatches 
       insert: makeInsert(),
       normal: makeNormal(),
       visual: makeVisual(),
-      browser: makeBrowser(),
     });
     restoreMsg();
     const messageHandler = msgHandler()!;

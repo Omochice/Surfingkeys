@@ -25,4 +25,4 @@ optionsMain({
   setSanitizedContent,
   showBanner,
 });
-start({});
+start();

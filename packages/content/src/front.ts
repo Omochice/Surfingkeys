@@ -1,4 +1,3 @@
-import { isInUIFrame } from "@sk/adapter/platform-utils";
 import { markSurfingKeysElement } from "@sk/core/domFlags";
 import { dispatchSKEvent } from "@sk/core/events";
 import { showModeStatus } from "@sk/core/mode";
@@ -11,7 +10,6 @@ import {
   getDocumentOrigin,
   initSKFunctionListener,
   regExpReplacer,
-  requireElement,
 } from "@sk/core/utils";
 import { tabOpenLink } from "@sk/messaging/messagingActions";
 import { notify, runtime } from "@sk/messaging/runtime";
@@ -53,10 +51,6 @@ type VisualLike = {
   visualEnter(q: string): void;
   emptySelection(): void;
 };
-type BrowserLike = {
-  getBackFocusFromFrontend?: () => void;
-  focusFrontend?: (iframe: HTMLIFrameElement) => void;
-};
 
 type QueryPos = { top: number; left: number; height: number; width: number };
 
@@ -66,10 +60,9 @@ type FrontDeps = {
   insert: InsertLike;
   normal: NormalLike;
   visual: VisualLike;
-  browser: BrowserLike;
 };
 
-function createFront({ insert, normal, visual, browser }: FrontDeps) {
+function createFront({ insert, normal, visual }: FrontDeps) {
   // Structural self: the dynamic front stub is built up with dozens of expando methods across this
   // factory and consumed untyped across the postMessage boundary; typing it needs a full rewrite.
   // eslint-disable-next-line typescript/no-explicit-any
@@ -86,7 +79,7 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
 
   function newFrontEnd() {
     frontendPromise = new Promise<UiHost>((resolve) => {
-      createUiHost(browser, (res) => {
+      createUiHost((res) => {
         resolve(res);
         applyUserSettings();
       });
@@ -332,8 +325,6 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
   };
 
   let inlineQuery = false;
-  // Called as both (result) and (pos, result) across the messaging paths.
-  let inlineQueryResult: ((...args: unknown[]) => void) | undefined;
   self.performInlineQuery = (
     query: string,
     pos: QueryPos,
@@ -375,20 +366,6 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
         showQueryResult(pos, res);
       };
       dispatchSKEvent("user", ["performInlineQuery", query, callbackId]);
-    } else if (isInUIFrame()) {
-      inlineQueryResult = (result) => {
-        showQueryResult(pos, result);
-      };
-      requireElement<HTMLIFrameElement>("#proxyFrame").contentWindow!.postMessage(
-        {
-          surfingkeysContentData: {
-            action: "performInlineQuery",
-            pos: pos,
-            query: query,
-          },
-        },
-        "*",
-      );
     } else {
       tabOpenLink("https://github.com/brookhong/Surfingkeys/wiki/Register-inline-query");
       hidePopup();
@@ -740,8 +717,6 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
             );
           },
         );
-      } else if (message.action === "performInlineQueryResult") {
-        inlineQueryResult?.(message.pos, message.result);
       } else if (message.action === "frontendDestroyed") {
         frontendPromise = undefined;
       } else if (frontActive) {

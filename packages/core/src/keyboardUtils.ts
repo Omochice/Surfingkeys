@@ -75,17 +75,10 @@ const keyCodesMac = new Map<string, [string, string]>([
 ]);
 
 const keyCodes = {
-  ESC: 27,
   backspace: 8,
-  deleteKey: 46,
   enter: 13,
-  ctrlEnter: 10,
   space: 32,
   shiftKey: 16,
-  ctrlKey: 17,
-  f1: 112,
-  f12: 123,
-  comma: 188,
   tab: 9,
   downArrow: 40,
   upArrow: 38,
