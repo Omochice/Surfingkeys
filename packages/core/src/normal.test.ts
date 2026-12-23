@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conf } from "./conf";
 import { markAutoFocus, markNewlyCreated } from "./domFlags";
 import type { EngineEnv } from "./engineEnv";
+import createInsert from "./insert";
 import KeyboardUtils from "./keyboardUtils";
 import { getCurrentMode } from "./mode";
 import createNormal from "./normal";
@@ -177,6 +178,25 @@ describe("createNormal keydown handler — newly-created focus steal", () => {
     expect(insert.enter).toHaveBeenCalledWith(textarea, true);
 
     textarea.remove();
+  });
+
+  it("steals focus only once from an editable element inside a newly-created container", () => {
+    const insert = { enter: vi.fn(), exit: vi.fn() };
+    const normal = createNormal(insert, env);
+    const container = document.createElement("div");
+    const textarea = document.createElement("textarea");
+    container.append(textarea);
+    document.body.append(container);
+    markNewlyCreated(container);
+    const blur = vi.spyOn(textarea, "blur");
+
+    dispatchKeydown(normal, textarea);
+    dispatchKeydown(normal, textarea);
+
+    expect(blur).toHaveBeenCalledOnce();
+    expect(insert.enter).toHaveBeenCalledWith(textarea, true);
+
+    container.remove();
   });
 });
 
@@ -2080,6 +2100,23 @@ describe("createNormal keydown handler — editable target branches", () => {
     input.remove();
   });
 
+  it("runs an Insert mapping on the key press that enters Insert mode", () => {
+    const normal = createNormal(createInsert(env), env);
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.value = "foo bar";
+    input.focus();
+    input.setSelectionRange(7, 7);
+
+    const event = dispatchKeydownWith(normal, input, KeyboardUtils.encodeKeystroke("<Ctrl-u>"));
+    const value = input.value;
+    input.remove();
+
+    expect(getCurrentMode()?.name).toBe("Insert");
+    expect(value).toBe("");
+    expect(event.sk_stopPropagation).toBe(true);
+  });
+
   it("shows the 'Press i' hint and routes the key through mappings when editableBodyCare is on and body is the target", () => {
     const savedCare = conf.editableBodyCare;
     const savedShow = conf.showModeStatus;
@@ -2107,7 +2144,7 @@ describe("createNormal keydown handler — editable target branches", () => {
   it("stops propagation and focuses the body when 'i' is pressed with editableBodyCare on the body", () => {
     const savedCare = conf.editableBodyCare;
     conf.editableBodyCare = true;
-    const insert = { enter: vi.fn(), exit: vi.fn() };
+    const insert = { enter: vi.fn(), exit: vi.fn(), handleKeydown: vi.fn() };
     const normal = createNormal(insert, env);
     Object.defineProperty(document.body, "isContentEditable", {
       value: true,
@@ -2121,6 +2158,7 @@ describe("createNormal keydown handler — editable target branches", () => {
     expect(event.sk_stopPropagation).toBe(true);
     expect(passFocus).toHaveBeenCalledWith(true);
     expect(focus).toHaveBeenCalledOnce();
+    expect(insert.handleKeydown).not.toHaveBeenCalled();
 
     Reflect.deleteProperty(document.body, "isContentEditable");
     conf.editableBodyCare = savedCare;

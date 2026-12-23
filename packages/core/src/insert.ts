@@ -60,6 +60,8 @@ type InsertMode = {
   keymap: Keymap;
   enter(elm: HTMLElement, keepCursor?: boolean): void;
   exit(): void;
+  /** Handle a keydown as if Insert mode had been active when it was pressed. */
+  handleKeydown(event: Event): void;
   enableEmojiInsertion(): void;
 };
 
@@ -332,6 +334,9 @@ function createInsert(env: EngineEnv): InsertMode {
     },
     exit(): void {
       mode.exit();
+    },
+    handleKeydown(event: Event): void {
+      mode.eventListeners["keydown"]?.(event);
     },
   };
 
