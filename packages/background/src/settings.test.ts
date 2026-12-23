@@ -53,6 +53,12 @@ function makeUnit(over: Partial<SettingsDeps> = {}) {
   return { unit: createSettings(deps), deps };
 }
 
+function makeAdvancedUnit() {
+  return makeUnit({
+    browser: { loadRawSettings: vi.fn().mockResolvedValue({ showAdvanced: true }) },
+  });
+}
+
 describe("getSubSettings", () => {
   const set = { a: 1, b: 2, c: 3 };
 
@@ -792,6 +798,39 @@ describe("createSettings — loadSettingsFromUrl", () => {
     expect(result.snippets).toBe("LOADED_SNIPPETS");
   });
 
+  it.each([
+    { behaviour: "registers", showAdvanced: true, registrations: 1 },
+    { behaviour: "does not register", showAdvanced: false, registrations: 0 },
+    { behaviour: "does not register", showAdvanced: undefined, registrations: 0 },
+  ])(
+    "$behaviour the loaded snippet when the stored showAdvanced is $showAdvanced",
+    async ({ showAdvanced, registrations }) => {
+      mockRequest.mockResolvedValue(Result.succeed("LOADED_SNIPPETS"));
+      const register = vi.fn();
+      g.chrome.userScripts = {
+        configureWorld: vi.fn(),
+        getScripts: vi.fn().mockResolvedValue([]),
+        register,
+      };
+      g.chrome.storage = { local: { set: vi.fn() }, sync: { set: vi.fn() } };
+      g.chrome.tabs = { query: vi.fn().mockResolvedValue([]) };
+      const { unit } = makeUnit({
+        browser: { loadRawSettings: vi.fn().mockResolvedValue({ showAdvanced }) },
+      });
+
+      const loadSettingsFromUrl = unit.handlers["loadSettingsFromUrl"];
+      expectDefined(loadSettingsFromUrl);
+      const result = await loadSettingsFromUrl(
+        { url: "http://example.com/settings.js" },
+        {},
+        vi.fn(),
+      );
+
+      expect(register).toHaveBeenCalledTimes(registrations);
+      expect(result).toEqual({ status: "Succeeded", snippets: "LOADED_SNIPPETS" });
+    },
+  );
+
   it("responds with failure when the URL fetch fails", async () => {
     mockRequest.mockResolvedValue(
       Result.fail(httpError("http://example.com/settings.js", new Error("net error"))),
@@ -1220,7 +1259,7 @@ describe("createSettings — registerUserScript branch: existing script same cod
       getURL: () => "chrome-extension://abc/",
     };
 
-    const { unit } = makeUnit();
+    const { unit } = makeAdvancedUnit();
 
     const loadSettingsFromUrl = unit.handlers["loadSettingsFromUrl"];
     expectDefined(loadSettingsFromUrl);
@@ -1247,7 +1286,7 @@ describe("createSettings — registerUserScript runAt", () => {
 
   async function loadSnippets(snippets: string) {
     mockRequest.mockResolvedValue(Result.succeed(snippets));
-    const { unit } = makeUnit();
+    const { unit } = makeAdvancedUnit();
     const loadSettingsFromUrl = unit.handlers["loadSettingsFromUrl"];
     expectDefined(loadSettingsFromUrl);
     await loadSettingsFromUrl({ url: "http://example.com/settings.js" }, {}, vi.fn());
@@ -1388,7 +1427,7 @@ describe("createSettings — registerUserScript register/unregister branches", (
     const { register, unregister } = chromeWithUserScripts(
       vi.fn().mockResolvedValue([{ js: [{ code: "/* stale code */" }] }]),
     );
-    const { unit } = makeUnit();
+    const { unit } = makeAdvancedUnit();
 
     const loadSettingsFromUrl = unit.handlers["loadSettingsFromUrl"];
     expectDefined(loadSettingsFromUrl);
@@ -1401,7 +1440,7 @@ describe("createSettings — registerUserScript register/unregister branches", (
 
   it("registers directly without unregistering when no script is stored yet", async () => {
     const { register, unregister } = chromeWithUserScripts(vi.fn().mockResolvedValue([]));
-    const { unit } = makeUnit();
+    const { unit } = makeAdvancedUnit();
 
     const loadSettingsFromUrl = unit.handlers["loadSettingsFromUrl"];
     expectDefined(loadSettingsFromUrl);
@@ -1417,7 +1456,7 @@ describe("createSettings — registerUserScript register/unregister branches", (
     register.mockRejectedValue(
       new Error("No changes to loaded scripts would result from this operation."),
     );
-    const { unit } = makeUnit();
+    const { unit } = makeAdvancedUnit();
 
     const loadSettingsFromUrl = unit.handlers["loadSettingsFromUrl"];
     expectDefined(loadSettingsFromUrl);

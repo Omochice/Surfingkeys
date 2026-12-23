@@ -243,7 +243,8 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
     if (Result.isSuccess(r)) {
       const resp = r.value;
       await updateAndPostSettings({ localPath: url, snippets: resp });
-      await registerUserScript(resp);
+      const stored = await loadSettings("showAdvanced");
+      await registerUserScript(stored["showAdvanced"] ? resp : null);
       return { status: "Succeeded", snippets: resp };
     }
     return { status: "Failed" };
