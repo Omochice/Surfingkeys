@@ -11,6 +11,7 @@
     "typescript/consistent-type-assertions": ["warn", { "assertionStyle": "never" }],
     "typescript/no-explicit-any": "error",
     "typescript/consistent-type-definitions": ["error", "type"],
+    "typescript/consistent-type-imports": "error",
     "no-unused-expressions": ["error", { "allowShortCircuit": true, "allowTernary": true }],
     "no-underscore-dangle": "error",
     "max-params": ["error", { "max": 3 }],
@@ -102,6 +103,70 @@
           {
             "property": "onMessage",
             "message": "Register a handler with runtime.on from @sk/messaging/runtime; the engine leaves that to @sk/content."
+          },
+          {
+            "property": "connect",
+            "message": "A port bypasses the message handlers; send through request or notify instead."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "call",
+            "message": "Avoid Function.prototype.call; call the function or method directly."
+          },
+          {
+            "property": "bind",
+            "message": "Avoid Function.prototype.bind; prefer an arrow closure, e.g. () => fn(arg)."
+          },
+          {
+            "property": "sendMessage",
+            "message": "Send through request or notify, taken from EngineEnv in the engine and from @sk/messaging/runtime elsewhere."
+          },
+          {
+            "property": "onMessage",
+            "message": "Register a handler with runtime.on from @sk/messaging/runtime; the engine leaves that to @sk/content."
+          },
+          {
+            "property": "connect",
+            "message": "A port bypasses the message handlers; send through request or notify instead."
+          },
+          {
+            "property": "chrome",
+            "message": "This package stays free of WebExtension APIs; take the capability as an injected argument."
+          },
+          {
+            "property": "browser",
+            "message": "This package stays free of WebExtension APIs; take the capability as an injected argument."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/common/**", "packages/log/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "call",
+            "message": "Avoid Function.prototype.call; call the function or method directly."
+          },
+          {
+            "property": "bind",
+            "message": "Avoid Function.prototype.bind; prefer an arrow closure, e.g. () => fn(arg)."
+          },
+          {
+            "property": "chrome",
+            "message": "This package stays free of WebExtension APIs; take the capability as an injected argument."
+          },
+          {
+            "property": "browser",
+            "message": "This package stays free of WebExtension APIs; take the capability as an injected argument."
           }
         ]
       }
@@ -290,7 +355,8 @@
           }
         ],
         "no-restricted-properties": "off",
-        "typescript/consistent-type-assertions": "off"
+        "typescript/consistent-type-assertions": "off",
+        "typescript/consistent-type-imports": "off"
       }
     }
   ]

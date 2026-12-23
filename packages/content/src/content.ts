@@ -11,7 +11,7 @@ import {
   releaseBufferedKeyEvents,
 } from "@sk/core/mode";
 import createModeGraph, { type ModeContext } from "@sk/core/modeGraph";
-import createNormal from "@sk/core/normal";
+import type createNormal from "@sk/core/normal";
 import startScrollNodeObserver from "@sk/core/observer";
 import { reportError } from "@sk/core/report";
 import { getRealEdit, showBanner } from "@sk/core/utils";
