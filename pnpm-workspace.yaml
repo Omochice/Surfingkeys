@@ -6,7 +6,7 @@ catalog:
   "@solidjs/vite-plugin": 3.0.1
   "@solidjs/web": 2.0.5
   "@types/chrome": 0.3.10
-  dompurify: 3.5.1
+  dompurify: 3.5.2
   fast-check: 4.11.1
   jsdom: 31.3.0
   npm-run-all2: 9.1.0
