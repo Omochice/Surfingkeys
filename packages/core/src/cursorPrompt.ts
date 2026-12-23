@@ -37,7 +37,7 @@ class CursorPrompt<T> {
   matchStart = -1;
   activator: string | undefined = "";
   data?: T[];
-  #suppressKeyup = false;
+  #renderedQuery = "";
 
   constructor({ renderer, picker, fetcher, matches }: CursorPromptOptions<T>) {
     this.element = createElementWithContent("div", "", {
@@ -60,13 +60,11 @@ class CursorPrompt<T> {
       if (event.sk_keyName?.length) {
         keymap.handleKey(event);
       }
-      event.sk_suppressed = true;
+      event.sk_suppressed = this.#isShown();
     });
     mode.addEventListener("keyup", () => this.onKeyUp());
+    mode.onExit = () => this.element.remove();
 
-    mappings.add(KeyboardUtils.encodeKeystroke("<Esc>"), {
-      code: () => this.close(),
-    });
     // The prompt stays active while nothing is shown so that candidates can appear as the user
     // keeps typing; these keys therefore act only on visible candidates and otherwise reach the
     // page, where closing the prompt instead would stop completion right after the activator.
@@ -78,6 +76,10 @@ class CursorPrompt<T> {
         }
       },
     });
+    mappings.add(
+      KeyboardUtils.encodeKeystroke("<Esc>"),
+      whenShown(() => this.close()),
+    );
     mappings.add(
       KeyboardUtils.encodeKeystroke("<Enter>"),
       whenShown(() => this.onEnter()),
@@ -131,8 +133,6 @@ class CursorPrompt<T> {
         });
     }
 
-    this.#suppressKeyup = false;
-
     this.mode.enter();
   }
 
@@ -143,18 +143,17 @@ class CursorPrompt<T> {
       return;
     }
     const selected = this.element.querySelector("div.selected")!;
-    const nextIndex = (items.indexOf(selected) + (backward ? -1 : 1)) % items.length;
+    const nextIndex = (items.indexOf(selected) + (backward ? -1 : 1) + items.length) % items.length;
     selected.classList.remove("selected");
     const next = items[nextIndex];
     if (next) {
       next.classList.add("selected");
     }
-    this.#suppressKeyup = true;
   }
 
   onEnter(): void {
     const d = this.picker(this.element.querySelector("div.selected")!);
-    const newPos = this.matchStart + d.length;
+    const newPos = this.matchStart + this.insertOffset + d.length;
 
     if (this.isNativeInput) {
       const input = this.#requireNativeInput();
@@ -206,15 +205,23 @@ class CursorPrompt<T> {
   }
 
   onKeyUp(): void {
-    if (!this.#suppressKeyup && this.matchStart !== -1) {
-      const [v, selectionStart] = this.#getValueAndSelectionStart();
-      if (selectionStart < this.matchStart || v[this.matchStart - 1] !== this.activator) {
-        this.element.remove();
-      } else {
+    if (this.matchStart !== -1) {
+      if (this.#isActivatorBeforeCaret()) {
         this.#render();
+      } else {
+        this.close();
       }
     }
-    this.#suppressKeyup = false;
+  }
+
+  #isActivatorBeforeCaret(): boolean {
+    // Reading the text right away would throw once a contenteditable is emptied, because the
+    // selection then sits on the element itself.
+    if (!this.isNativeInput && !(document.getSelection()?.focusNode instanceof Text)) {
+      return false;
+    }
+    const [v, selectionStart] = this.#getValueAndSelectionStart();
+    return selectionStart >= this.matchStart && v[this.matchStart - 1] === this.activator;
   }
 
   // #render detaches the element without clearing it when nothing matches, so the stale children
@@ -224,7 +231,6 @@ class CursorPrompt<T> {
   }
 
   close(): void {
-    this.element.remove();
     this.mode.exit();
   }
 
@@ -238,7 +244,14 @@ class CursorPrompt<T> {
       const focus = this.#requireTextFocus(selection);
       query = focus.data.slice(this.matchStart, selection.focusOffset);
     }
-    if (query.length < this.threshold || query[0] === " ") {
+    // Rendering an unchanged query again would move the selection back to the first candidate.
+    if (this.#isShown() && query === this.#renderedQuery) {
+      return;
+    }
+    this.#renderedQuery = query;
+    if (/\s/.test(query)) {
+      this.close();
+    } else if (query.length < this.threshold) {
       this.element.remove();
     } else {
       const choices = (this.data ?? [])
@@ -279,7 +292,7 @@ class CursorPrompt<T> {
     const span = document.createElement("span");
     mask.style.font = css.font;
     mask.style.position = "fixed";
-    setSanitizedContent(mask, input.value);
+    mask.textContent = input.value;
     mask.style.left = input.clientLeft + bounds.left + "px";
     mask.style.top = input.clientTop + bounds.top + "px";
     mask.style.color = "red";

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CursorPrompt from "./cursorPrompt";
 import type { EngineEnv } from "./engineEnv";
-import { initModeHub } from "./mode";
+import KeyboardUtils from "./keyboardUtils";
+import { ModeHandle, getCurrentMode, initModeHub } from "./mode";
 
 const renderer = (choice: string) => `<div class="item">${choice}</div>`;
 const picker = (el: Element) => el.textContent ?? "";
@@ -16,17 +17,19 @@ describe("CursorPrompt constructor", () => {
   });
 });
 
-// jsdom has no layout engine, so scrollIntoView and getBoundingClientRect, which
+// jsdom has no layout engine, so scrollIntoView, getBoundingClientRect and getClientRects, which
 // activate() reaches through its render path, are not functional.
 function stubLayout(): () => void {
   const origGetBCR = Element.prototype.getBoundingClientRect;
   const origScrollIntoView = Element.prototype.scrollIntoView;
-  Element.prototype.getBoundingClientRect = () =>
-    ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+  const rect = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+  Element.prototype.getBoundingClientRect = () => rect;
   Element.prototype.scrollIntoView = () => {};
+  Range.prototype.getClientRects = () => [rect] as unknown as DOMRectList;
   return () => {
     Element.prototype.getBoundingClientRect = origGetBCR;
     Element.prototype.scrollIntoView = origScrollIntoView;
+    Reflect.deleteProperty(Range.prototype, "getClientRects");
   };
 }
 
@@ -139,6 +142,20 @@ describe("CursorPrompt activate (native input)", () => {
     expect(() => cp.onKeyUp()).not.toThrow();
     cp.close();
   });
+
+  it("positions the candidates when the field holds HTML-like text after the caret", () => {
+    input.value = "a <b> tag : tail";
+    input.setSelectionRange(11, 11);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["smile"], threshold: 2 });
+
+    input.value = "a <b> tag :sm tail";
+    input.setSelectionRange(13, 13);
+    cp.onKeyUp();
+
+    expect(cp.element.style.position).toBe("fixed");
+    cp.close();
+  });
 });
 
 describe("CursorPrompt onEnter (native input)", () => {
@@ -218,6 +235,23 @@ describe("CursorPrompt close", () => {
     document.body.replaceChildren();
   });
 
+  it("removes the candidates when the mode below the prompt exits", () => {
+    const restoreLayout = stubLayout();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.value = ":";
+    const below = new ModeHandle("Below");
+    below.enter();
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["apple"] });
+    expect(cp.element.isConnected).toBe(true);
+
+    below.exit();
+
+    expect(cp.element.isConnected).toBe(false);
+    restoreLayout();
+  });
+
   it("removes the prompt element from the DOM", () => {
     const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
     document.body.appendChild(cp.element);
@@ -275,6 +309,40 @@ describe("CursorPrompt rotate", () => {
 
     expect(b.classList.contains("selected")).toBe(false);
     expect(a.classList.contains("selected")).toBe(true);
+  });
+
+  it("wraps around from first to last on backward rotation", () => {
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    const a = document.createElement("div");
+    a.className = "selected";
+    a.textContent = "alpha";
+    const b = document.createElement("div");
+    b.textContent = "beta";
+    cp.element.append(a, b);
+
+    cp.rotate(true);
+
+    expect(a.classList.contains("selected")).toBe(false);
+    expect(b.classList.contains("selected")).toBe(true);
+  });
+
+  it("keeps the chosen candidate when Tab and then Shift are released", () => {
+    const restoreLayout = stubLayout();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.value = ":";
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["apple", "apricot", "grape"], threshold: 2 });
+    input.value = ":ap";
+    cp.onKeyUp();
+    cp.rotate(true);
+
+    cp.onKeyUp();
+    cp.onKeyUp();
+
+    expect(cp.element.querySelector(".selected")?.textContent).toBe("grape");
+    cp.close();
+    restoreLayout();
   });
 
   it("calls onEnter immediately when only one item exists", () => {
@@ -340,6 +408,29 @@ describe("CursorPrompt onKeyUp", () => {
     expect(document.body.contains(cp.element)).toBe(false);
   });
 
+  it("ends the prompt when a contenteditable is emptied", () => {
+    const restoreLayout = stubLayout();
+    const host = document.createElement("div");
+    const text = document.createTextNode(":");
+    host.append(text);
+    document.body.append(host);
+    document.getSelection()!.setPosition(text, 1);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(host, { data: ["apple"], threshold: 2 });
+    text.data = ":ap";
+    document.getSelection()!.setPosition(text, 3);
+    cp.onKeyUp();
+    expect(cp.element.isConnected).toBe(true);
+
+    host.replaceChildren();
+    document.getSelection()!.setPosition(host, 0);
+    cp.onKeyUp();
+
+    expect(cp.element.isConnected).toBe(false);
+    expect(getCurrentMode()).not.toBe(cp.mode);
+    restoreLayout();
+  });
+
   it("does nothing when matchStart is -1 (prompt is inactive)", () => {
     input.value = "hello";
     input.setSelectionRange(5, 5);
@@ -357,7 +448,14 @@ describe("CursorPrompt onKeyUp", () => {
 });
 
 describe("CursorPrompt insertOffset", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubLayout();
+  });
+
   afterEach(() => {
+    restoreLayout();
     document.body.replaceChildren();
   });
 
@@ -381,6 +479,43 @@ describe("CursorPrompt insertOffset", () => {
     cp.onEnter();
 
     expect(input.value).toBe("bar");
+  });
+
+  it("puts the caret right after a choice inserted before other text", () => {
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.value = "a :";
+    input.setSelectionRange(3, 3);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(input, { data: ["smile"], threshold: 2, insertOffset: -1 });
+    input.value = "a :sm b";
+    input.setSelectionRange(5, 5);
+    cp.onKeyUp();
+
+    cp.onEnter();
+
+    expect(input.value).toBe("a smile b");
+    expect(input.selectionStart).toBe("a smile".length);
+  });
+
+  it("closes the prompt after inserting at the end of a contenteditable", () => {
+    const host = document.createElement("div");
+    const text = document.createTextNode("a :");
+    host.append(text);
+    document.body.append(host);
+    document.getSelection()!.setPosition(text, 3);
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.activate(host, { data: ["smile"], threshold: 2, insertOffset: -1 });
+    text.data = "a :sm";
+    document.getSelection()!.setPosition(text, 5);
+    cp.onKeyUp();
+
+    cp.onEnter();
+
+    expect(text.data).toBe("a smile");
+    expect(document.getSelection()!.focusOffset).toBe("a smile".length);
+    expect(cp.element.isConnected).toBe(false);
+    expect(getCurrentMode()).not.toBe(cp.mode);
   });
 });
 
@@ -470,6 +605,54 @@ describe("CursorPrompt keys while no candidate is shown", () => {
     expect(enter.defaultPrevented).toBe(false);
     expect(input.value).toBe("@apz");
     cp.close();
+  });
+
+  it("lets every key reach the mode below while nothing is shown", () => {
+    const below = new ModeHandle("Below");
+    const keys: string[] = [];
+    below.addEventListener("keydown", (event) => {
+      keys.push(event.sk_keyName ?? "");
+    });
+    below.enter();
+    const cp = activateAfter("10:");
+    typeTo("10:3");
+
+    press(":", 186);
+    press("Escape", 27);
+
+    expect(keys).toEqual([":", KeyboardUtils.encodeKeystroke("<Esc>")]);
+    cp.close();
+    below.exit();
+  });
+
+  it("keeps keys from the mode below while candidates are shown", () => {
+    const below = new ModeHandle("Below");
+    const onKeydown = vi.fn();
+    below.addEventListener("keydown", onKeydown);
+    below.enter();
+    const cp = activateAfter("@");
+    typeTo("@ap");
+
+    press("p", 80);
+    press("Escape", 27);
+
+    expect(onKeydown).not.toHaveBeenCalled();
+    expect(cp.element.isConnected).toBe(false);
+    expect(getCurrentMode()).toBe(below);
+    below.exit();
+  });
+
+  it.each([
+    ["the query contains whitespace", "10:30 "],
+    ["the activator is deleted", "10"],
+  ])("ends the prompt once %s", (_reason, text) => {
+    const cp = activateAfter("10:");
+    typeTo("10:30");
+    expect(getCurrentMode()).toBe(cp.mode);
+
+    typeTo(text);
+
+    expect(getCurrentMode()).toBeUndefined();
   });
 
   it("still takes Enter to insert the selected candidate", () => {
