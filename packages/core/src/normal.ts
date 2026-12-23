@@ -1092,78 +1092,91 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     annotation: "Scroll half page up",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("pageUp"),
   });
   mappings.add("U", {
     annotation: "Scroll full page up",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("fullPageUp"),
   });
   mappings.add("d", {
     annotation: "Scroll half page down",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("pageDown"),
   });
   mappings.add("P", {
     annotation: "Scroll full page down",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("fullPageDown"),
   });
   mappings.add("gg", {
     annotation: "Scroll to the top of the page",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("top"),
   });
   mappings.add("G", {
     annotation: "Scroll to the bottom of the page",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("bottom"),
   });
   mappings.add("j", {
     annotation: "Scroll down",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("down"),
   });
   mappings.add("k", {
     annotation: "Scroll up",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("up"),
   });
   mappings.add("h", {
     annotation: "Scroll left",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("left"),
   });
   mappings.add("l", {
     annotation: "Scroll right",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("right"),
   });
   mappings.add("0", {
     annotation: "Scroll all the way to the left",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("leftmost"),
   });
   mappings.add("$", {
     annotation: "Scroll all the way to the right",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: bindScrollForHints("rightmost"),
   });
   mappings.add("%", {
     annotation: "Scroll to percentage of current page",
     group: "scroll",
     repeatIgnore: true,
+    takesCount: true,
     code: () => scroll("byRatio"),
   });
   mappings.add("cs", {
@@ -1188,6 +1201,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     annotation: "Go one tab left",
     group: "tabs",
     repeatIgnore: true,
+    takesCount: true,
     code: () => {
       notify("previousTab");
     },
@@ -1196,6 +1210,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
     annotation: "Go one tab right",
     group: "tabs",
     repeatIgnore: true,
+    takesCount: true,
     code: () => {
       notify("nextTab");
     },

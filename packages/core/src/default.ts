@@ -172,6 +172,7 @@ function defineChooseTab(ctx: ModeContext): ModalMappingDef {
       code: () => {
         ctx.front.chooseTab();
       },
+      options: { takesCount: true },
     },
   };
 }
@@ -510,6 +511,7 @@ function defineGoUpUrlPath(): ModalMappingDef {
         }
         window.location.href = location.origin + pathname;
       },
+      options: { takesCount: true },
     },
   };
 }
@@ -799,6 +801,7 @@ function defineZoomReset(env: EngineEnv): ModalMappingDef {
           zoomFactor: 0,
         });
       },
+      options: { takesCount: true },
     },
   };
 }
@@ -815,6 +818,7 @@ function defineZoomIn(env: EngineEnv): ModalMappingDef {
           zoomFactor: 0.1,
         });
       },
+      options: { takesCount: true },
     },
   };
 }
@@ -831,6 +835,7 @@ function defineZoomOut(env: EngineEnv): ModalMappingDef {
           zoomFactor: -0.1,
         });
       },
+      options: { takesCount: true },
     },
   };
 }
@@ -2041,6 +2046,7 @@ function defineMoveTabLeft(env: EngineEnv): ModalMappingDef {
           step: -1,
         });
       },
+      options: { takesCount: true },
     },
   };
 }
@@ -2057,6 +2063,7 @@ function defineMoveTabRight(env: EngineEnv): ModalMappingDef {
           step: 1,
         });
       },
+      options: { takesCount: true },
     },
   };
 }
