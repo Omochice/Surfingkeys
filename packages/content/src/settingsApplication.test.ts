@@ -238,7 +238,6 @@ describe("applySettings", () => {
 
     applySettings(api, normal, {
       showAdvanced: true,
-      isMV3: true, // prevents snippet execution path
       basicMappings: { a: "b" },
       disabledSearchAliases: { g: "Google" },
     });
@@ -267,18 +266,20 @@ describe("applySettings userSettingsApplied event", () => {
   });
 
   it("announces completion in advanced mode when there are no snippets to run", () => {
-    applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true, isMV3: true });
+    applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true });
 
     expect(applied).toHaveBeenCalledTimes(1);
   });
 
-  it("stays silent while the MV3 user script still has snippets to apply", () => {
-    applySettings(makeFakeApi(), makeFakeNormal(), {
+  it("stays silent while the user script still has snippets to apply", () => {
+    const api = makeFakeApi();
+
+    applySettings(api, makeFakeNormal(), {
       showAdvanced: true,
-      isMV3: true,
       snippets: "api.map('H', 'S');",
     });
 
+    expect(api.map).not.toHaveBeenCalled();
     expect(applied).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,3 @@
-import { Result } from "@praha/byethrow";
-import { LOG } from "@sk/adapter/log";
-import { userCodeError } from "@sk/common/result";
 import type createAPI from "@sk/core/api";
 import type { StoredSettings } from "@sk/core/conf";
 import { dispatchSKEvent } from "@sk/core/events";
@@ -8,7 +5,6 @@ import { showModeStatus } from "@sk/core/mode";
 import type createNormal from "@sk/core/normal";
 import { reportError } from "@sk/core/report";
 import type { TrieMeta } from "@sk/core/trie";
-import { applyUserSettings } from "@sk/core/utils";
 import { notify, request, runtime } from "@sk/messaging/runtime";
 
 type Api = ReturnType<typeof createAPI>;
@@ -103,8 +99,7 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
     const findHistory = Array.isArray(stored.findHistory) ? stored.findHistory : [];
     runtime.conf.lastQuery = findHistory[0] ?? "";
   }
-  // The MV3 user script's match patterns exclude the extension's own pages, and the inline path
-  // below skips them too.
+  // The user script's match patterns exclude the extension's own pages.
   const onExtensionPage = document.location.href.startsWith(chrome.runtime.getURL("/"));
   const snippetsPending = Boolean(stored.showAdvanced && stored.snippets && !onExtensionPage);
   if (snippetsPending) {
@@ -127,22 +122,6 @@ export function applySettings(api: Api, normal: Normal, stored: StoredSettings):
         api.removeSearchAlias(key);
       }
     }
-  } else if (!stored.isMV3 && stored.snippets && !onExtensionPage) {
-    const settings = {};
-    const snippets = stored.snippets;
-    const r = Result.try({
-      try: (): void => {
-        new Function("settings", "api", snippets)(settings, api);
-      },
-      catch: (cause) => userCodeError("snippet", cause),
-    });
-    applyUserSettings(
-      {
-        settings,
-        error: Result.isFailure(r) ? String(r.error.cause) : "",
-      },
-      LOG,
-    );
   }
 
   applyRuntimeConf(normal);
