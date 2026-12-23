@@ -777,6 +777,41 @@ function dispatchMousedown(
 }
 
 describe("createNormal mousedown handler", () => {
+  it("makes the pane around a clicked SVG icon the scroll target", () => {
+    const savedSmoothScroll = conf.smoothScroll;
+    conf.smoothScroll = false;
+    const makePane = () => {
+      const pane = document.createElement("div");
+      pane.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+      Object.defineProperties(pane, {
+        scrollTop: { value: 20, writable: true },
+        scrollHeight: { value: 1000 },
+        clientHeight: { value: 100 },
+        offsetHeight: { value: 100 },
+        offsetWidth: { value: 100 },
+      });
+      document.body.append(pane);
+      return Object.assign(pane, { scrollBy: vi.fn() });
+    };
+    const first = makePane();
+    const second = makePane();
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    second.append(icon);
+    vi.mocked(getScrollableElements).mockReturnValueOnce([first, second]);
+    const normal = createNormal(insertStub, env);
+    normal.refreshScrollableElements();
+
+    icon.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    normal.scroll("down");
+
+    conf.smoothScroll = savedSmoothScroll;
+    first.remove();
+    second.remove();
+
+    expect(second.scrollBy).toHaveBeenCalledOnce();
+    expect(first.scrollBy).not.toHaveBeenCalled();
+  });
+
   it("calls insert.enter when mousedown target is an editable element", () => {
     const insert = { enter: vi.fn(), exit: vi.fn() };
     const normal = createNormal(insert, env);
@@ -1810,6 +1845,7 @@ describe("createNormal scroll — scrollFallback falls back when element cannot 
     // has some scroll).  We mock getBoundingClientRect and Mode.hasScroll so
     // jsdom's always-zero geometry does not cause an early refresh.
     const inner = document.createElement("div");
+    inner.style.overflowX = "auto";
     // scrollHeight == clientHeight → canScrollInDirection("vertical") returns false.
     Object.defineProperty(inner, "scrollHeight", { value: 50, configurable: true });
     Object.defineProperty(inner, "clientHeight", { value: 50, configurable: true });
@@ -1993,12 +2029,12 @@ describe("createNormal scroll — bottom and rightmost scroll types", () => {
     Reflect.deleteProperty(document.documentElement, "scrollLeft");
   });
 
-  it("bottom scrolls to scrollHeight minus scrollTop (bringing element to bottom)", () => {
+  it("bottom scrolls to scrollHeight minus scrollTop and keeps the horizontal position", () => {
     const normal = createNormal(insertStub, env);
 
     normal.scroll("bottom");
 
-    expect(scrollBy).toHaveBeenCalledWith({ behavior: "instant", left: 50, top: 1900 });
+    expect(scrollBy).toHaveBeenCalledWith({ behavior: "instant", left: 0, top: 1900 });
   });
 
   it("rightmost scrolls right by scrollWidth minus scrollLeft minus viewport width plus 20", () => {
@@ -2048,8 +2084,10 @@ describe("createNormal addScrollableElement — duplicate guard", () => {
     const makeTarget = (): { el: HTMLElement; scrollBy: ReturnType<typeof vi.fn> } => {
       const el = document.createElement("div");
       const scrollBy = vi.fn();
+      el.style.overflowY = "auto";
       document.body.appendChild(el);
       Object.defineProperty(el, "scrollHeight", { value: 500, configurable: true });
+      Object.defineProperty(el, "clientHeight", { value: 100, configurable: true });
       Object.defineProperty(el, "scrollTop", { value: 0, writable: true, configurable: true });
       Object.defineProperty(el, "scrollLeft", { value: 0, writable: true, configurable: true });
       Object.defineProperty(el, "scrollBy", { value: scrollBy, configurable: true });

@@ -602,9 +602,9 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
   function scrollableMousedownHandler(e: MouseEvent): void {
     const n = e.currentTarget;
     const target = e.target;
-    if (!(n instanceof HTMLElement) || !(target instanceof HTMLElement)) return;
+    if (!(n instanceof HTMLElement) || !(target instanceof Element)) return;
     if (!n.contains(target)) return;
-    let index = scrollNodes!.lastIndexOf(target);
+    let index = scrollNodes!.findLastIndex((node) => node === target);
     for (let i = scrollNodes!.length - 1; i >= 0 && index === -1; i--) {
       const scrollNode = scrollNodes![i];
       if (scrollNode != null && scrollNode !== document.body && scrollNode.contains(target)) {
@@ -784,7 +784,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
         break;
       }
       case "bottom": {
-        helpers.skScrollBy(scrollNode.scrollLeft, scrollNode.scrollHeight - scrollNode.scrollTop);
+        helpers.skScrollBy(0, scrollNode.scrollHeight - scrollNode.scrollTop);
         break;
       }
       case "left": {
