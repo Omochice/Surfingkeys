@@ -4,6 +4,7 @@ import * as v from "valibot";
 
 import { LOG } from "./log";
 import { request } from "./request";
+import { saveSession } from "./session";
 import type { BackgroundConf, BrowserAdapter, MessageHandler } from "./start";
 
 // Settings fields read from storage are validated before use; storage is a
@@ -34,6 +35,7 @@ const getSettingsMessageSchema = v.object({
 const updateSettingsMessageSchema = v.object({
   scope: v.optional(v.string()),
   settings: v.record(v.string(), v.unknown()),
+  completed: v.optional(v.boolean()),
 });
 
 /** Shallow-merges every own enumerable property of `source` onto `target` in place. */
@@ -113,6 +115,8 @@ export async function save(
 /** Cross-concern dependencies the settings subsystem takes by injection rather than importing. */
 export type SettingsDeps = {
   conf: BackgroundConf;
+  /** Settles once `conf` holds the values saved by an earlier worker. */
+  confRestored?: Promise<void>;
   browser: Pick<BrowserAdapter, "loadRawSettings">;
   sendTabMessage: (tabId: number, frameId: number, message: unknown) => void;
   tabMessages: Record<string, unknown>;
@@ -140,6 +144,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
   const { conf, browser, sendTabMessage, tabMessages, handlers, newTabUrl } = deps;
   const setScrollPos_bg = deps.setScrollPos;
   const quit = deps.quit;
+  const defaultConf = { ...conf };
 
   const isMV3 = chrome.runtime.getManifest().manifest_version === 3;
 
@@ -196,6 +201,30 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
     await updateSettings(diffSettings);
   }
 
+  async function applySnippetConf(
+    settings: Record<string, unknown>,
+    { completed }: { completed: boolean },
+  ): Promise<void> {
+    const confKeys = [
+      "focusAfterClosed",
+      "tabsMRUOrder",
+      "newTabPosition",
+      "showTabIndices",
+      "interceptedErrors",
+    ] as const;
+    // Applying before the restore would let it bring the saved values back.
+    await deps.confRestored;
+    // Dropping the values that a stopped snippet did not reach would take them from every tab.
+    const base: Record<string, unknown> = completed ? defaultConf : conf;
+    const next = Object.fromEntries(
+      confKeys.map((k) => [k, Object.hasOwn(settings, k) ? settings[k] : base[k]]),
+    );
+    if (confKeys.some((k) => next[k] !== conf[k])) {
+      Object.assign(conf, next);
+      await saveSession("snippetConf", conf);
+    }
+  }
+
   function getSenderUrl(sender: chrome.runtime.MessageSender): string | undefined {
     return sender.frameId !== 0 && sender.url === "about:blank" ? sender.tab?.url : sender.url;
   }
@@ -249,11 +278,20 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
     return { status: "Failed" };
   }
 
+  const userScriptId = "settingsSnippets";
+
+  async function isSnippetRegistered(): Promise<boolean> {
+    if (!isUserScriptsAvailable()) {
+      return false;
+    }
+    const r = await chrome.userScripts.getScripts({ ids: [userScriptId] });
+    return r.length > 0;
+  }
+
   async function registerUserScript(snippets: unknown): Promise<void> {
     if (!isUserScriptsAvailable()) {
       return;
     }
-    const userScriptId = "settingsSnippets";
     if (typeof snippets === "string" && snippets) {
       const r = await chrome.userScripts.getScripts({ ids: [userScriptId] });
       const code = `import('./api.js').then((module) => {module.default("${chrome.runtime.getURL("/")}", (api, settings) => {${snippets}\n})});`;
@@ -279,6 +317,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       const r = await chrome.userScripts.getScripts({ ids: [userScriptId] });
       if (r.length > 0) {
         await chrome.userScripts.unregister({ ids: [userScriptId] });
+        await applySnippetConf({}, { completed: true });
       }
     }
   }
@@ -290,6 +329,7 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       data["showAdvanced"] = data["isUserScriptsAvailable"] && data["showAdvanced"];
     }
     if (!data["isUserScriptsAvailable"]) {
+      await applySnippetConf({}, { completed: true });
       return;
     }
 
@@ -437,6 +477,8 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       await Promise.all([chrome.storage.local.clear(), chrome.storage.sync.clear()]);
       const data = await loadSettings(null);
       await broadcastSettings(data);
+      // Leaving the snippet registered would let the next page set its tab settings again.
+      await onFullSettingsRequested(data);
       return { settings: data };
     },
     loadSettingsFromUrl: (message: unknown) =>
@@ -457,22 +499,14 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
       return { settings: data };
     },
     updateSettings: async (message: unknown) => {
-      const { scope, settings } = v.parse(updateSettingsMessageSchema, message);
+      const { scope, settings, completed = false } = v.parse(updateSettingsMessageSchema, message);
       const error = "";
       if (scope === "snippets") {
-        // For settings from snippets, don't broadcast the update
-        // neither persist into storage
-        const confKeys = [
-          "focusAfterClosed",
-          "tabsMRUOrder",
-          "newTabPosition",
-          "showTabIndices",
-          "interceptedErrors",
-        ] as const;
-        for (const k of confKeys) {
-          if (Object.hasOwn(settings, k)) {
-            Object.assign(conf, { [k]: settings[k] });
-          }
+        // Saving these with the stored settings would keep them in effect after the snippet is gone.
+        // Accepting the report of a page that still runs a removed snippet would keep its values
+        // in effect, because no later page reports.
+        if (await isSnippetRegistered()) {
+          await applySnippetConf(settings, { completed });
         }
         return { error };
       }

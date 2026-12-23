@@ -461,7 +461,10 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
       });
       onDialogResponseOk = onOk;
     },
-    applySettingsFromSnippets: (us: Record<string, unknown>) => {
+    applySettingsFromSnippets: (
+      us: Record<string, unknown>,
+      { completed }: { completed: boolean },
+    ) => {
       applyUICommand({
         action: "applyUserSettings",
         userSettings: us,
@@ -477,11 +480,13 @@ function createFront({ insert, normal, visual, browser }: FrontDeps) {
       if (runtime.conf.enableEmojiInsertion) {
         insert.enableEmojiInsertion();
       }
-      if (Object.keys(cloneUS).length > 0 && window === top) {
+      if (window === top) {
         // left settings are for background, need not broadcast the update, neither persist into storage
+        // Skipping an empty report would keep the values of a snippet that has set some before.
         notify("updateSettings", {
           scope: "snippets",
           settings: cloneUS,
+          completed,
         });
       }
     },

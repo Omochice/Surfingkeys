@@ -341,29 +341,29 @@ describe("tabURLAccessed and getTabURLs", () => {
     expect(urls.map((u) => u.url)).toContain("https://other.com");
   });
 
-  it("returns the active flag and 0 index when showTabIndices is not set", () => {
+  it("returns the active flag and 0 index when showTabIndices is not set", async () => {
     const { unit } = tabUnitOver([]);
     const accessed = unit.handlers["tabURLAccessed"];
     expectDefined(accessed);
     const sender = { tab: { id: 9, active: true, index: 3 } };
-    const result = accessed({ url: "https://a.com", title: "A" }, sender, vi.fn());
+    const result = await accessed({ url: "https://a.com", title: "A" }, sender, vi.fn());
     expect(result).toEqual({ active: true, index: 0 });
   });
 
-  it("returns index + 1 when showTabIndices is enabled", () => {
+  it("returns index + 1 when showTabIndices is enabled", async () => {
     const { unit } = tabUnitOver([], { showTabIndices: true });
     const accessed = unit.handlers["tabURLAccessed"];
     expectDefined(accessed);
     const sender = { tab: { id: 9, active: false, index: 2 } };
-    const result = accessed({ url: "https://b.com", title: "B" }, sender, vi.fn());
+    const result = await accessed({ url: "https://b.com", title: "B" }, sender, vi.fn());
     expect(result).toEqual({ active: false, index: 3 });
   });
 
-  it("returns an empty object when sender has no tab", () => {
+  it("returns an empty object when sender has no tab", async () => {
     const { unit } = tabUnitOver([]);
     const accessed = unit.handlers["tabURLAccessed"];
     expectDefined(accessed);
-    const result = accessed({ url: "https://c.com", title: "C" }, {}, vi.fn());
+    const result = await accessed({ url: "https://c.com", title: "C" }, {}, vi.fn());
     expect(result).toEqual({});
   });
 
@@ -395,7 +395,7 @@ describe("getTopURL", () => {
 });
 
 describe("URL queue management", () => {
-  it("accumulates URLs across multiple queueURLs calls", () => {
+  it("accumulates URLs across multiple queueURLs calls", async () => {
     const { unit } = tabUnitOver([]);
     const queue = unit.handlers["queueURLs"];
     const get = unit.handlers["getQueueURLs"];
@@ -405,11 +405,11 @@ describe("URL queue management", () => {
     queue({ urls: ["https://a.com"] }, {}, vi.fn());
     queue({ urls: ["https://b.com", "https://c.com"] }, {}, vi.fn());
 
-    const result = get({}, {}, vi.fn());
+    const result = await get({}, {}, vi.fn());
     expect(result).toEqual({ queueURLs: ["https://a.com", "https://b.com", "https://c.com"] });
   });
 
-  it("clearQueueURLs empties the queue", () => {
+  it("clearQueueURLs empties the queue", async () => {
     const { unit } = tabUnitOver([]);
     const queue = unit.handlers["queueURLs"];
     const clear = unit.handlers["clearQueueURLs"];
@@ -420,7 +420,7 @@ describe("URL queue management", () => {
 
     queue({ urls: ["https://a.com"] }, {}, vi.fn());
     clear({}, {}, vi.fn());
-    const result = get({}, {}, vi.fn());
+    const result = await get({}, {}, vi.fn());
     expect(result).toEqual({ queueURLs: [] });
   });
 });
@@ -643,7 +643,7 @@ describe("getTabs", () => {
 });
 
 describe("goToLastTab", () => {
-  it("activates the previously visited tab from tabHistory", () => {
+  it("activates the previously visited tab from tabHistory", async () => {
     const noopListener = makeNoopListener();
     const update = vi.fn();
     // sendMessage must be present so tabActivated does not throw when onActivated fires
@@ -681,7 +681,7 @@ describe("goToLastTab", () => {
 
     const handler = unit.handlers["goToLastTab"];
     expectDefined(handler);
-    handler({}, {}, vi.fn());
+    await handler({}, {}, vi.fn());
     expect(update).toHaveBeenCalledWith(5, { active: true });
   });
 });
@@ -1164,7 +1164,7 @@ describe("onCommand listener", () => {
 });
 
 describe("removeTab — URL queue drain", () => {
-  it("creates a new tab from the queue when a tab is removed and the queue is non-empty", () => {
+  it("creates a new tab from the queue when a tab is removed and the queue is non-empty", async () => {
     let onRemovedCb: ((tabId: number) => void) | null = null;
     const create = vi.fn();
     const noopListener = makeNoopListener();
@@ -1193,10 +1193,10 @@ describe("removeTab — URL queue drain", () => {
     });
     unit.handlers["queueURLs"]!({ urls: ["https://queued.com"] }, {}, vi.fn());
     onRemovedCb!(42);
+    const result = await unit.handlers["getQueueURLs"]!({}, {}, vi.fn());
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ url: "https://queued.com", active: false }),
     );
-    const result = unit.handlers["getQueueURLs"]!({}, {}, vi.fn());
     expect(result).toEqual({ queueURLs: [] });
   });
 });
@@ -1222,11 +1222,11 @@ describe("closeAudibleTab", () => {
 });
 
 describe("goToLastTab — no history", () => {
-  it("does not call tabs.update when tabHistory has no previous tab", () => {
+  it("does not call tabs.update when tabHistory has no previous tab", async () => {
     const { unit, update } = tabUnitOver([]);
     const handler = unit.handlers["goToLastTab"];
     expectDefined(handler);
-    handler({}, {}, vi.fn());
+    await handler({}, {}, vi.fn());
     expect(update).not.toHaveBeenCalled();
   });
 });

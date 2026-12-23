@@ -1,3 +1,13 @@
+import * as v from "valibot";
+
+/** The part of a tab history that can be saved and restored. */
+export const tabHistoryStateSchema = v.object({
+  ring: v.array(v.number()),
+  cursor: v.number(),
+  activations: v.array(v.number()),
+});
+type TabHistoryState = v.InferOutput<typeof tabHistoryStateSchema>;
+
 /**
  * Most-recently-used tab navigation ring: the order tabs were activated in (capped at the last 10)
  * plus a cursor for stepping back and forth through it. The activation a navigation triggers is
@@ -16,6 +26,10 @@ export type TabHistory = {
    * is empty.
    */
   navigate(message: { index?: unknown; backward?: boolean | undefined }): number | undefined;
+  /** The current state, for a later `restore`. */
+  snapshot(): TabHistoryState;
+  /** Replace the current state. */
+  restore(state: TabHistoryState): void;
 };
 
 export function createTabHistory(): TabHistory {
@@ -74,6 +88,14 @@ export function createTabHistory(): TabHistory {
         return target;
       }
       return undefined;
+    },
+    snapshot(): TabHistoryState {
+      return { ring: tabHistory, cursor: tabHistoryIndex, activations };
+    },
+    restore(state: TabHistoryState): void {
+      tabHistory = state.ring;
+      tabHistoryIndex = state.cursor;
+      activations = state.activations;
     },
   };
 }
