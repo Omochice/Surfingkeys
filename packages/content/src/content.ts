@@ -1,7 +1,7 @@
 import { isInUIFrame } from "@sk/adapter/platform-utils";
 import createAPI from "@sk/core/api";
 import { applyDefaultMappings, registerDefaultExtras } from "@sk/core/applyDefaultMappings";
-import type { StoredSettings } from "@sk/core/conf";
+import { conf } from "@sk/core/conf";
 import createDefaultMappings from "@sk/core/default";
 import { dispatchSKEvent } from "@sk/core/events";
 import {
@@ -21,6 +21,7 @@ import { createEngineEnv } from "./common/createEngineEnv";
 import { hasLayoutOffsets } from "./common/dom";
 import createFront from "./front";
 import { applySettings } from "./settingsApplication";
+import type { StoredSettings } from "./storedSettings";
 import { keepTitlePrefix } from "./titlePrefix";
 
 const engineEnv = createEngineEnv();
@@ -30,11 +31,11 @@ type Normal = ReturnType<typeof createNormal>;
 type Front = ReturnType<typeof createFront>;
 type Modes = { normal: Normal; front: Front; api: Api };
 
-const userConfPromise = new Promise<typeof runtime.conf>((resolve) => {
+const userConfPromise = new Promise<typeof conf>((resolve) => {
   document.addEventListener(
     "surfingkeys:userSettingsApplied",
     () => {
-      resolve(runtime.conf);
+      resolve(conf);
     },
     { once: true },
   );
@@ -108,7 +109,7 @@ function initContent(modes: Modes): void {
   });
 
   if (
-    runtime.conf.stealFocusOnLoad &&
+    conf.stealFocusOnLoad &&
     !isInUIFrame() &&
     document.body &&
     document.body.childElementCount > 1
@@ -125,7 +126,7 @@ window.getFrameId = function () {
     window.innerHeight > 16 &&
     document.body &&
     document.body.childElementCount > 0 &&
-    !runtime.conf.ignoredFrameHosts.includes(window.origin) &&
+    !conf.ignoredFrameHosts.includes(window.origin) &&
     (!window.frameElement ||
       (Number.parseInt("0" + getComputedStyle(window.frameElement).zIndex) >= 0 &&
         hasLayoutOffsets(window.frameElement) &&

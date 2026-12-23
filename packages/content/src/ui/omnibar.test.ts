@@ -1,4 +1,5 @@
-import { notify, request, runtime } from "@sk/messaging/runtime";
+import { conf } from "@sk/core/conf";
+import { notify, request } from "@sk/messaging/runtime";
 import { flush } from "@sk/test-support/helpers";
 import {
   afterAll,
@@ -278,9 +279,9 @@ describe("createOmnibar — listWords", () => {
   });
 
   beforeEach(() => {
-    runtime.conf.omnibarPosition = "middle";
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
   });
 
   it("populates results with query-keyed OmnibarResult entries for each word", () => {
@@ -318,9 +319,9 @@ describe("createOmnibar — listResults focus behaviour", () => {
   });
 
   beforeEach(() => {
-    runtime.conf.omnibarPosition = "middle";
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
   });
 
   it("sets focusedIndex to -1 when focusFirstCandidate is false", () => {
@@ -329,15 +330,15 @@ describe("createOmnibar — listResults focus behaviour", () => {
   });
 
   it("sets focusedIndex to 0 when focusFirstCandidate is true and position is middle", () => {
-    runtime.conf.focusFirstCandidate = true;
-    runtime.conf.omnibarPosition = "middle";
+    conf.focusFirstCandidate = true;
+    conf.omnibarPosition = "middle";
     omnibar.listWords(["a", "b"]);
     expect(omnibar.focusedIndex()).toBe(0);
   });
 
   it("sets focusedIndex to last item when focusFirstCandidate is true and position is bottom", () => {
-    runtime.conf.focusFirstCandidate = true;
-    runtime.conf.omnibarPosition = "bottom";
+    conf.focusFirstCandidate = true;
+    conf.omnibarPosition = "bottom";
     omnibar.listWords(["a", "b", "c"]);
     // bottom-position reverses the display order; focusedIndex points to the last built item
     // (which is index 2 in a 3-item list), placing the focus next to the input at the bottom.
@@ -373,9 +374,9 @@ describe("createOmnibar — focusItem", () => {
     buildOmnibarDOM();
     omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
   });
 
   it("sets focusedIndex to the given valid index", () => {
@@ -406,9 +407,9 @@ describe("createOmnibar — focusedResult", () => {
     buildOmnibarDOM();
     omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
   });
 
   it("returns undefined when focusedIndex is -1", () => {
@@ -433,9 +434,9 @@ describe("createOmnibar — addHandler / Commands integration", () => {
     front = makeFront();
     omnibar = createOmnibar(front, makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     omnibar.command?.(
       "greet",
@@ -471,7 +472,7 @@ describe("createOmnibar — SearchEngine alias registration", () => {
     front = makeFront();
     omnibar = createOmnibar(front, makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
+    conf.omnibarMaxResults = 10;
   });
 
   it("addSearchAlias registers an alias reachable by expandAlias", () => {
@@ -519,9 +520,9 @@ describe("createOmnibar — updateOmnibarResult action", () => {
     const front = makeFront();
     omnibar = createOmnibar(front, makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
   });
 
   it("populates results from the words array sent by updateOmnibarResult", () => {
@@ -529,9 +530,9 @@ describe("createOmnibar — updateOmnibarResult action", () => {
     buildOmnibarDOM();
     const localOmnibar = createOmnibar(front, makeClipboard());
     localOmnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     front.actions["updateOmnibarResult"]({ words: ["cat", "dog", "fish"] });
 
@@ -552,9 +553,9 @@ describe("createOmnibar — Ctrl-c clipboard copy paths", () => {
     clipboard = makeClipboard();
     omnibar = createOmnibar(front, clipboard);
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
   });
 
   afterAll(() => {
@@ -566,9 +567,9 @@ describe("createOmnibar — Ctrl-c clipboard copy paths", () => {
     const clip2 = makeClipboard();
     const o2 = createOmnibar(makeFront(), clip2);
     o2.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = true;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = true;
+    conf.omnibarPosition = "middle";
 
     // A url-keyed result with no `copy` field exercises the `else if (fi.data.url)`
     // arm of the real Ctrl-c mapping.
@@ -595,9 +596,9 @@ describe("createOmnibar — Ctrl-m vim-like mark creation", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = true;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = true;
+    conf.omnibarPosition = "middle";
 
     omnibar.listResults([{ url: "https://mark.example.com" }], (b: any) =>
       omnibar.createItemFromRawHtml({ html: b.url, props: { url: b.url } }),
@@ -617,9 +618,9 @@ describe("createOmnibar — Ctrl-m vim-like mark creation", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     omnibar.listResults([{ url: "https://mark.example.com" }], (b: any) =>
       omnibar.createItemFromRawHtml({ html: b.url, props: { url: b.url } }),
@@ -713,8 +714,8 @@ describe("createOmnibar — OpenURLs onReset sort order toggling", () => {
 
   it("re-sorts results by visitCount desc when Ctrl-r toggles historyMostUsedOrder to true", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.historyMostUsedOrder = false;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.historyMostUsedOrder = false;
     mockHistory();
 
     ui.onShow({ type: "History" });
@@ -725,15 +726,15 @@ describe("createOmnibar — OpenURLs onReset sort order toggling", () => {
     ctrlR!();
     await flush();
 
-    expect(runtime.conf.historyMostUsedOrder).toBe(true);
+    expect(conf.historyMostUsedOrder).toBe(true);
     const urls = omnibar.results().map((r: any) => r.data.url);
     expect(urls).toEqual(["https://c.com", "https://a.com", "https://b.com"]);
   });
 
   it("re-sorts results by lastVisitTime desc when Ctrl-r toggles historyMostUsedOrder to false", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.historyMostUsedOrder = true;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.historyMostUsedOrder = true;
     mockHistory();
 
     ui.onShow({ type: "History" });
@@ -744,7 +745,7 @@ describe("createOmnibar — OpenURLs onReset sort order toggling", () => {
     ctrlR!();
     await flush();
 
-    expect(runtime.conf.historyMostUsedOrder).toBe(false);
+    expect(conf.historyMostUsedOrder).toBe(false);
     const urls = omnibar.results().map((r: any) => r.data.url);
     expect(urls).toEqual(["https://b.com", "https://a.com", "https://c.com"]);
   });
@@ -756,9 +757,9 @@ function makeOmnibar() {
   const clipboard = makeClipboard();
   const omnibar = createOmnibar(front, clipboard);
   omnibar.input = omnibar.input ?? { value: "" };
-  runtime.conf.omnibarMaxResults = 10;
-  runtime.conf.focusFirstCandidate = false;
-  runtime.conf.omnibarPosition = "middle";
+  conf.omnibarMaxResults = 10;
+  conf.focusFirstCandidate = false;
+  conf.omnibarPosition = "middle";
   const ui: any = document.getElementById("sk_omnibar");
   return { omnibar, front, clipboard, ui };
 }
@@ -791,7 +792,7 @@ describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request ge
 
   it("populates results with tabs returned by request getTabs", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.tabsThreshold = 100;
+    conf.tabsThreshold = 100;
 
     const tabs = [
       { url: "https://a.com", title: "Alpha", width: 800, windowId: 1, id: 10 },
@@ -813,7 +814,7 @@ describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request ge
 
   it("filters tabs by title when input value is set before onInput fires", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.tabsThreshold = 100;
+    conf.tabsThreshold = 100;
 
     const tabs = [
       { url: "https://a.com", title: "Alpha Page", width: 800, windowId: 1, id: 10 },
@@ -852,7 +853,7 @@ describe("OpenTabs handler — onOpen/onInput lists filtered tabs via request ge
 
   it("sets prompt to 'Gather filtered tabs into current window' when action=gather", async () => {
     const { ui } = makeOmnibar();
-    runtime.conf.tabsThreshold = 100;
+    conf.tabsThreshold = 100;
 
     mockRequest.mockImplementation((action: any) =>
       action === "getTabs" ? Promise.resolve({ tabs: [] }) : new Promise(() => {}),
@@ -1029,7 +1030,7 @@ describe("OpenWindows handler — onInput builds window results", () => {
 
   it("onEnter calls notify moveToWindow with the focused window's id", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.focusFirstCandidate = true;
+    conf.focusFirstCandidate = true;
 
     const windows = [
       {
@@ -1686,8 +1687,8 @@ describe("SearchEngine handler — onInput without suggestionURL clears results"
 
   it("with suggestionURL and omnibarSuggestion=true, dispatches the suggestion request after timeout", () => {
     const { omnibar, front, ui } = makeOmnibar();
-    runtime.conf.omnibarSuggestion = true;
-    runtime.conf.omnibarSuggestionTimeout = 300;
+    conf.omnibarSuggestion = true;
+    conf.omnibarSuggestionTimeout = 300;
 
     front.actions["addSearchAlias"]({
       alias: "s",
@@ -1779,7 +1780,7 @@ describe("AddBookmark handler — onEnter creates bookmark in focused folder", (
 
   it("onEnter calls request createBookmark with the folder from focusedResult", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.focusFirstCandidate = true;
+    conf.focusFirstCandidate = true;
 
     const folders = [
       { id: "10", title: "/Bookmarks Bar/" },
@@ -1859,8 +1860,8 @@ describe("OpenURLs (History) handler — onOpen calls request getHistory and lis
 
   it("lists history items returned by request getHistory", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.historyMostUsedOrder = false;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.historyMostUsedOrder = false;
 
     const history = [
       { url: "https://hist1.com", title: "H1", lastVisitTime: 200, visitCount: 3 },
@@ -1881,8 +1882,8 @@ describe("OpenURLs (History) handler — onOpen calls request getHistory and lis
 
   it("Ctrl-r sends a second getHistory carrying the toggled sortByMostUsed", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.historyMostUsedOrder = false;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.historyMostUsedOrder = false;
 
     const history = [
       { url: "https://a.com", title: "A", lastVisitTime: 200, visitCount: 5 },
@@ -1937,9 +1938,9 @@ describe("createOmnibar — Ctrl-c copy paths", () => {
     const clipboard = makeClipboard();
     const omnibar = createOmnibar(front, clipboard);
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = true;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = true;
+    conf.omnibarPosition = "middle";
 
     omnibar.listResults([{ url: "https://r.example.com" }], (b: any) =>
       omnibar.createItemFromRawHtml({
@@ -1964,10 +1965,10 @@ describe("createOmnibar — Ctrl-c copy paths", () => {
     const clipboard = makeClipboard();
     const omnibar = createOmnibar(front, clipboard);
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
-    runtime.conf.omnibarHistoryCacheSize = 100;
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
+    conf.omnibarHistoryCacheSize = 100;
 
     const items = [
       { url: "https://p1.example.com", title: "P1", lastVisitTime: 100, visitCount: 1 },
@@ -1996,8 +1997,8 @@ describe("createOmnibar — Ctrl-r triggers handler.onReset", () => {
 
   it("Ctrl-r mapping code calls handler.onReset when it exists", async () => {
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.historyMostUsedOrder = false;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.historyMostUsedOrder = false;
 
     const history = [{ url: "https://a.com", title: "A", lastVisitTime: 100, visitCount: 5 }];
     mockRequest.mockImplementation((action: any) =>
@@ -2007,7 +2008,7 @@ describe("createOmnibar — Ctrl-r triggers handler.onReset", () => {
     ui.onShow({ type: "History" });
     await flush();
 
-    const before = runtime.conf.historyMostUsedOrder;
+    const before = conf.historyMostUsedOrder;
 
     const ctrlRCode = getMappingByAnnotation(
       omnibar,
@@ -2017,7 +2018,7 @@ describe("createOmnibar — Ctrl-r triggers handler.onReset", () => {
     ctrlRCode!();
 
     await Promise.resolve();
-    expect(runtime.conf.historyMostUsedOrder).toBe(!before);
+    expect(conf.historyMostUsedOrder).toBe(!before);
   });
 });
 
@@ -2028,7 +2029,7 @@ describe("createOmnibar — Ctrl-j toggles omnibarPosition between middle and bo
 
   it("switches from middle to bottom and calls front.hidePopup", () => {
     // Use makeOmnibar() so input.focus() is real (backed by a real DOM input)
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarPosition = "middle";
     mockRequest.mockImplementation((action: any) =>
       action === "getTabs" ? Promise.resolve({ tabs: [] }) : new Promise(() => {}),
     );
@@ -2038,7 +2039,7 @@ describe("createOmnibar — Ctrl-j toggles omnibarPosition between middle and bo
     const ctrlJCode = getMappingByAnnotation(omnibar, "Toggle Omnibar's position");
     expect(ctrlJCode).toBeDefined();
     ctrlJCode!();
-    expect(runtime.conf.omnibarPosition).toBe("bottom");
+    expect(conf.omnibarPosition).toBe("bottom");
     expect(front.hidePopup).toHaveBeenCalled();
   });
 
@@ -2048,13 +2049,13 @@ describe("createOmnibar — Ctrl-j toggles omnibarPosition between middle and bo
     );
     // makeOmnibar() resets omnibarPosition to "middle"; set it to "bottom" after.
     const { omnibar, ui } = makeOmnibar();
-    runtime.conf.omnibarPosition = "bottom";
+    conf.omnibarPosition = "bottom";
     ui.onShow({ type: "Tabs" });
 
     const ctrlJCode = getMappingByAnnotation(omnibar, "Toggle Omnibar's position");
     expect(ctrlJCode).toBeDefined();
     ctrlJCode!();
-    expect(runtime.conf.omnibarPosition).toBe("middle");
+    expect(conf.omnibarPosition).toBe("middle");
   });
 });
 
@@ -2098,9 +2099,9 @@ describe("createOmnibar — Tab/Shift-Tab cycle through results", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     omnibar.listWords(["alpha", "beta", "gamma"]);
     expect(omnibar.focusedIndex()).toBe(-1);
@@ -2115,9 +2116,9 @@ describe("createOmnibar — Tab/Shift-Tab cycle through results", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     omnibar.listWords(["a", "b"]);
     omnibar.focusItem(1);
@@ -2131,9 +2132,9 @@ describe("createOmnibar — Tab/Shift-Tab cycle through results", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     omnibar.listWords(["a", "b", "c"]);
     expect(omnibar.focusedIndex()).toBe(-1);
@@ -2209,11 +2210,11 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
   beforeEach(() => {
     mockNotify.mockReset();
     localStorage.clear();
-    runtime.conf.focusFirstCandidate = true;
+    conf.focusFirstCandidate = true;
   });
 
   afterAll(() => {
-    runtime.conf.focusFirstCandidate = false;
+    conf.focusFirstCandidate = false;
   });
 
   function listWithUids(omnibar: any, uids: string[]): void {
@@ -2225,7 +2226,7 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
 
   it("removes the focused item from results when the backend reports Done", async () => {
     const { omnibar } = makeOmnibar();
-    runtime.conf.focusFirstCandidate = true;
+    conf.focusFirstCandidate = true;
     mockRequest.mockImplementation((action: any) =>
       action === "removeURL" ? Promise.resolve({ response: "Done" }) : new Promise(() => {}),
     );
@@ -2299,9 +2300,9 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
       "lists every tab but closed row $row across the pages at the $position",
       async ({ position, row, closed, next }) => {
         const omnibar = await openTabList("Tabs", 15);
-        runtime.conf.omnibarPosition = position;
+        conf.omnibarPosition = position;
         onTestFinished(() => {
-          runtime.conf.omnibarPosition = "middle";
+          conf.omnibarPosition = "middle";
         });
         omnibar.triggerInput();
         await flush();
@@ -2338,9 +2339,9 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
       "focuses the new last tab after closing the last of $count on page 2 at the $position",
       async ({ position, count, row, page, focused }) => {
         const omnibar = await openTabList("Tabs", count);
-        runtime.conf.omnibarPosition = position;
+        conf.omnibarPosition = position;
         onTestFinished(() => {
-          runtime.conf.omnibarPosition = "middle";
+          conf.omnibarPosition = "middle";
         });
         getMappingByAnnotation(omnibar, "Show results of next page")!();
 
@@ -2354,9 +2355,9 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
     describe("before the answer arrives", () => {
       async function openWithHeldAnswers(count: number, position = "middle") {
         const omnibar = await openTabList("Tabs", count);
-        runtime.conf.omnibarPosition = position;
+        conf.omnibarPosition = position;
         onTestFinished(() => {
-          runtime.conf.omnibarPosition = "middle";
+          conf.omnibarPosition = "middle";
         });
         omnibar.triggerInput();
         await flush();
@@ -2510,11 +2511,11 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
     async function openHistory(count: number, position = "middle") {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const { omnibar, ui } = makeOmnibar();
-      runtime.conf.omnibarPosition = position;
-      runtime.conf.omnibarHistoryCacheSize = 3;
+      conf.omnibarPosition = position;
+      conf.omnibarHistoryCacheSize = 3;
       onTestFinished(() => {
-        runtime.conf.omnibarHistoryCacheSize = 100;
-        runtime.conf.omnibarPosition = "middle";
+        conf.omnibarHistoryCacheSize = 100;
+        conf.omnibarPosition = "middle";
         vi.useRealTimers();
       });
       let history = Array.from({ length: count }, (_, i) => ({
@@ -2603,9 +2604,9 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
     });
 
     it("still tells that the list was cut after the order is changed", async () => {
-      const { historyMostUsedOrder } = runtime.conf;
+      const { historyMostUsedOrder } = conf;
       onTestFinished(() => {
-        runtime.conf.historyMostUsedOrder = historyMostUsedOrder;
+        conf.historyMostUsedOrder = historyMostUsedOrder;
       });
       const omnibar = await openHistory(5);
 
@@ -2628,7 +2629,7 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
 
   it("keeps the results unchanged when the backend does not report Done", async () => {
     const { omnibar } = makeOmnibar();
-    runtime.conf.focusFirstCandidate = true;
+    conf.focusFirstCandidate = true;
     mockRequest.mockImplementation((action: any) =>
       action === "removeURL" ? Promise.resolve({ response: "Failed" }) : new Promise(() => {}),
     );
@@ -2643,7 +2644,7 @@ describe("createOmnibar — Ctrl-d deletes the focused item", () => {
 
   it("does nothing when the focused item carries no uid", () => {
     const { omnibar } = makeOmnibar();
-    runtime.conf.focusFirstCandidate = true;
+    conf.focusFirstCandidate = true;
     // listWords results carry `query` and no `uid`, which is what this case needs.
     omnibar.listWords(["plain"]);
     omnibar.focusItem(0);
@@ -2698,8 +2699,8 @@ describe("SearchEngine handler — listSuggestions with html/url-keyed items", (
 
   it("suggestion items with url field are rendered as URL items", async () => {
     const { omnibar, front, ui } = makeOmnibar();
-    runtime.conf.omnibarSuggestion = true;
-    runtime.conf.omnibarSuggestionTimeout = 300;
+    conf.omnibarSuggestion = true;
+    conf.omnibarSuggestionTimeout = 300;
 
     front.actions["addSearchAlias"]({
       alias: "u",
@@ -2735,8 +2736,8 @@ describe("SearchEngine handler — listSuggestions with html/url-keyed items", (
 
   it("suggestion response that is not an array produces empty results", () => {
     const { omnibar, front, ui } = makeOmnibar();
-    runtime.conf.omnibarSuggestion = true;
-    runtime.conf.omnibarSuggestionTimeout = 100;
+    conf.omnibarSuggestion = true;
+    conf.omnibarSuggestionTimeout = 100;
 
     front.actions["addSearchAlias"]({
       alias: "x",
@@ -2969,7 +2970,7 @@ describe("OpenTabs handler — onOpen with filter arg", () => {
 
   it("includes filter in the getTabs args when extra.filter is a string", async () => {
     const { ui } = makeOmnibar();
-    runtime.conf.tabsThreshold = 100;
+    conf.tabsThreshold = 100;
 
     mockRequest.mockImplementation((action: any) =>
       action === "getTabs" ? Promise.resolve({ tabs: [] }) : new Promise(() => {}),
@@ -2992,9 +2993,9 @@ describe("createOmnibar — listResults respects handler.focusFirstCandidate", (
 
   it("focuses first item when handler.focusFirstCandidate is true and runtime flag is false", () => {
     // Use makeOmnibar() for a real DOM input (input.focus() is needed by onShow)
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
     const { omnibar, ui } = makeOmnibar();
 
     omnibar.addHandler("FFC", {
@@ -3021,10 +3022,10 @@ describe("createOmnibar — pagination mappings Ctrl-. and Ctrl-,", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 2;
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 2;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     const items = [
       { url: "https://a.com", title: "A", lastVisitTime: 1, visitCount: 1 },
@@ -3045,10 +3046,10 @@ describe("createOmnibar — pagination mappings Ctrl-. and Ctrl-,", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 2;
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 2;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     const items = [
       { url: "https://a.com", title: "A", lastVisitTime: 1, visitCount: 1 },
@@ -3066,10 +3067,10 @@ describe("createOmnibar — pagination mappings Ctrl-. and Ctrl-,", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 2;
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 2;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     const items = [
       { url: "https://a.com", title: "A", lastVisitTime: 1, visitCount: 1 },
@@ -3093,10 +3094,10 @@ describe("createOmnibar — pagination mappings Ctrl-. and Ctrl-,", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 2;
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 2;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     const items = [
       { url: "https://a.com", title: "A", lastVisitTime: 1, visitCount: 1 },
@@ -3120,10 +3121,10 @@ describe("createOmnibar — listResultPage total display", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 2;
-    runtime.conf.omnibarHistoryCacheSize = 3;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 2;
+    conf.omnibarHistoryCacheSize = 3;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     const items = Array.from({ length: 3 }, (_, i) => ({
       url: `https://h${i}.com`,
@@ -3143,10 +3144,10 @@ describe("createOmnibar — listResultPage showFolder branch", () => {
     buildOmnibarDOM();
     const omnibar = createOmnibar(makeFront(), makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.omnibarHistoryCacheSize = 100;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.omnibarHistoryCacheSize = 100;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     // A folder item is distinguished by having neither a url nor an html field.
     const items = [{ title: "Dev Folder", id: "folder1" }];
@@ -3213,9 +3214,9 @@ describe("createOmnibar — openFocused", () => {
     const front = makeFront();
     const omnibar = createOmnibar(front, makeClipboard());
     omnibar.input = stubInput("");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = true;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = true;
+    conf.omnibarPosition = "middle";
 
     omnibar.listResults(
       [{ url: "https://tab.example.com", title: "Tab", width: 1024, windowId: 3, id: 77 }],
@@ -3236,7 +3237,7 @@ describe("createOmnibar — openFocused", () => {
   ])("searches the default engine %s for the whole of %o", (url, query) => {
     const { omnibar, front } = makeOmnibar();
     front.actions["addSearchAlias"]({
-      alias: runtime.conf.defaultSearchEngine,
+      alias: conf.defaultSearchEngine,
       prompt: "Google",
       url,
       suggestionURL: undefined,
@@ -3254,9 +3255,9 @@ describe("createOmnibar — openFocused", () => {
     const front = makeFront();
     const omnibar = createOmnibar(front, makeClipboard());
     omnibar.input = stubInput("https://directurl.example.com");
-    runtime.conf.omnibarMaxResults = 10;
-    runtime.conf.focusFirstCandidate = false;
-    runtime.conf.omnibarPosition = "middle";
+    conf.omnibarMaxResults = 10;
+    conf.focusFirstCandidate = false;
+    conf.omnibarPosition = "middle";
 
     // openFocused falls back to the default search engine, which must exist.
     front.actions["addSearchAlias"]({
@@ -3265,7 +3266,7 @@ describe("createOmnibar — openFocused", () => {
       url: "https://www.google.com/search?q={0}",
       suggestionURL: undefined,
     });
-    runtime.conf.defaultSearchEngine = "g";
+    conf.defaultSearchEngine = "g";
 
     omnibar.openFocused({ tabbed: true, activeTab: true });
 

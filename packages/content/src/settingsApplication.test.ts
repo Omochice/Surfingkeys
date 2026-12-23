@@ -1,7 +1,7 @@
+import { conf } from "@sk/core/conf";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import Trie from "@sk/core/trie";
 import { mapInMode } from "@sk/core/utils";
-import { runtime } from "@sk/messaging/runtime";
 import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,44 +55,44 @@ describe("ensureRegex", () => {
   let savedPrevLinkRegex: RegExp;
 
   beforeEach(() => {
-    savedNextLinkRegex = runtime.conf.nextLinkRegex;
-    savedPrevLinkRegex = runtime.conf.prevLinkRegex;
+    savedNextLinkRegex = conf.nextLinkRegex;
+    savedPrevLinkRegex = conf.prevLinkRegex;
   });
 
   afterEach(() => {
-    runtime.conf.nextLinkRegex = savedNextLinkRegex;
-    runtime.conf.prevLinkRegex = savedPrevLinkRegex;
+    conf.nextLinkRegex = savedNextLinkRegex;
+    conf.prevLinkRegex = savedPrevLinkRegex;
   });
 
   it("rehydrates a serialized {source, flags} object into a real RegExp", () => {
     // A RegExp that has been through JSON.stringify/parse arrives as exactly this shape.
-    (runtime.conf as Record<string, unknown>)["nextLinkRegex"] = {
+    (conf as Record<string, unknown>)["nextLinkRegex"] = {
       source: "next",
       flags: "i",
     };
 
     ensureRegex("nextLinkRegex");
 
-    expect(runtime.conf.nextLinkRegex).toBeInstanceOf(RegExp);
-    expect(runtime.conf.nextLinkRegex.source).toBe("next");
-    expect(runtime.conf.nextLinkRegex.flags).toBe("i");
+    expect(conf.nextLinkRegex).toBeInstanceOf(RegExp);
+    expect(conf.nextLinkRegex.source).toBe("next");
+    expect(conf.nextLinkRegex.flags).toBe("i");
   });
 
   it("leaves a real RegExp instance untouched", () => {
     const original = /keep-me/gi;
-    runtime.conf.nextLinkRegex = original;
+    conf.nextLinkRegex = original;
 
     ensureRegex("nextLinkRegex");
 
-    expect(runtime.conf.nextLinkRegex).toBe(original);
+    expect(conf.nextLinkRegex).toBe(original);
   });
 
   it("does nothing when the field is undefined", () => {
-    (runtime.conf as Record<string, unknown>)["prevLinkRegex"] = undefined;
+    (conf as Record<string, unknown>)["prevLinkRegex"] = undefined;
 
     ensureRegex("prevLinkRegex");
 
-    expect((runtime.conf as Record<string, unknown>)["prevLinkRegex"]).toBeUndefined();
+    expect((conf as Record<string, unknown>)["prevLinkRegex"]).toBeUndefined();
   });
 });
 
@@ -234,18 +234,18 @@ describe("applySettings", () => {
   let savedScrollStepSize: number;
 
   beforeEach(() => {
-    savedSmartCase = runtime.conf.smartCase;
-    savedLastQuery = runtime.conf.lastQuery;
-    savedScrollStepSize = runtime.conf.scrollStepSize;
+    savedSmartCase = conf.smartCase;
+    savedLastQuery = conf.lastQuery;
+    savedScrollStepSize = conf.scrollStepSize;
   });
 
   afterEach(() => {
-    runtime.conf.smartCase = savedSmartCase;
-    runtime.conf.lastQuery = savedLastQuery;
-    runtime.conf.scrollStepSize = savedScrollStepSize;
+    conf.smartCase = savedSmartCase;
+    conf.lastQuery = savedLastQuery;
+    conf.scrollStepSize = savedScrollStepSize;
   });
 
-  it("merges known keys from StoredSettings onto runtime.conf", () => {
+  it("merges known keys from StoredSettings onto conf", () => {
     const api = makeFakeApi();
     const normal = makeFakeNormal();
 
@@ -255,22 +255,22 @@ describe("applySettings", () => {
       showAdvanced: false,
     });
 
-    expect(runtime.conf.smartCase).toBe(false);
-    expect(runtime.conf.scrollStepSize).toBe(42);
+    expect(conf.smartCase).toBe(false);
+    expect(conf.scrollStepSize).toBe(42);
   });
 
-  it("ignores keys not present in runtime.conf", () => {
+  it("ignores keys not present in conf", () => {
     const api = makeFakeApi();
     const normal = makeFakeNormal();
-    const before = { ...(runtime.conf as Record<string, unknown>) };
+    const before = { ...(conf as Record<string, unknown>) };
 
     applySettings(api, normal, {
       unknownSettingXYZ: "should-be-ignored",
       showAdvanced: false,
     });
 
-    expect((runtime.conf as Record<string, unknown>)["unknownSettingXYZ"]).toBeUndefined();
-    expect(runtime.conf.smartCase).toBe(before["smartCase"]);
+    expect((conf as Record<string, unknown>)["unknownSettingXYZ"]).toBeUndefined();
+    expect(conf.smartCase).toBe(before["smartCase"]);
   });
 
   it("sets lastQuery from the first findHistory entry", () => {
@@ -282,20 +282,20 @@ describe("applySettings", () => {
       showAdvanced: false,
     });
 
-    expect(runtime.conf.lastQuery).toBe("first-search");
+    expect(conf.lastQuery).toBe("first-search");
   });
 
   it("sets lastQuery to empty string when findHistory is empty", () => {
     const api = makeFakeApi();
     const normal = makeFakeNormal();
-    runtime.conf.lastQuery = "old-query";
+    conf.lastQuery = "old-query";
 
     applySettings(api, normal, {
       findHistory: [],
       showAdvanced: false,
     });
 
-    expect(runtime.conf.lastQuery).toBe("");
+    expect(conf.lastQuery).toBe("");
   });
 
   it("calls api.removeSearchAlias for each entry in disabledSearchAliases (non-advanced)", () => {
@@ -455,24 +455,27 @@ describe("applySettings with patterns set by a snippet", () => {
   let savedPageUrlRegex: (string | RegExp)[];
 
   beforeEach(() => {
-    savedTextAnchorPattern = runtime.conf.textAnchorPattern;
-    savedPageUrlRegex = runtime.conf.pageUrlRegex;
+    savedTextAnchorPattern = conf.textAnchorPattern;
+    savedPageUrlRegex = conf.pageUrlRegex;
   });
 
   afterEach(() => {
-    runtime.conf.textAnchorPattern = savedTextAnchorPattern;
-    runtime.conf.pageUrlRegex = savedPageUrlRegex;
+    conf.textAnchorPattern = savedTextAnchorPattern;
+    conf.pageUrlRegex = savedPageUrlRegex;
   });
 
   it("turns serialized patterns into working RegExps once the snippet has been applied", () => {
-    const conf = runtime.conf as Record<string, unknown>;
+    const settings: Record<string, unknown> = conf;
     applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true, snippets: "snippet" });
 
-    conf["textAnchorPattern"] = { source: String.raw`QQ\w+`, flags: "g" };
-    conf["pageUrlRegex"] = [{ source: String.raw`(list-)(\d+)(\.html)`, flags: "i" }, "(p=)(1)()"];
+    settings["textAnchorPattern"] = { source: String.raw`QQ\w+`, flags: "g" };
+    settings["pageUrlRegex"] = [
+      { source: String.raw`(list-)(\d+)(\.html)`, flags: "i" },
+      "(p=)(1)()",
+    ];
     document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
 
-    expect(runtime.conf.textAnchorPattern).toEqual(/QQ\w+/g);
-    expect(runtime.conf.pageUrlRegex).toEqual([/(list-)(\d+)(\.html)/i, "(p=)(1)()"]);
+    expect(conf.textAnchorPattern).toEqual(/QQ\w+/g);
+    expect(conf.pageUrlRegex).toEqual([/(list-)(\d+)(\.html)/i, "(p=)(1)()"]);
   });
 });

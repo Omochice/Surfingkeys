@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { attachFaviconToImgSrc } from "@sk/adapter/platform-utils";
 import { decodeError, unwrapOr } from "@sk/common/result";
 import { filterByTitleOrUrl, regexFromString } from "@sk/common/utils";
+import { conf, getCaseSensitive } from "@sk/core/conf";
 import { debounce } from "@sk/core/debounce";
 import type { DebouncedFunction } from "@sk/core/debounce";
 import type { FeatureGroup } from "@sk/core/featureGroup";
@@ -25,7 +26,7 @@ import {
   tryDecodeURI,
   tryDecodeURIComponent,
 } from "@sk/core/utils";
-import { notify, request, runtime } from "@sk/messaging/runtime";
+import { notify, request } from "@sk/messaging/runtime";
 import { registerDelegatedRoot, render } from "@solidjs/web";
 import { createEffect, createRoot, createSignal, flush } from "solid-js";
 
@@ -279,7 +280,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
   };
 
   function getPosition() {
-    let p = runtime.conf.omnibarPosition;
+    let p = conf.omnibarPosition;
     if (handler && handler.omnibarPosition) {
       p = handler.omnibarPosition;
     }
@@ -307,7 +308,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
           const page = start;
           if (urlItems) {
             urlItems = urlItems.filter((item) => getUid(item) !== uid);
-            const pages = Math.ceil(urlItems.length / runtime.conf.omnibarMaxResults);
+            const pages = Math.ceil(urlItems.length / conf.omnibarMaxResults);
             start = Math.min(start, Math.max(pages, 1));
             listResultPage();
             if (truncated && !urlItems.some(getUid)) {
@@ -353,8 +354,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     group: "omnibar",
     code: function () {
       const savedInput = self.input.value;
-      runtime.conf.omnibarPosition =
-        runtime.conf.omnibarPosition === "bottom" ? "middle" : "bottom";
+      conf.omnibarPosition = conf.omnibarPosition === "bottom" ? "middle" : "bottom";
       reopen(() => {
         savedArgs.initialQuery = savedInput;
         front.openOmnibar(savedArgs);
@@ -367,7 +367,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     group: "omnibar",
     code: function () {
       if (urlItems) {
-        if (start * runtime.conf.omnibarMaxResults < urlItems.length) {
+        if (start * conf.omnibarMaxResults < urlItems.length) {
           start++;
         } else {
           start = 1;
@@ -385,7 +385,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
         if (start > 1) {
           start--;
         } else {
-          start = Math.ceil(urlItems.length / runtime.conf.omnibarMaxResults);
+          start = Math.ceil(urlItems.length / conf.omnibarMaxResults);
         }
         listResultPage();
       }
@@ -816,11 +816,11 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
   let pageItems: URLItem[];
 
   const getPageSize = (): number => {
-    return runtime.conf.omnibarMaxResults;
+    return conf.omnibarMaxResults;
   };
 
   const getHistoryCacheSize = (): number => {
-    return runtime.conf.omnibarHistoryCacheSize;
+    return conf.omnibarHistoryCacheSize;
   };
 
   const listURLs = (
@@ -851,8 +851,8 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     if (urlItems == null) {
       return;
     }
-    const startIndex = (start - 1) * runtime.conf.omnibarMaxResults;
-    let endIndex = startIndex + runtime.conf.omnibarMaxResults;
+    const startIndex = (start - 1) * conf.omnibarMaxResults;
+    let endIndex = startIndex + conf.omnibarMaxResults;
     endIndex = endIndex > urlItems.length ? urlItems.length : endIndex;
     const total = truncated ? `${urlItems.length}+` : urlItems.length;
     setResultPage(`${startIndex + 1} - ${endIndex} / ${total}`);
@@ -860,7 +860,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     const query = self.input.value.trim();
     let regex: RegExp | null = null;
     if (query.length) {
-      regex = regexFromString(query, runtime.getCaseSensitive(query), true);
+      regex = regexFromString(query, getCaseSensitive(query), true);
     }
     self.listResults(pageItems, (b: URLItem) => {
       if (Object.hasOwn(b, "html")) {
@@ -958,7 +958,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       url = fi.data.url;
     } else {
       url = self.input.value;
-      const engine = searchEngine.aliases[runtime.conf.defaultSearchEngine];
+      const engine = searchEngine.aliases[conf.defaultSearchEngine];
       if (engine != null && !self.isUrl(url)) {
         url = constructSearchURL(engine.url, encodeURIComponent(url));
       }
@@ -1007,7 +1007,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       }
     });
     setResults(built);
-    if (runtime.conf.focusFirstCandidate || handler?.focusFirstCandidate) {
+    if (conf.focusFirstCandidate || handler?.focusFirstCandidate) {
       setFocusedIndex(getPosition() === "bottom" ? built.length - 1 : 0);
     } else {
       setFocusedIndex(-1);
@@ -1112,7 +1112,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
         request<{ history: { title?: string; url?: string }[] }>("getHistory", {
           maxResults: self.getHistoryCacheSize(),
           query: self.input.value,
-          sortByMostUsed: runtime.conf.historyMostUsedOrder,
+          sortByMostUsed: conf.historyMostUsedOrder,
         }).then((response) => {
           resolve(response.history);
         }, reportError);
@@ -1124,7 +1124,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     OpenURLs("", self, () => {
       return new Promise((resolve) => {
         request<{ tabs: { title?: string; url?: string }[] }>("getTabs", {
-          queryInfo: runtime.conf.omnibarTabsQuery,
+          queryInfo: conf.omnibarTabsQuery,
         }).then((response) => {
           let results: readonly { title?: string; url?: string }[] = response.tabs;
           request<{ urls: { title?: string; url?: string }[] }>("getTopSites").then((response2) => {
@@ -1132,7 +1132,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
             results = filterByTitleOrUrl(
               results,
               self.input.value,
-              runtime.getCaseSensitive(self.input.value),
+              getCaseSensitive(self.input.value),
             );
             self.listBookmarkFolders(() => {
               request<{ urls: { title?: string; url?: string }[] }>("getAllURLs", {
@@ -1158,7 +1158,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
               filterByTitleOrUrl(
                 response.urls,
                 self.input.value,
-                runtime.getCaseSensitive(self.input.value),
+                getCaseSensitive(self.input.value),
               ),
             );
           },
@@ -1173,11 +1173,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       return new Promise((resolve) => {
         request<{ urls: { title?: string; url?: string }[] }>("getTabURLs").then((response) => {
           resolve(
-            filterByTitleOrUrl(
-              response.urls,
-              self.input.value,
-              runtime.getCaseSensitive(self.input.value),
-            ),
+            filterByTitleOrUrl(response.urls, self.input.value, getCaseSensitive(self.input.value)),
           );
         }, reportError);
       });
@@ -1346,7 +1342,7 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
     const query = omnibar.input.value;
     request<{ bookmarks: { url?: string }[] }>("getBookmarks", {
       parentId: currentFolderId,
-      caseSensitive: runtime.getCaseSensitive(query),
+      caseSensitive: getCaseSensitive(query),
       query,
     }).then(self.onResponse, reportError);
   };
@@ -1460,7 +1456,7 @@ function AddBookmark(omnibar: Omnibar): AddBookmarkHandler {
 
   self.onInput = () => {
     const query = omnibar.input.value;
-    const caseSensitive = runtime.getCaseSensitive(query);
+    const caseSensitive = getCaseSensitive(query);
     const matches = folders.filter((b) => {
       const title = b.title ?? "";
       return caseSensitive
@@ -1511,9 +1507,9 @@ function OpenURLs(
   };
 
   self.onReset = () => {
-    runtime.conf.historyMostUsedOrder = !runtime.conf.historyMostUsedOrder;
+    conf.historyMostUsedOrder = !conf.historyMostUsedOrder;
     queryFn().then((historyItems) => {
-      const compare = runtime.conf.historyMostUsedOrder
+      const compare = conf.historyMostUsedOrder
         ? (a: HistoryItem, b: HistoryItem) => (b.visitCount ?? 0) - (a.visitCount ?? 0)
         : (a: HistoryItem, b: HistoryItem) => (b.lastVisitTime ?? 0) - (a.lastVisitTime ?? 0);
       omnibar.listURLs(historyItems.toSorted(compare), false, isTruncated(historyItems));
@@ -1535,10 +1531,7 @@ function OpenTabs(omnibar: Omnibar): OmnibarHandler {
   let tabsPromise: Promise<TabItem[]> | undefined;
   self.getResults = () => {
     tabsPromise = new Promise<TabItem[]>((resolve) => {
-      getTabsArgs.tabsThreshold = Math.min(
-        runtime.conf.tabsThreshold,
-        Math.ceil(window.innerWidth / 26),
-      );
+      getTabsArgs.tabsThreshold = Math.min(conf.tabsThreshold, Math.ceil(window.innerWidth / 26));
       request<{ tabs: { title?: string; url?: string }[] }>("getTabs", getTabsArgs).then(
         (response) => {
           resolve(response.tabs);
@@ -1573,7 +1566,7 @@ function OpenTabs(omnibar: Omnibar): OmnibarHandler {
       const filtered = filterByTitleOrUrl(
         cached,
         omnibar.input.value,
-        runtime.getCaseSensitive(omnibar.input.value),
+        getCaseSensitive(omnibar.input.value),
       );
       omnibar.listURLs(filtered, false);
     });
@@ -1606,7 +1599,7 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
       const filtered = filterByTitleOrUrl(
         cached,
         omnibar.input.value,
-        runtime.getCaseSensitive(omnibar.input.value),
+        getCaseSensitive(omnibar.input.value),
       );
       filtered.forEach((tab: TabItem) => {
         const r = Result.try({
@@ -1674,7 +1667,7 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
       const query = omnibar.input.value;
       let regex: RegExp | null = null;
       if (query && query.length) {
-        regex = regexFromString(query, runtime.getCaseSensitive(query), false);
+        regex = regexFromString(query, getCaseSensitive(query), false);
         filtered = cached.filter((w: WindowItem) => {
           for (const t of w.tabs) {
             if (regex!.test(t.title ?? "") || regex!.test(t.url ?? "")) {
@@ -1684,7 +1677,7 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
           return false;
         });
       }
-      regex = regexFromString(query, runtime.getCaseSensitive(query), true);
+      regex = regexFromString(query, getCaseSensitive(query), true);
       omnibar.listResults(filtered, (w: WindowItem) => {
         const li = createElementWithContent("li");
         li.classList.add("window");
@@ -1810,7 +1803,7 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
   function listSuggestions(suggestions: SearchSuggestion[]) {
     omnibar.detectAndInsertURLItem(omnibar.input.value, suggestions);
     const query = encodeURIComponent(omnibar.input.value);
-    const regex = regexFromString(query, runtime.getCaseSensitive(query), true);
+    const regex = regexFromString(query, getCaseSensitive(query), true);
     omnibar.listResults(suggestions, (w: SearchSuggestion) => {
       // `suggestions` is asserted as SearchSuggestion[] but originates from untrusted resp2.data, so
       // guard against null (which `typeof` reports as "object", making `in` throw) and stringify the
@@ -1828,7 +1821,7 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
   }
   self.onInput = () => {
     const canSuggest = self.suggestionURL;
-    const showSuggestions = canSuggest && runtime.conf.omnibarSuggestion;
+    const showSuggestions = canSuggest && conf.omnibarSuggestion;
 
     if (!showSuggestions) {
       listSuggestions([]);
@@ -1865,7 +1858,7 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
           },
         );
       }, reportError);
-    }, runtime.conf.omnibarSuggestionTimeout);
+    }, conf.omnibarSuggestionTimeout);
     pendingRequest = issued;
   };
 
@@ -2105,7 +2098,7 @@ function OpenUserURLs(omnibar: Omnibar): OmnibarHandler {
 
   self.onInput = () => {
     const query = omnibar.input.value;
-    const urls = filterByTitleOrUrl(items, query, runtime.getCaseSensitive(query));
+    const urls = filterByTitleOrUrl(items, query, getCaseSensitive(query));
     omnibar.listURLs(urls, false);
   };
   return self;

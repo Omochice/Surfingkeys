@@ -161,34 +161,3 @@ describe("runtime.postTopMessage", () => {
     postSpy.mockRestore();
   });
 });
-
-describe("runtime.getCaseSensitive", () => {
-  afterEach(() => {
-    runtime.conf.caseSensitive = false;
-    runtime.conf.smartCase = false;
-  });
-
-  it("is true whenever caseSensitive is set, regardless of the query", () => {
-    runtime.conf.caseSensitive = true;
-    runtime.conf.smartCase = false;
-    expect(runtime.getCaseSensitive("all lower")).toBe(true);
-  });
-
-  it("is true under smartCase only when the query contains an uppercase letter", () => {
-    runtime.conf.caseSensitive = false;
-    runtime.conf.smartCase = true;
-    expect(runtime.getCaseSensitive("Hello")).toBe(true);
-  });
-
-  it("is false under smartCase when the query is all lowercase", () => {
-    runtime.conf.caseSensitive = false;
-    runtime.conf.smartCase = true;
-    expect(runtime.getCaseSensitive("hello")).toBe(false);
-  });
-
-  it("is false when neither caseSensitive nor smartCase is set", () => {
-    runtime.conf.caseSensitive = false;
-    runtime.conf.smartCase = false;
-    expect(runtime.getCaseSensitive("Hello")).toBe(false);
-  });
-});

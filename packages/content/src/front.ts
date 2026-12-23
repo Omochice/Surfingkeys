@@ -1,3 +1,4 @@
+import { conf, mergeConf } from "@sk/core/conf";
 import { markSurfingKeysElement } from "@sk/core/domFlags";
 import { dispatchSKEvent } from "@sk/core/events";
 import { showModeStatus } from "@sk/core/mode";
@@ -446,15 +447,8 @@ function createFront({ insert, normal, visual }: FrontDeps) {
         action: "applyUserSettings",
         userSettings: us,
       });
-      const cloneUS: Record<string, unknown> = JSON.parse(JSON.stringify(us, regExpReplacer));
-      const conf: Record<string, unknown> = runtime.conf;
-      for (const k in cloneUS) {
-        if (Object.hasOwn(runtime.conf, k)) {
-          conf[k] = cloneUS[k];
-          delete cloneUS[k];
-        }
-      }
-      if (runtime.conf.enableEmojiInsertion) {
+      const backgroundSettings = mergeConf(JSON.parse(JSON.stringify(us, regExpReplacer)));
+      if (conf.enableEmojiInsertion) {
         insert.enableEmojiInsertion();
       }
       if (window === top) {
@@ -462,7 +456,7 @@ function createFront({ insert, normal, visual }: FrontDeps) {
         // Skipping an empty report would keep the values of a snippet that has set some before.
         notify("updateSettings", {
           scope: "snippets",
-          settings: cloneUS,
+          settings: backgroundSettings,
           completed,
         });
       }

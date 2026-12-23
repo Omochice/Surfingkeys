@@ -1,6 +1,7 @@
 import { attachFaviconToImgSrc, isInUIFrame } from "@sk/adapter/platform-utils";
 import createAPI from "@sk/core/api";
 import { applyDefaultMappings, registerDefaultExtras } from "@sk/core/applyDefaultMappings";
+import { conf, mergeConf } from "@sk/core/conf";
 import createDefaultMappings from "@sk/core/default";
 import { type FeatureGroup, featureGroups, isFeatureGroup } from "@sk/core/featureGroup";
 import KeyboardUtils from "@sk/core/keyboardUtils";
@@ -24,7 +25,7 @@ import {
   setSanitizedContent,
   mapInMode,
 } from "@sk/core/utils";
-import { notify, request, runtime } from "@sk/messaging/runtime";
+import { notify, request } from "@sk/messaging/runtime";
 import { render } from "@solidjs/web";
 import { createSignal, flush as flushSolid } from "solid-js";
 import * as v from "valibot";
@@ -410,7 +411,7 @@ const Front = (() => {
   );
 
   function renderTabs(tabs: TabsTab[]) {
-    const verticalTabs = runtime.conf.verticalTabs;
+    const verticalTabs = conf.verticalTabs;
     tabsElement.className = verticalTabs ? "vertical" : "horizontal";
     setTabsState({
       tabs,
@@ -424,7 +425,7 @@ const Front = (() => {
     }
   }
   function chooseTab(): void {
-    const tabsThreshold = Math.min(runtime.conf.tabsThreshold, Math.ceil(window.innerWidth / 26));
+    const tabsThreshold = Math.min(conf.tabsThreshold, Math.ceil(window.innerWidth / 26));
     request<{ tabs: TabsTab[] }>("getTabs", {
       queryInfo: { currentWindow: true },
       tabsThreshold,
@@ -536,12 +537,7 @@ const Front = (() => {
     });
   };
   actions["applyUserSettings"] = (message: { userSettings: Record<string, unknown> }) => {
-    const conf: Record<string, unknown> = runtime.conf;
-    for (const k in message.userSettings) {
-      if (Object.hasOwn(runtime.conf, k)) {
-        conf[k] = message.userSettings[k];
-      }
-    }
+    mergeConf(message.userSettings);
     const theme = message.userSettings["theme"];
     if (typeof theme === "string") {
       setSanitizedContent(requireElement("#sk_theme"), theme);
@@ -835,7 +831,7 @@ const Front = (() => {
       keystroke.style.display = "none";
       self.flush();
     }
-    if (runtime.conf.richHintsForKeystroke > 0 && runtime.conf.richHintsForKeystroke < 10_000) {
+    if (conf.richHintsForKeystroke > 0 && conf.richHintsForKeystroke < 10_000) {
       clearPendingHint();
     }
   };
@@ -880,10 +876,10 @@ const Front = (() => {
       const keys = keystrokeText() + KeyboardUtils.decodeKeystroke(message.keyHints.key);
       setKeystrokeText(keys);
 
-      if (runtime.conf.richHintsForKeystroke > 0 && runtime.conf.richHintsForKeystroke < 10_000) {
+      if (conf.richHintsForKeystroke > 0 && conf.richHintsForKeystroke < 10_000) {
         pendingHint = setTimeout(() => {
           showRichHints(message.keyHints);
-        }, runtime.conf.richHintsForKeystroke);
+        }, conf.richHintsForKeystroke);
       }
     }
   };

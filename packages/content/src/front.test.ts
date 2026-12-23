@@ -1,3 +1,4 @@
+import { conf } from "@sk/core/conf";
 import { runtime } from "@sk/messaging/runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -534,16 +535,17 @@ describe("createFront SKEvent front channel — removeMapkey", () => {
   });
 });
 
-describe("createFront applySettingsFromSnippets — enableEmojiInsertion propagates to insert", () => {
+describe("createFront applySettingsFromSnippets", () => {
   let savedEmoji: boolean;
 
   beforeEach(() => {
-    savedEmoji = runtime.conf.enableEmojiInsertion;
-    runtime.conf.enableEmojiInsertion = false;
+    savedEmoji = conf.enableEmojiInsertion;
+    conf.enableEmojiInsertion = false;
   });
 
   afterEach(() => {
-    runtime.conf.enableEmojiInsertion = savedEmoji;
+    conf.enableEmojiInsertion = savedEmoji;
+    vi.restoreAllMocks();
   });
 
   it("calls insert.enableEmojiInsertion when the snippet enables it", () => {
@@ -597,6 +599,15 @@ describe("createFront applySettingsFromSnippets — report to the background", (
 
     expect(reportsOf({})).toEqual([]);
     expect(reportsOf({ showTabIndices: true })).toEqual([]);
+  });
+
+  it("sends the background only the settings that are not conf keys", () => {
+    const userSettings = { enableEmojiInsertion: false, theme: "body { color: red; }" };
+
+    expect(reportsOf(userSettings)).toEqual([
+      expect.objectContaining({ settings: { theme: "body { color: red; }" } }),
+    ]);
+    expect(userSettings).toHaveProperty("enableEmojiInsertion", false);
   });
 });
 
