@@ -8,7 +8,7 @@ import KeyboardUtils from "./keyboardUtils";
 import { type Keymap, createKeymap } from "./keymap";
 import { ModeHandle } from "./mode";
 import Trie from "./trie";
-import { getRealEdit, isEditable, isTextInput } from "./utils";
+import { dispatchInputEvent, getRealEdit, isEditable, isTextInput } from "./utils";
 
 /**
  * Find the offset of the next non-word character from `cur`, scanning forward when `dir` is +1 and
@@ -16,6 +16,7 @@ import { getRealEdit, isEditable, isTextInput } from "./utils";
  */
 export function nextNonWord(str: string, dir: number, cur: number): number {
   const nonWord = /\W/;
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(str);
   cur = cur + dir;
   while (true) {
     if (cur < 0) {
@@ -26,7 +27,7 @@ export function nextNonWord(str: string, dir: number, cur: number): number {
       break;
     } else {
       const char = str[cur];
-      if (char == null || nonWord.test(char)) {
+      if (char == null || (nonWord.test(char) && graphemes.containing(cur)?.index === cur)) {
         break;
       }
       cur = cur + dir;
@@ -43,10 +44,48 @@ export function deleteNextWord(str: string, dir: number, cur: number): [string, 
     s = str.slice(0, cur) + str.slice(pos);
   } else if (pos < cur) {
     s = str.slice(0, pos) + str.slice(cur);
-  } else {
-    s = str.slice(0, pos) + str.slice(pos + 1);
   }
   return [s, dir > 0 ? cur : pos];
+}
+
+function deleteWordInShadowRoot(root: ShadowRoot, direction: "backward" | "forward"): void {
+  const selection = document.getSelection();
+  const [selected] = selection?.getComposedRanges({ shadowRoots: [root] }) ?? [];
+  if (selection == null || selected == null || !root.contains(selected.startContainer)) {
+    return;
+  }
+  if (selection.direction === "backward") {
+    selection.setPosition(selected.startContainer, selected.startOffset);
+  } else {
+    selection.setPosition(selected.endContainer, selected.endOffset);
+  }
+  selection.modify("extend", direction, "word");
+  const [word] = selection.getComposedRanges({ shadowRoots: [root] });
+  if (word == null) {
+    return;
+  }
+  // Selection.deleteFromDocument would leave the word in place, as it ignores shadow roots.
+  const range = document.createRange();
+  range.setStart(word.startContainer, word.startOffset);
+  range.setEnd(word.endContainer, word.endOffset);
+  range.deleteContents();
+  selection.setPosition(range.startContainer, range.startOffset);
+}
+
+function deleteWordInSelection(
+  element: HTMLElement | null,
+  direction: "backward" | "forward",
+): void {
+  const root = element?.getRootNode();
+  if (root instanceof ShadowRoot) {
+    // Selection.focusNode would give a position next to the shadow host and edit the page there.
+    deleteWordInShadowRoot(root, direction);
+    return;
+  }
+  const selection = document.getSelection()!;
+  selection.setPosition(selection.focusNode, selection.focusOffset);
+  selection.modify("extend", direction, "word");
+  selection.deleteFromDocument();
 }
 
 /**
@@ -122,6 +161,9 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
+        if (element.selectionStart == null) {
+          return;
+        }
         element.setSelectionRange(0, 0);
       } else {
         const selection = document.getSelection()!;
@@ -135,7 +177,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        element.value = element.value.slice(element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        element.value = element.value.slice(element.selectionStart);
         element.setSelectionRange(0, 0);
       } else {
         const selection = document.getSelection()!;
@@ -144,6 +189,7 @@ function createInsert(env: EngineEnv): InsertMode {
           focus.data = focus.data.slice(selection.focusOffset);
         }
       }
+      dispatchInputEvent(element);
     },
   });
   mappings.add(KeyboardUtils.encodeKeystroke("<Alt-b>"), {
@@ -152,7 +198,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = nextNonWord(element.value, -1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = nextNonWord(element.value, -1, element.selectionStart);
         element.setSelectionRange(pos, pos);
       } else {
         document.getSelection()!.modify("move", "backward", "word");
@@ -165,7 +214,10 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = nextNonWord(element.value, 1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = nextNonWord(element.value, 1, element.selectionStart);
         element.setSelectionRange(pos, pos);
       } else {
         document.getSelection()!.modify("move", "forward", "word");
@@ -178,21 +230,16 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = deleteNextWord(element.value, -1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = deleteNextWord(element.value, -1, element.selectionStart);
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
-        const selection = document.getSelection()!;
-        const p0 = selection.focusOffset;
-        selection.modify("move", "backward", "word");
-        const focus = selection.focusNode;
-        if (focus instanceof Text) {
-          const v = focus.data;
-          const p1 = selection.focusOffset;
-          focus.data = v.slice(0, p1) + v.slice(p0);
-          selection.setPosition(focus, p1);
-        }
+        deleteWordInSelection(element, "backward");
       }
+      dispatchInputEvent(element);
     },
   });
   mappings.add(KeyboardUtils.encodeKeystroke("<Alt-d>"), {
@@ -201,21 +248,16 @@ function createInsert(env: EngineEnv): InsertMode {
     code: () => {
       const element = getRealEdit();
       if (isTextInput(element)) {
-        const pos = deleteNextWord(element.value, 1, element.selectionStart ?? 0);
+        if (element.selectionStart == null) {
+          return;
+        }
+        const pos = deleteNextWord(element.value, 1, element.selectionStart);
         element.value = pos[0];
         element.setSelectionRange(pos[1], pos[1]);
       } else {
-        const selection = document.getSelection()!;
-        const p0 = selection.focusOffset;
-        selection.modify("move", "forward", "word");
-        const focus = selection.focusNode;
-        if (focus instanceof Text) {
-          const v = focus.data;
-          const p1 = selection.focusOffset;
-          focus.data = v.slice(0, p0) + v.slice(p1);
-          selection.setPosition(focus, p0);
-        }
+        deleteWordInSelection(element, "forward");
       }
+      dispatchInputEvent(element);
     },
   });
   mappings.add(KeyboardUtils.encodeKeystroke("<Esc>"), {
@@ -251,22 +293,28 @@ function createInsert(env: EngineEnv): InsertMode {
   };
 
   mode.addEventListener("keydown", (event) => {
-    const eventKey = event instanceof KeyboardEvent ? event.key : undefined;
+    if (!isEditable(getRealEdit(event))) {
+      self.exit();
+      return;
+    }
+    const eventKey = event instanceof KeyboardEvent && !event.altKey ? event.key : undefined;
     if (eventKey && eventKey.charCodeAt(0) > 127) {
       // IME is opened.
       event.sk_suppressed = true;
       return;
     }
-    const realTarget = getRealEdit(event);
-    if (!isEditable(realTarget)) {
-      self.exit();
-    } else if (event.sk_keyName?.length) {
+    if (event.sk_keyName?.length) {
       keymap.handleKey(event, (last) => {
         // for insert mode to insert unmapped chars with preceding chars same as some mapkeys
         // such as, to insert `,m` in case of mapkey `,,` defined.
         const prefixWord = last.getPrefixWord();
         if (prefixWord) {
           const editEl = getRealEdit();
+          if (isTextInput(editEl) && editEl.selectionStart == null) {
+            // Assigning the value would move the caret, which this input does not let us restore.
+            document.execCommand("insertText", false, prefixWord);
+            return;
+          }
           if (isTextInput(editEl) && editEl.selectionStart != null) {
             const str = editEl.value;
             const start = editEl.selectionStart;
@@ -296,6 +344,7 @@ function createInsert(env: EngineEnv): InsertMode {
               selection.setPosition(n, n.length);
             }
           }
+          dispatchInputEvent(editEl);
         }
       });
     }

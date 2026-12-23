@@ -354,6 +354,11 @@ function getRealEdit(event?: Event): HTMLElement | null {
   return realTarget instanceof HTMLElement ? realTarget : null;
 }
 
+/** Tell the page that the text of `element` was edited, as the browser does when a user types. */
+function dispatchInputEvent(element: Element | null): void {
+  element?.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+}
+
 function toggleQuote(): void {
   const elm = getRealEdit();
   if (!isTextInput(elm)) {
@@ -1122,6 +1127,7 @@ export {
   applyUserSettings,
   constructSearchURL,
   createElementWithContent,
+  dispatchInputEvent,
   dispatchMouseEvent,
   filterAncestors,
   filterInvisibleElements,

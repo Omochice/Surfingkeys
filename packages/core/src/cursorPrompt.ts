@@ -4,6 +4,7 @@ import { ModeHandle } from "./mode";
 import Trie from "./trie";
 import {
   createElementWithContent,
+  dispatchInputEvent,
   locateFocusNode,
   scrollIntoViewIfNeeded,
   setSanitizedContent,
@@ -171,6 +172,7 @@ class CursorPrompt<T> {
         val.slice(0, this.matchStart + this.insertOffset) + d + val.slice(selection.focusOffset);
       selection.setPosition(focus, newPos);
     }
+    dispatchInputEvent(this.parentElement);
 
     this.close();
     this.matchStart = -1;
