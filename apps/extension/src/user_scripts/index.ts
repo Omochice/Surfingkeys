@@ -1,9 +1,9 @@
 import { Result } from "@praha/byethrow";
+import { getBrowserName } from "@sk/adapter/browserName";
 import { userCodeError } from "@sk/common/result";
 import { dispatchSKEvent } from "@sk/core/events";
 import {
   applyUserSettings,
-  getBrowserName,
   getClickableElements,
   initSKFunctionListener,
   isElementPartiallyInViewport,

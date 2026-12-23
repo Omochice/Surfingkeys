@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { getBrowserName } from "@sk/adapter/browserName";
 import { attachFaviconToImgSrc } from "@sk/adapter/platform-utils";
 import { decodeError, unwrapOr } from "@sk/common/result";
 import { filterByTitleOrUrl, regexFromString } from "@sk/common/utils";
@@ -15,7 +16,6 @@ import Trie from "@sk/core/trie";
 import {
   constructSearchURL,
   createElementWithContent,
-  getBrowserName,
   htmlEncode,
   normalizeAnnotation,
   requireElement,

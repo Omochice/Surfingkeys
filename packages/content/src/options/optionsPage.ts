@@ -1,9 +1,9 @@
+import { getBrowserName } from "@sk/adapter/browserName";
 import { reportIssue } from "@sk/adapter/platform-utils";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { ModeHandle } from "@sk/core/mode";
 import {
   createElementWithContent,
-  getBrowserName,
   htmlEncode,
   setSanitizedContent,
   showBanner,

@@ -1,3 +1,4 @@
+import { getBrowserName } from "@sk/adapter/browserName";
 import { LOG } from "@sk/adapter/log";
 import { isInUIFrame, reportIssue } from "@sk/adapter/platform-utils";
 import type { EngineEnv, SurfingkeysHost } from "@sk/core/engineEnv";
@@ -12,6 +13,7 @@ function createEngineEnv(): EngineEnv {
   return {
     notify,
     request,
+    getBrowserName,
     isInUIFrame,
     reportIssue,
     tabOpenLink,

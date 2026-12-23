@@ -1,5 +1,6 @@
-import { getBrowserName, showPopup } from "@sk/core/utils";
+import { showPopup } from "@sk/core/utils";
 
+import { getBrowserName } from "./browserName";
 import { issueReportURL } from "./issueReport";
 
 /** Whether the current frame is the Surfingkeys UI iframe. */

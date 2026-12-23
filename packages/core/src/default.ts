@@ -10,7 +10,6 @@ import type { ModeContext } from "./modeGraph";
 import { repeatCount } from "./repeatCount";
 import { reportError } from "./report";
 import {
-  getBrowserName,
   getCssSelectorsOfEditable,
   getLargeElements,
   getTextNodePos,
@@ -1800,7 +1799,7 @@ function defineEditSettings(env: EngineEnv): ModalMappingDef {
 }
 
 function defineBrowserSpecificMappings(env: EngineEnv): ModalMappingDef[] {
-  const browserName = getBrowserName();
+  const browserName = env.getBrowserName();
   if (browserName === "Firefox") {
     return [
       {

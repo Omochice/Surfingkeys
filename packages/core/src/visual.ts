@@ -14,7 +14,6 @@ import {
   dispatchMouseEvent,
   filterAncestors,
   flashPressedLink,
-  getBrowserName,
   getTextNodes,
   getTextRect,
   getVisibleElements,
@@ -77,7 +76,7 @@ function buildFindRegExp(query: string): RegExp {
 }
 
 function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv): VisualMode {
-  const { notify } = env;
+  const { notify, getBrowserName } = env;
   const mode = new ModeHandle("Visual");
   const mappings = new Trie();
   const keymap = createKeymap(() => mappings, { enableRepeats: true });

@@ -16,6 +16,8 @@ export type EngineEnv = {
   notify: RuntimeNotify;
   /** Rejects with a ChromeRuntimeError when the background cannot be reached. */
   request: RuntimeRequest;
+  /** The browser hosting the engine. */
+  getBrowserName: () => "Chrome" | "Firefox";
   /** Whether the current frame is the Surfingkeys UI iframe. */
   isInUIFrame: () => boolean;
   reportIssue: (title: string, description: string) => void;

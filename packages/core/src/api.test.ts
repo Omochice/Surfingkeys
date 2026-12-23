@@ -11,6 +11,7 @@ const env: EngineEnv = {
   notify: (action, args) => {
     chrome.runtime.sendMessage({ ...args, action, needResponse: false });
   },
+  getBrowserName: () => "Chrome",
   isInUIFrame: () => false,
   reportIssue: () => {},
   tabOpenLink: vi.fn(),
