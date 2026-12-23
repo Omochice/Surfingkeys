@@ -568,9 +568,55 @@ describe("createFront applySettingsFromSnippets — enableEmojiInsertion propaga
     restore();
     const frontHandler = skHandler()!;
 
-    invokeFrontSK(frontHandler, ["applySettingsFromSnippets", { enableEmojiInsertion: true }]);
+    invokeFrontSK(frontHandler, [
+      "applySettingsFromSnippets",
+      { enableEmojiInsertion: true },
+      { completed: true },
+    ]);
 
     expect(insert.enableEmojiInsertion).toHaveBeenCalledOnce();
+  });
+});
+
+describe("createFront applySettingsFromSnippets — report to the background", () => {
+  const originalTop = window.top;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(window, "top", { value: originalTop, configurable: true });
+  });
+
+  function reportsOf(settings: Record<string, unknown>, completed = true): unknown[] {
+    const sendMessage = vi.spyOn(chrome.runtime, "sendMessage");
+    const { handler: skHandler, restore } = captureFrontSKHandler();
+    createFront({
+      insert: makeInsert(),
+      normal: makeNormal(),
+      visual: makeVisual(),
+      browser: makeBrowser(),
+    });
+    restore();
+    invokeFrontSK(skHandler()!, ["applySettingsFromSnippets", settings, { completed }]);
+    return sendMessage.mock.calls.map(([message]) => message);
+  }
+
+  it("sends an empty report when the snippet sets nothing for the background", () => {
+    expect(reportsOf({})).toEqual([
+      expect.objectContaining({ action: "updateSettings", scope: "snippets", settings: {} }),
+    ]);
+  });
+
+  it.each([true, false])("passes on whether the snippet completed: %s", (completed) => {
+    expect(reportsOf({ showTabIndices: true }, completed)).toEqual([
+      expect.objectContaining({ settings: { showTabIndices: true }, completed }),
+    ]);
+  });
+
+  it("sends no report from a frame inside the page", () => {
+    Object.defineProperty(window, "top", { value: {}, configurable: true });
+
+    expect(reportsOf({})).toEqual([]);
+    expect(reportsOf({ showTabIndices: true })).toEqual([]);
   });
 });
 

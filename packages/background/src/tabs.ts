@@ -3,8 +3,9 @@ import { chromeRuntimeError } from "@sk/common/result";
 import { filterByTitleOrUrl } from "@sk/common/utils";
 import * as v from "valibot";
 
+import { loadSession, saveSession } from "./session";
 import type { BackgroundConf, BrowserAdapter, MessageHandler } from "./start";
-import { createTabHistory } from "./tabHistory";
+import { createTabHistory, tabHistoryStateSchema } from "./tabHistory";
 
 // Repeat-count actions carry `repeats` (injected by the content-script senders);
 // validate it rather than trusting the cross-process payload.
@@ -25,6 +26,10 @@ const queueURLsSchema = v.object({ urls: v.array(v.string()) });
 const historyTabSchema = v.object({
   index: v.optional(v.unknown()),
   backward: v.optional(v.boolean()),
+});
+const tabSessionSchema = v.object({
+  queueURLs: v.array(v.string()),
+  tabHistory: tabHistoryStateSchema,
 });
 const nextFrameSchema = v.object({ frameId: v.optional(v.union([v.string(), v.number()])) });
 const tabFlagsSchema = v.object({
@@ -97,6 +102,8 @@ export function roundBase(base: number, repeats: number, length: number) {
 /** Cross-concern dependencies the tab core takes by injection rather than importing. */
 export type TabsDeps = {
   conf: BackgroundConf;
+  /** Settles once `conf` holds the values saved by an earlier worker. */
+  confRestored?: Promise<void>;
   browser: Pick<BrowserAdapter, "setNewTabUrl"> &
     Partial<Pick<BrowserAdapter, "detectTabTitleChange">>;
   handlers: Record<string, MessageHandler>;
@@ -120,7 +127,7 @@ export type TabsUnit = {
  * and window-oriented message handler.
  */
 export function createTabs(deps: TabsDeps): TabsUnit {
-  const { conf, browser, handlers } = deps;
+  const { conf, confRestored, browser, handlers } = deps;
 
   const tabHistory = createTabHistory();
   let chromelikeNewTabPosition = 0;
@@ -138,17 +145,39 @@ export function createTabs(deps: TabsDeps): TabsUnit {
   let previousWindowChoice = -1;
   let queueURLs: string[] = [];
 
+  // The session storage is common to the regular and the incognito worker: saving from the latter
+  // would open links queued in incognito in a regular window.
+  const isSaved = !chrome.extension.inIncognitoContext;
+  async function restoreSession(): Promise<void> {
+    const saved = isSaved ? await loadSession("tabs", tabSessionSchema) : undefined;
+    if (saved) {
+      queueURLs = saved.queueURLs;
+      tabHistory.restore(saved.tabHistory);
+    }
+  }
+  const sessionRestored = restoreSession();
+  async function updateSession(change: () => void): Promise<void> {
+    // Changing the state before that would let the restore overwrite the change.
+    await sessionRestored;
+    change();
+    if (isSaved) {
+      await saveSession("tabs", { queueURLs, tabHistory: tabHistory.snapshot() });
+    }
+  }
+
   function removeTab(tabId: number) {
     delete tabActivated[tabId];
     delete tabMessages[tabId];
     delete tabURLs[tabId];
-    tabHistory.remove(tabId);
-    if (queueURLs.length) {
-      chrome.tabs.create({
-        active: false,
-        url: queueURLs.shift(),
-      });
-    }
+    void updateSession(() => {
+      tabHistory.remove(tabId);
+      if (queueURLs.length) {
+        chrome.tabs.create({
+          active: false,
+          url: queueURLs.shift(),
+        });
+      }
+    });
 
     void updateTabIndices();
   }
@@ -214,7 +243,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     void updateTabIndices();
   });
   chrome.tabs.onActivated.addListener((activeInfo) => {
-    tabHistory.record(activeInfo.tabId);
+    void updateSession(() => tabHistory.record(activeInfo.tabId));
     tabActivated[activeInfo.tabId] = Date.now();
     notifyTabActivated(activeInfo.tabId);
     chromelikeNewTabPosition = 0;
@@ -268,6 +297,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
   });
 
   async function updateTabIndices() {
+    await confRestored;
     if (conf["showTabIndices"]) {
       const tabs = await chrome.tabs.query({ currentWindow: true });
       tabs.forEach((tab) => {
@@ -345,7 +375,8 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     const ids = tabs.map((e) => {
       return e.id!;
     });
-    chrome.tabs.remove(ids.slice(tabIndex + (n < 0 ? n : 1), tabIndex + (n < 0 ? 0 : 1 + n)));
+    const start = Math.max(0, tabIndex + (n < 0 ? n : 1));
+    chrome.tabs.remove(ids.slice(start, tabIndex + (n < 0 ? 0 : 1 + n)));
   }
 
   function normalizeURL(url: string) {
@@ -364,6 +395,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     url: string,
     message: OpenLinkMessage,
   ) {
+    await confRestored;
     let newTabPosition: number | undefined;
     if (currentTab) {
       switch (conf["newTabPosition"]) {
@@ -410,6 +442,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
       const { queryInfo, filter, tabsThreshold } = v.parse(getTabsSchema, message);
       let tabs: readonly chrome.tabs.Tab[] = await chrome.tabs.query(queryInfo ?? {});
       tabs = filterTabs(tabs, filter ?? "");
+      await confRestored;
       if (tabsThreshold != null && tabs.length > tabsThreshold && conf["tabsMRUOrder"]) {
         tabs = tabs.filter((b) => {
           return b.id !== senderTabId;
@@ -469,7 +502,8 @@ export function createTabs(deps: TabsDeps): TabsUnit {
         }
       }
     },
-    goToLastTab: () => {
+    goToLastTab: async () => {
+      await sessionRestored;
       const lastTab = tabHistory.previousTab();
       if (lastTab != null) {
         chrome.tabs.update(lastTab, {
@@ -478,12 +512,15 @@ export function createTabs(deps: TabsDeps): TabsUnit {
       }
     },
     historyTab: (message: unknown) => {
-      const tabId = tabHistory.navigate(v.parse(historyTabSchema, message));
-      if (tabId != null) {
-        chrome.tabs.update(tabId, {
-          active: true,
-        });
-      }
+      const target = v.parse(historyTabSchema, message);
+      return updateSession(() => {
+        const tabId = tabHistory.navigate(target);
+        if (tabId != null) {
+          chrome.tabs.update(tabId, {
+            active: true,
+          });
+        }
+      });
     },
     nextTab: (message: unknown, sender?: chrome.runtime.MessageSender) =>
       nextTab(sender?.tab, v.parse(repeatsSchema, message).repeats ?? 1),
@@ -502,12 +539,13 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     closeTab: (message: unknown, sender?: chrome.runtime.MessageSender) =>
       roundRepeatTabs(sender?.tab, v.parse(repeatsSchema, message).repeats ?? 1, async (tabIds) => {
         await chrome.tabs.remove(tabIds);
+        await confRestored;
         if (conf["focusAfterClosed"] === "left") {
           await nextTab(sender?.tab, -1);
         } else if (conf["focusAfterClosed"] === "last") {
           const historyTab = handlers["historyTab"];
           if (historyTab) {
-            historyTab({ backward: true });
+            await historyTab({ backward: true });
           }
         }
       }),
@@ -720,7 +758,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
         index: to,
       });
     },
-    tabURLAccessed: (message: unknown, sender?: chrome.runtime.MessageSender) => {
+    tabURLAccessed: async (message: unknown, sender?: chrome.runtime.MessageSender) => {
       const tab = sender?.tab;
       if (tab?.id == null) {
         return {};
@@ -730,6 +768,7 @@ export function createTabs(deps: TabsDeps): TabsUnit {
       const urls = tabURLs[tab.id] ?? {};
       urls[url] = title;
       tabURLs[tab.id] = urls;
+      await confRestored;
       return {
         active: tab.active,
         index: conf["showTabIndices"] ? tab.index + 1 : 0,
@@ -770,16 +809,21 @@ export function createTabs(deps: TabsDeps): TabsUnit {
       }
     },
     queueURLs: (message: unknown) => {
-      queueURLs = queueURLs.concat(v.parse(queueURLsSchema, message).urls);
+      const { urls } = v.parse(queueURLsSchema, message);
+      return updateSession(() => {
+        queueURLs = queueURLs.concat(urls);
+      });
     },
-    getQueueURLs: () => {
+    getQueueURLs: async () => {
+      await sessionRestored;
       return {
         queueURLs: queueURLs,
       };
     },
-    clearQueueURLs: () => {
-      queueURLs = [];
-    },
+    clearQueueURLs: () =>
+      updateSession(() => {
+        queueURLs = [];
+      }),
   };
 
   return {

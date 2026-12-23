@@ -121,13 +121,6 @@ function getColor(i: number): string {
   return colors[i % colors.length]!;
 }
 
-function isEmptyObject(obj: object): boolean {
-  for (const _ in obj) {
-    return false;
-  }
-  return true;
-}
-
 /** Apply the settings a user snippet produced, surfacing any error it reported. */
 function applyUserSettings(
   delta: { error: string; settings: Record<string, unknown> },
@@ -143,11 +136,11 @@ function applyUserSettings(
       );
     }
   }
-  if (!isEmptyObject(delta.settings)) {
-    dispatchSKEvent("front", ["applySettingsFromSnippets", delta.settings]);
-  }
-  // Announced even when the snippet produced no settings, so that everything waiting for the
-  // user's settings to be in place is released on every path.
+  dispatchSKEvent("front", [
+    "applySettingsFromSnippets",
+    delta.settings,
+    { completed: delta.error === "" },
+  ]);
   dispatchSKEvent("userSettingsApplied");
 }
 

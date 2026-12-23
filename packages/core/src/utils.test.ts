@@ -924,16 +924,21 @@ describe("applyUserSettings", () => {
     const details = captureFrontEvents(() => {
       applyUserSettings({ error: "", settings: { foo: 1 } }, vi.fn());
     });
-    expect(details).toContainEqual(["applySettingsFromSnippets", { foo: 1 }]);
+    expect(details).toContainEqual(["applySettingsFromSnippets", { foo: 1 }, { completed: true }]);
   });
 
-  it("does not dispatch when the settings object is empty", () => {
+  it("dispatches applySettingsFromSnippets when the settings object is empty", () => {
     const details = captureFrontEvents(() => {
       applyUserSettings({ error: "", settings: {} }, vi.fn());
     });
-    expect(details.some((d) => Array.isArray(d) && d[0] === "applySettingsFromSnippets")).toBe(
-      false,
-    );
+    expect(details).toContainEqual(["applySettingsFromSnippets", {}, { completed: true }]);
+  });
+
+  it("tells that the snippet stopped at an error", () => {
+    const details = captureFrontEvents(() => {
+      applyUserSettings({ error: "bad config", settings: { foo: 1 } }, vi.fn());
+    });
+    expect(details).toContainEqual(["applySettingsFromSnippets", { foo: 1 }, { completed: false }]);
   });
 
   it("surfaces a settings error via showPopup at the top frame", () => {
