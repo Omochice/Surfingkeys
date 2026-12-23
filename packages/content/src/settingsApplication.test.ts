@@ -1,11 +1,15 @@
+import { LOG } from "@sk/adapter/log";
 import { conf } from "@sk/core/conf";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import Trie from "@sk/core/trie";
-import { mapInMode } from "@sk/core/utils";
+import { applyUserSettings, mapInMode } from "@sk/core/utils";
 import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import createFront from "./front";
 import { applyBasicMappings, applySettings, ensureRegex } from "./settingsApplication";
+
+vi.mock("./uiframe", () => ({ default: vi.fn() }));
 
 // The fakes expose only what the helpers call; `any` keeps the structural surplus of the real
 // Api/Normal types from forcing a full implementation.
@@ -50,20 +54,31 @@ function makeMappedModes(keys: string[]): {
   };
 }
 
+let savedConf: typeof conf;
+let registered: { target: EventTarget; args: Parameters<EventTarget["addEventListener"]> }[] = [];
+
+beforeEach(() => {
+  savedConf = { ...conf };
+  for (const target of [window, document]) {
+    const addEventListener = target.addEventListener.bind(target);
+    vi.spyOn(target, "addEventListener").mockImplementation((...args: any[]) => {
+      const [type, listener, options] = args;
+      registered.push({ target, args: [type, listener, options] });
+      addEventListener(type, listener, options);
+    });
+  }
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const { target, args } of registered) {
+    target.removeEventListener(...args);
+  }
+  registered = [];
+  Object.assign(conf, savedConf);
+});
+
 describe("ensureRegex", () => {
-  let savedNextLinkRegex: RegExp;
-  let savedPrevLinkRegex: RegExp;
-
-  beforeEach(() => {
-    savedNextLinkRegex = conf.nextLinkRegex;
-    savedPrevLinkRegex = conf.prevLinkRegex;
-  });
-
-  afterEach(() => {
-    conf.nextLinkRegex = savedNextLinkRegex;
-    conf.prevLinkRegex = savedPrevLinkRegex;
-  });
-
   it("rehydrates a serialized {source, flags} object into a real RegExp", () => {
     // A RegExp that has been through JSON.stringify/parse arrives as exactly this shape.
     (conf as Record<string, unknown>)["nextLinkRegex"] = {
@@ -228,22 +243,6 @@ describe("applyBasicMappings", () => {
 });
 
 describe("applySettings", () => {
-  let savedSmartCase: boolean;
-  let savedLastQuery: string;
-  let savedScrollStepSize: number;
-
-  beforeEach(() => {
-    savedSmartCase = conf.smartCase;
-    savedLastQuery = conf.lastQuery;
-    savedScrollStepSize = conf.scrollStepSize;
-  });
-
-  afterEach(() => {
-    conf.smartCase = savedSmartCase;
-    conf.lastQuery = savedLastQuery;
-    conf.scrollStepSize = savedScrollStepSize;
-  });
-
   it("merges known keys from StoredSettings onto conf", () => {
     const api = makeFakeApi();
     const normal = makeFakeNormal();
@@ -412,16 +411,82 @@ describe("applySettings completion", () => {
   });
 });
 
+describe("applySettings runtime state", () => {
+  let messages: Record<string, any>[];
+
+  function answerGetStateWith(state: string): void {
+    vi.spyOn(chrome.runtime, "sendMessage").mockImplementation((...args: any[]) => {
+      const [message, respond] = args;
+      messages.push(message);
+      if (message.action === "getState") {
+        respond({ state });
+      }
+    });
+  }
+
+  const sent = (action: string): Record<string, any>[] =>
+    messages.filter((message) => message["action"] === action);
+
+  beforeEach(() => {
+    messages = [];
+  });
+
+  it.each([
+    { state: "disabled", called: "disable", notCalled: ["enable", "startLurk"] },
+    { state: "enabled", called: "enable", notCalled: ["disable", "startLurk"] },
+  ])("makes the page and its icon $state", async ({ state, called, notCalled }) => {
+    answerGetStateWith(state);
+    const normal = makeFakeNormal();
+
+    applySettings(makeFakeApi(), normal, {});
+    await flush();
+
+    expect(normal[called]).toHaveBeenCalledOnce();
+    for (const method of notCalled) {
+      expect(normal[method]).not.toHaveBeenCalled();
+    }
+    expect(sent("setSurfingkeysIcon")).toEqual([expect.objectContaining({ status: state })]);
+  });
+
+  it("shows the state Lurk mode reports, since the user may have woken it", async () => {
+    answerGetStateWith("lurking");
+    const normal = makeFakeNormal();
+    normal.startLurk.mockReturnValue("enabled");
+
+    applySettings(makeFakeApi(), normal, {});
+    await flush();
+
+    expect(normal.startLurk).toHaveBeenCalledOnce();
+    expect(normal.enable).not.toHaveBeenCalled();
+    expect(sent("setSurfingkeysIcon")).toEqual([expect.objectContaining({ status: "enabled" })]);
+  });
+
+  it("asks for the state again with the pattern an MV3 snippet has set", async () => {
+    answerGetStateWith("enabled");
+    const normal = makeFakeNormal();
+    createFront({ insert: {} as any, normal, visual: {} as any });
+
+    applySettings(makeFakeApi(), normal, { showAdvanced: true, isMV3: true, snippets: "x" });
+    applyUserSettings(
+      { settings: { blocklistPattern: /mail/i, nextLinkRegex: /n/i }, error: "" },
+      LOG,
+    );
+    await flush();
+
+    expect(sent("getState").map((message) => message["blocklistPattern"])).toEqual([
+      undefined,
+      { source: "mail", flags: "i" },
+    ]);
+    expect(conf.nextLinkRegex).toEqual(/n/i);
+  });
+});
+
 describe("applySettings userSettingsApplied event", () => {
   let applied: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     applied = vi.fn();
     document.addEventListener("surfingkeys:userSettingsApplied", applied);
-  });
-
-  afterEach(() => {
-    document.removeEventListener("surfingkeys:userSettingsApplied", applied);
   });
 
   it("announces completion when no snippet is involved", () => {
@@ -450,19 +515,6 @@ describe("applySettings userSettingsApplied event", () => {
 });
 
 describe("applySettings with patterns set by a snippet", () => {
-  let savedTextAnchorPattern: RegExp;
-  let savedPageUrlRegex: (string | RegExp)[];
-
-  beforeEach(() => {
-    savedTextAnchorPattern = conf.textAnchorPattern;
-    savedPageUrlRegex = conf.pageUrlRegex;
-  });
-
-  afterEach(() => {
-    conf.textAnchorPattern = savedTextAnchorPattern;
-    conf.pageUrlRegex = savedPageUrlRegex;
-  });
-
   it("turns serialized patterns into working RegExps once the snippet has been applied", () => {
     const settings: Record<string, unknown> = conf;
     applySettings(makeFakeApi(), makeFakeNormal(), { showAdvanced: true, snippets: "snippet" });
