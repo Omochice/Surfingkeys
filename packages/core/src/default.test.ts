@@ -721,6 +721,16 @@ describe("ymc copies multiple columns of a table", () => {
     cb(table.rows[0]!.cells[1]!);
     expect(ctx.clipboard.write).toHaveBeenLastCalledWith("Name\tAge\nAlice\t30\nBob\t25");
   });
+
+  it("leaves missing cells empty when the picked columns differ in length", () => {
+    const heads = [[["a"]], [["b"]], [["x"], ["y"]]].map(
+      (rows) => buildTable(rows).rows[0]!.cells[0]!,
+    );
+    fire("ymc");
+    const pick = ctx.hints.create.mock.calls.at(-1)[1] as (el: any) => void;
+    heads.forEach((head) => pick(head));
+    expect(ctx.clipboard.write).toHaveBeenLastCalledWith("a\tb\tx\n\t\ty");
+  });
 });
 
 describe(";pp pastes HTML via clipboard callback", () => {
@@ -807,6 +817,14 @@ describe("yQ response writes query history to clipboard", () => {
     fire("yQ");
     await flush();
     expect(ctx.clipboard.write).toHaveBeenLastCalledWith("query1\nquery2");
+  });
+
+  it("shows a banner and leaves the clipboard alone when there is no history", async () => {
+    seam.request.mockResolvedValueOnce({ settings: {} });
+    fire("yQ");
+    await flush();
+    expect(seam.utils.showBanner).toHaveBeenCalledWith("No query history of OmniQuery.");
+    expect(ctx.clipboard.write).not.toHaveBeenCalled();
   });
 });
 
@@ -897,6 +915,26 @@ describe("yp copies POST form data", () => {
     expect(key).toContain("post::");
     expect(entry[key]).toContain("field=value");
   });
+
+  it.each([
+    ["yf", "post::/post"],
+    ["yp", "post::http://localhost:3000/post"],
+  ])(
+    "%s keys a form by its own action and method when controls share those names",
+    (key, expected) => {
+      document.body.innerHTML = `<form action="/post" method="post"><input name="action"><input name="method"></form>`;
+      const form = document.querySelector("form")!;
+      // jsdom lacks the [LegacyOverrideBuiltIns] named properties a browser gives a form.
+      for (const name of ["action", "method"]) {
+        Object.defineProperty(form, name, { value: form.elements.namedItem(name) });
+      }
+
+      fire(key);
+
+      const written = JSON.parse(ctx.clipboard.write.mock.calls.at(-1)![0]);
+      expect(Object.keys(Array.isArray(written) ? written[0] : written)).toEqual([expected]);
+    },
+  );
 });
 
 describe("ab bookmarks the current page", () => {
@@ -1336,7 +1374,10 @@ describe("<Ctrl-h> mouse-over hint callback falls back to dispatchMouseClick", (
 });
 
 describe(";t translates selected text or current page", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    history.replaceState(null, "", "/");
+  });
 
   it("calls chrome.surfingkeys.translateCurrentPage when chrome.surfingkeys is present", () => {
     const translateCurrentPage = vi.fn();
@@ -1363,6 +1404,13 @@ describe(";t translates selected text or current page", () => {
     expect(seam.tabOpenLink).toHaveBeenCalledWith(
       expect.stringContaining("https://translate.google.com/translate"),
     );
+  });
+
+  it("passes the whole page URL when it has a query and a hash", () => {
+    history.replaceState(null, "", "/?a=1&b=2#x");
+    fire(";t");
+    const opened = new URL(seam.tabOpenLink.mock.calls[0]![0]);
+    expect(opened.searchParams.get("u")).toBe("http://localhost:3000/?a=1&b=2#x");
   });
 });
 
@@ -1674,6 +1722,19 @@ describe(";pf fill-form skip arms", () => {
 
     runFill(form, { "get::/cbnomatch": { opts: ["zzz"] } });
     expect(cb.checked).toBe(false);
+  });
+
+  it("checks only the saved checkbox of a group and keeps every value", () => {
+    document.body.innerHTML = `<form action="/group"><input type="checkbox" name="o" value="a" checked><input type="checkbox" name="o" value="b"><input type="checkbox" name="o" value="c"></form>`;
+    const form = document.querySelector("form")!;
+
+    runFill(form, { "get::/group": { o: "b" } });
+
+    expect([...form.querySelectorAll("input")].map((box) => [box.value, box.checked])).toEqual([
+      ["a", false],
+      ["b", true],
+      ["c", false],
+    ]);
   });
 
   it("ignores a non-string, non-array value (e.g. a number)", () => {
