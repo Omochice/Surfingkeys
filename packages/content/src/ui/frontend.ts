@@ -4,6 +4,7 @@ import { applyDefaultMappings, registerDefaultExtras } from "@sk/core/applyDefau
 import { conf, mergeConf } from "@sk/core/conf";
 import createDefaultMappings from "@sk/core/default";
 import { type FeatureGroup, featureGroups, isFeatureGroup } from "@sk/core/featureGroup";
+import { hintLabel, hintLink, refreshHints } from "@sk/core/hintLabels";
 import KeyboardUtils from "@sk/core/keyboardUtils";
 import { ModeHandle, initModeHub } from "@sk/core/mode";
 import createModeGraph, { type ModeContext } from "@sk/core/modeGraph";
@@ -12,25 +13,21 @@ import { isSpecialKeyOf, specialKeys } from "@sk/core/specialKeys";
 import type Trie from "@sk/core/trie";
 import {
   format,
-  generateQuickGuid,
   getAnnotations,
-  getWordUnderCursor,
-  hintLabel,
-  hintLink,
   htmlEncode,
   initSKFunctionListener,
-  refreshHints,
-  requireElement,
-  rotateInput,
   setSanitizedContent,
   mapInMode,
 } from "@sk/core/utils";
+import { getWordUnderCursor } from "@sk/core/wordUnderCursor";
 import { notify, request } from "@sk/messaging/runtime";
 import { render } from "@solidjs/web";
 import { createSignal, flush as flushSolid } from "solid-js";
 import * as v from "valibot";
 
 import { createEngineEnv } from "../common/createEngineEnv";
+import { requireElement } from "../common/dom";
+import { generateQuickGuid } from "../common/frameMessaging";
 import createCommands from "./command";
 import { Banner as BannerView } from "./components/Banner";
 import { Bubble as BubbleView } from "./components/Bubble";
@@ -41,6 +38,7 @@ import type { StatusCell } from "./components/StatusBar";
 import { Tabs as TabsView, type TabsTab } from "./components/Tabs";
 import { Usage as UsageView } from "./components/Usage";
 import createOmnibar from "./omnibar";
+import { rotateInput } from "./rotateInput";
 
 // Any page can postMessage to this window, so the envelope from the content
 // side is external data; validate its shape before dispatching. looseObject

@@ -17,10 +17,10 @@ import {
   getTextNodes,
   getTextRect,
   getVisibleElements,
-  getWordUnderCursor,
   locateFocusNode,
   setSanitizedContent,
 } from "./utils";
+import { getWordUnderCursor } from "./wordUnderCursor";
 
 type ClipboardLike = { write(text: string): void };
 type HintsLike = {

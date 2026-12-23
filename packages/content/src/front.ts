@@ -6,9 +6,7 @@ import { showModeStatus } from "@sk/core/mode";
 import type Trie from "@sk/core/trie";
 import {
   createElementWithContent,
-  generateQuickGuid,
   getAnnotations,
-  getDocumentOrigin,
   initSKFunctionListener,
   regExpReplacer,
 } from "@sk/core/utils";
@@ -17,6 +15,7 @@ import { notify, runtime } from "@sk/messaging/runtime";
 import * as v from "valibot";
 
 import { hasLayoutOffsets } from "./common/dom";
+import { generateQuickGuid, getDocumentOrigin } from "./common/frameMessaging";
 import createUiHost from "./uiframe";
 import type { UiHost } from "./uiframe";
 

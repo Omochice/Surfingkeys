@@ -1,11 +1,5 @@
 import { Result } from "@praha/byethrow";
-import {
-  type DecodeError,
-  type DomApiError,
-  decodeError,
-  domApiError,
-  unwrapOr,
-} from "@sk/common/result";
+import { type DomApiError, domApiError, unwrapOr } from "@sk/common/result";
 
 import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
@@ -14,112 +8,6 @@ import type { FeatureGroup } from "./featureGroup";
 import KeyboardUtils from "./keyboardUtils";
 import type Trie from "./trie";
 import type { TrieMeta } from "./trie";
-
-const colors = [
-  "#4169E1", // Royal Blue
-  "#E74C3C", // Bright Red
-  "#2ECC71", // Emerald Green
-  "#9B59B6", // Amethyst Purple
-  "#F39C12", // Orange
-  "#16A085", // Teal
-  "#E67E22", // Dark Orange
-  "#3498DB", // Bright Blue
-  "#C0392B", // Dark Red
-  "#27AE60", // Forest Green
-  "#8E44AD", // Wisteria Purple
-  "#D35400", // Pumpkin Orange
-  "#2980B9", // Ocean Blue
-  "#FF5733", // Coral Red
-  "#1ABC9C", // Turquoise
-  "#8B008B", // Dark Magenta
-  "#F1C40F", // Yellow
-  "#008080", // Dark Teal
-  "#FF8C00", // Dark Orange
-  "#4682B4", // Steel Blue
-  "#8B0000", // Dark Red
-  "#32CD32", // Lime Green
-  "#9932CC", // Dark Orchid
-  "#FF4500", // Orange Red
-  "#1E90FF", // Dodger Blue
-  "#DC143C", // Crimson
-  "#20B2AA", // Light Sea Green
-  "#BA55D3", // Medium Orchid
-  "#DAA520", // Goldenrod
-  "#008B8B", // Dark Cyan
-  "#CD853F", // Peru
-  "#6495ED", // Cornflower Blue
-  "#B22222", // Fire Brick
-  "#3CB371", // Medium Sea Green
-  "#9370DB", // Medium Purple
-  "#A0522D", // Sienna
-  "#87CEEB", // Sky Blue
-  "#CD5C5C", // Indian Red
-  "#48D1CC", // Medium Turquoise
-  "#DDA0DD", // Plum
-  "#FFD700", // Gold
-  "#5F9EA0", // Cadet Blue
-  "#FFA07A", // Light Salmon
-  "#00BFFF", // Deep Sky Blue
-  "#8B4513", // Saddle Brown
-  "#90EE90", // Light Green
-  "#FF69B4", // Hot Pink
-  "#D2691E", // Chocolate
-  "#B0C4DE", // Light Steel Blue
-  "#FA8072", // Salmon
-  "#66CDAA", // Medium Aquamarine
-  "#DB7093", // Pale Violet Red
-  "#FF8C69", // Salmon Pink
-  "#556B2F", // Dark Olive Green
-  "#FF7F50", // Coral
-  "#2E8B57", // Sea Green
-  "#9400D3", // Dark Violet
-  "#B8860B", // Dark Goldenrod
-  "#FF6347", // Tomato
-  "#40E0D0", // Turquoise
-  "#DA70D6", // Orchid
-  "#BDB76B", // Dark Khaki
-  "#F4A460", // Sandy Brown
-  "#87CEFA", // Light Sky Blue
-  "#98FB98", // Pale Green
-  "#C71585", // Medium Violet Red
-  "#B0E0E6", // Powder Blue
-  "#F08080", // Light Coral
-  "#7FFFD4", // Aquamarine
-  "#FFA500", // Orange
-  "#FF6B6B", // Light Red
-  "#00CED1", // Dark Turquoise
-  "#E9967A", // Dark Salmon
-  "#4B0082", // Indigo
-  "#7B68EE", // Medium Slate Blue
-  "#6A5ACD", // Slate Blue
-  "#483D8B", // Dark Slate Blue
-  "#5D478B", // Medium Purple 4
-  "#8A2BE2", // Blue Violet
-  "#7EC0EE", // Sky Blue 2
-  "#009ACD", // Deep Sky Blue 3
-  "#00868B", // Turquoise 4
-  "#00C78C", // Medium Spring Green
-  "#00CD66", // Spring Green 3
-  "#66CD00", // Chartreuse 3
-  "#CDCD00", // Yellow 3
-  "#CD9B1D", // Goldenrod 3
-  "#CD6600", // Dark Orange 3
-  "#CD4F39", // Tomato 3
-  "#CD3278", // Violet Red 3
-  "#CD3333", // Brown 3
-  "#8B4789", // Orchid 4
-  "#8B8B00", // Yellow 4
-  "#8B7355", // Rosy Brown 4
-  "#8B636C", // Pink 4
-  "#2F4F4F", // Dark Slate Gray
-  "#FF1493", // Deep Pink
-  "#800080", // Purple
-  "#708090", // Slate Gray
-  "#6B8E23", // Olive Drab
-];
-function getColor(i: number): string {
-  return colors[i % colors.length]!;
-}
 
 /** Apply the settings a user snippet produced, surfacing any error it reported. */
 function applyUserSettings(
@@ -142,28 +30,6 @@ function applyUserSettings(
     { completed: delta.error === "" },
   ]);
   dispatchSKEvent("userSettingsApplied");
-}
-
-function timeStampString(t: number): string {
-  const date = new Date();
-  date.setTime(t);
-  return date.toLocaleString();
-}
-
-function getDocumentOrigin(): string {
-  // https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage
-  // Lastly, posting a message to a page at a file: URL currently requires that the targetOrigin argument be "*".
-  // file:// cannot be used as a security restriction; this restriction may be modified in the future.
-  // Firefox provides window.origin instead of document.origin.
-  let origin = window.location.origin || "*";
-  if (origin === "file://" || origin === "null") {
-    origin = "*";
-  }
-  return origin;
-}
-
-function generateQuickGuid(): string {
-  return Math.random().toString(36).slice(2, 15) + Math.random().toString(36).slice(2, 15);
 }
 
 function listElements<T extends Node = Element>(
@@ -772,83 +638,6 @@ function locateFocusNode(
   return null;
 }
 
-function getNearestWord(text: string, offset: number): [number, number] {
-  let ret: [number, number] = [0, text.length];
-  const nonWord = /\W/;
-  if (offset < 0) {
-    offset = 0;
-  } else if (offset >= text.length) {
-    offset = text.length - 1;
-  }
-  const at = (idx: number): string => text[idx] ?? "";
-  let found = true;
-  if (nonWord.test(at(offset))) {
-    let delta = 0;
-    found = false;
-    while (!found && (offset > delta || offset + delta < text.length)) {
-      delta++;
-      found =
-        (offset - delta >= 0 && !nonWord.test(at(offset - delta))) ||
-        (offset + delta < text.length && !nonWord.test(at(offset + delta)));
-    }
-    offset =
-      offset - delta >= 0 && !nonWord.test(at(offset - delta)) ? offset - delta : offset + delta;
-  }
-  if (found) {
-    let start = offset,
-      end = offset;
-    while (start >= 0 && !nonWord.test(at(start))) {
-      start--;
-    }
-    while (end < text.length && !nonWord.test(at(end))) {
-      end++;
-    }
-    ret = [start + 1, end - start - 1];
-  }
-  return ret;
-}
-
-let clickPos: [number, number] | null = null;
-document.addEventListener("mousedown", (event) => {
-  clickPos = [event.clientX, event.clientY];
-});
-function getWordUnderCursor(mouseCursor?: boolean): string | null {
-  const selection = document.getSelection()!;
-  if (selection.focusNode && selection.focusNode.textContent) {
-    const range = getNearestWord(selection.focusNode.textContent, selection.focusOffset);
-    const selRect = unwrapOr<DOMRectList | DOMRect[]>(
-      getTextRect(
-        { node: selection.focusNode, offset: range[0] },
-        { node: selection.focusNode, offset: range[0] + range[1] },
-      ),
-      [],
-    )[0];
-    const word = selection.focusNode.textContent.slice(range[0], range[0] + range[1]);
-    if (
-      selRect &&
-      word &&
-      (!mouseCursor ||
-        (clickPos && rectContains(selRect, { x: clickPos[0], y: clickPos[1] }, { x: 0, y: 0 })))
-    ) {
-      return word.trim();
-    }
-  }
-  return null;
-}
-
-function rectContains(
-  rect: DOMRect,
-  point: { x: number; y: number },
-  tolerance: { x: number; y: number },
-): boolean {
-  return (
-    point.y > rect.top - tolerance.y &&
-    point.y < rect.bottom + tolerance.y &&
-    point.x > rect.left - tolerance.x &&
-    point.x < rect.right + tolerance.x
-  );
-}
-
 function format(template: string, ...args: unknown[]): string {
   let formatted = template;
   for (let i = 0; i < args.length; i++) {
@@ -982,14 +771,6 @@ function htmlEncode(str: string): string {
   return divForHtmlEncoder.innerHTML;
 }
 
-function show(el: HTMLElement): void {
-  el.style.display = "";
-}
-
-function hide(el: HTMLElement): void {
-  el.style.display = "none";
-}
-
 function removeAttributes(el: HTMLElement): void {
   for (const attr of Array.from(el.attributes)) {
     el.removeAttribute(attr.name);
@@ -1014,98 +795,8 @@ function flashPressedLink(link: Element, cb: () => void): void {
   }, 100);
 }
 
-function tryDecodeURI(url: string): Result.Result<string, DecodeError> {
-  return Result.try({
-    try: () => decodeURI(url),
-    catch: (cause) => decodeError(url, cause),
-  });
-}
-
-function tryDecodeURIComponent(url: string): Result.Result<string, DecodeError> {
-  return Result.try({
-    try: () => decodeURIComponent(url),
-    catch: (cause) => decodeError(url, cause),
-  });
-}
-
 function getCssSelectorsOfEditable(): string {
   return "input:not([type=submit]), textarea, *[contenteditable=true], *[role=textbox], select, div.ace_cursor";
-}
-
-const hintLabel = new WeakMap<HTMLElement, string>();
-// Hint payload store: values are a heterogeneous mix (HTMLElement for regional hints, a label string,
-// or a { id, windowId } tab descriptor) consumed polymorphically; `unknown` would cascade narrowing
-// across every matched-payload reader.
-// eslint-disable-next-line typescript/no-explicit-any
-const hintLink = new WeakMap<HTMLElement, any>();
-
-type Hint = HTMLElement;
-
-function refreshHints(
-  hints: ArrayLike<Hint> & Iterable<Hint>,
-  pressedKeys: string,
-): { candidates: number; matched?: unknown } {
-  const result: { candidates: number; matched?: unknown } = { candidates: 0 };
-  if (pressedKeys.length > 0) {
-    for (const hint of hints) {
-      const label = hintLabel.get(hint) ?? "";
-      if (pressedKeys === label) {
-        result.matched = hintLink.get(hint);
-        break;
-      } else if (label.indexOf(pressedKeys) === 0) {
-        hint.style.opacity = "1";
-        setSanitizedContent(
-          hint,
-          `<span style="opacity: 0.2;">${pressedKeys}</span>` + label.slice(pressedKeys.length),
-        );
-        result.candidates++;
-      } else {
-        hint.style.opacity = "0";
-      }
-    }
-  } else {
-    if (hints.length === 1 && hints[0] != null) {
-      result.matched = hintLink.get(hints[0]);
-    } else {
-      for (const hint of hints) {
-        hint.style.opacity = "1";
-        setSanitizedContent(hint, hintLabel.get(hint) ?? "");
-      }
-      result.candidates = hints.length;
-    }
-  }
-  return result;
-}
-
-function rotateInput(
-  inputs: string[],
-  curr: number,
-  options: { backward: boolean; prefix?: string | undefined },
-): [string | undefined, number] {
-  const { backward, prefix } = options;
-  let list = inputs;
-  if (prefix) {
-    list = inputs.filter((l) => l.indexOf(prefix) === 0 && l !== prefix);
-    if (curr > list.length) {
-      curr = list.length;
-    }
-  }
-  const delta = backward ? -1 : 1;
-  const length = list.length + 1; // +1 for empty input
-  curr = (curr + length + delta) % length;
-  return [curr < list.length ? list[curr] : prefix, curr];
-}
-
-/**
- * Query a single element the page is statically known to contain, throwing when it is missing
- * because that signals a broken template rather than a condition the caller should branch on.
- */
-function requireElement<T extends Element = HTMLElement>(selector: string): T {
-  const el = document.querySelector<T>(selector);
-  if (el === null) {
-    throw new Error(`required element not found: ${selector}`);
-  }
-  return el;
 }
 
 export {
@@ -1120,14 +811,10 @@ export {
   filterOverlapElements,
   flashPressedLink,
   format,
-  generateQuickGuid,
   getAnnotations,
   getClickableElements,
-  getColor,
   getCssSelectorsOfEditable,
-  getDocumentOrigin,
   getLargeElements,
-  getNearestWord,
   getRealEdit,
   getRealRect,
   getTextNodePos,
@@ -1135,10 +822,6 @@ export {
   isTextInput,
   getTextRect,
   getVisibleElements,
-  getWordUnderCursor,
-  hide,
-  hintLabel,
-  hintLink,
   htmlEncode,
   initSKFunctionListener,
   isEditable,
@@ -1149,19 +832,12 @@ export {
   locateFocusNode,
   mapInMode,
   normalizeAnnotation,
-  refreshHints,
   regExpReplacer,
   removeAttributes,
-  requireElement,
-  rotateInput,
-  tryDecodeURI,
-  tryDecodeURIComponent,
   scrollIntoViewIfNeeded,
   SAFE_HTML_OPTIONS,
   setSanitizedContent,
-  show,
   showBanner,
   showPopup,
-  timeStampString,
   toggleQuote,
 };

@@ -1,6 +1,8 @@
 import { reportError } from "@sk/core/report";
-import { hide, setSanitizedContent, show } from "@sk/core/utils";
+import { setSanitizedContent } from "@sk/core/utils";
 import { request } from "@sk/messaging/runtime";
+
+import { hide, show } from "../common/dom";
 
 request<{ urls: { url: string; title: string }[] }>("getTopSites").then((response) => {
   const urls = response.urls.map((u: { url: string; title: string }) => {

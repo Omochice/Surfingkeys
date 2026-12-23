@@ -10,28 +10,17 @@ import {
   constructSearchURL,
   createElementWithContent,
   format,
-  generateQuickGuid,
   getAnnotations,
-  getColor,
-  getDocumentOrigin,
-  getNearestWord,
   getRealEdit,
-  hintLabel,
-  hintLink,
   isEditable,
   isElementClickable,
   listElements,
   mapInMode,
   normalizeAnnotation,
-  refreshHints,
   regExpReplacer,
   removeAttributes,
-  requireElement,
-  rotateInput,
   setSanitizedContent,
   toggleQuote,
-  tryDecodeURI,
-  tryDecodeURIComponent,
 } from "./utils";
 
 function captureFrontEvents(run: () => void): unknown[] {
@@ -42,18 +31,6 @@ function captureFrontEvents(run: () => void): unknown[] {
   document.removeEventListener("surfingkeys:front", handler);
   return details;
 }
-
-// Percent-escape fragments that decodeURI rejects, plus surrogate halves, so the generated strings
-// hit the throwing paths far more often than an unconstrained string arbitrary would.
-const hostileUriString = fc
-  .array(
-    fc.oneof(
-      fc.constantFrom("%", "%E0%A4%A", "%FF", "\uD800", "\uDC00", "#", "?", "/", " ", "+"),
-      fc.string({ unit: "grapheme-ascii", maxLength: 4 }),
-    ),
-    { maxLength: 12 },
-  )
-  .map((parts) => parts.join(""));
 
 const validRegExp = fc
   .tuple(fc.string(), fc.subarray(["d", "g", "i", "m", "s", "u", "y"]))
@@ -93,17 +70,6 @@ describe("format", () => {
   });
 });
 
-describe("getColor", () => {
-  it("returns a CSS color string for valid indices", () => {
-    expect(typeof getColor(0)).toBe("string");
-    expect(getColor(0).startsWith("#")).toBe(true);
-  });
-
-  it("returns the same value for the same index", () => {
-    expect(getColor(3)).toBe(getColor(3));
-  });
-});
-
 describe("normalizeAnnotation", () => {
   it("wraps a string annotation in an array", () => {
     expect(normalizeAnnotation("Quit chrome")).toEqual(["Quit chrome"]);
@@ -140,51 +106,6 @@ describe("normalizeAnnotation", () => {
         }
       }),
     );
-  });
-});
-
-// The expected values below are whatever the current code produces, not a
-// hand-authored spec.
-function makeHint(label: string, link: unknown) {
-  const el = document.createElement("div");
-  hintLabel.set(el, label);
-  hintLink.set(el, link);
-  return el;
-}
-
-describe("refreshHints (characterization)", () => {
-  it("returns the matched element's link with zero candidates on exact match", () => {
-    const a = makeHint("ab", "LINK_A");
-    const b = makeHint("cd", "LINK_B");
-    expect(refreshHints([a, b], "ab")).toEqual({ candidates: 0, matched: "LINK_A" });
-  });
-
-  it("counts a prefix match, shows it, and highlights the typed prefix in innerHTML", () => {
-    const a = makeHint("abc", "LINK_A");
-    const result = refreshHints([a], "ab");
-    expect(result).toEqual({ candidates: 1 });
-    expect(a.style.opacity).toBe("1");
-    expect(a.innerHTML).toBe('<span style="opacity: 0.2;">ab</span>c');
-  });
-
-  it("hides a non-matching hint via opacity 0", () => {
-    const a = makeHint("xyz", "LINK_A");
-    refreshHints([a], "ab");
-    expect(a.style.opacity).toBe("0");
-  });
-
-  it("returns the single hint's link when no keys are pressed", () => {
-    const a = makeHint("ab", "LINK_A");
-    expect(refreshHints([a], "")).toEqual({ candidates: 0, matched: "LINK_A" });
-  });
-
-  it("shows every hint and restores its label when no keys are pressed", () => {
-    const a = makeHint("ab", "LINK_A");
-    const b = makeHint("cd", "LINK_B");
-    const result = refreshHints([a, b], "");
-    expect(result).toEqual({ candidates: 2 });
-    expect(a.style.opacity).toBe("1");
-    expect(a.innerHTML).toBe("ab");
   });
 });
 
@@ -240,80 +161,6 @@ describe("removeAttributes", () => {
     el.dataset["z"] = "1";
     removeAttributes(el);
     expect(el.attributes.length).toBe(0);
-  });
-});
-
-describe("requireElement", () => {
-  it("returns the element matching the selector", () => {
-    const el = document.createElement("div");
-    el.id = "require-element-target";
-    document.body.appendChild(el);
-    try {
-      expect(requireElement("#require-element-target")).toBe(el);
-    } finally {
-      el.remove();
-    }
-  });
-
-  it("throws with the selector when no element matches", () => {
-    expect(() => requireElement("#require-element-missing")).toThrow(
-      "required element not found: #require-element-missing",
-    );
-  });
-});
-
-describe("getNearestWord", () => {
-  it("returns the whole word containing an interior offset", () => {
-    const [start, length] = getNearestWord("hello world", 7);
-    expect("hello world".slice(start, start + length)).toBe("world");
-  });
-
-  it("returns the leading word when the offset sits on it", () => {
-    const [start, length] = getNearestWord("hello world", 2);
-    expect("hello world".slice(start, start + length)).toBe("hello");
-  });
-
-  it("jumps to the nearest word when the offset lands on a separator", () => {
-    const [start, length] = getNearestWord("ab cd", 2);
-    expect("ab cd".slice(start, start + length)).toBe("ab");
-  });
-
-  it("clamps an out-of-range offset to the end of the text", () => {
-    const [start, length] = getNearestWord("foo bar", 100);
-    expect("foo bar".slice(start, start + length)).toBe("bar");
-  });
-
-  it("returns a start and length that stay inside the text for any offset", () => {
-    fc.assert(
-      fc.property(fc.string({ unit: "grapheme" }), fc.integer(), (text, offset) => {
-        const [start, length] = getNearestWord(text, offset);
-        expect(Number.isInteger(start)).toBe(true);
-        expect(Number.isInteger(length)).toBe(true);
-        expect(start).toBeGreaterThanOrEqual(0);
-        expect(length).toBeGreaterThanOrEqual(0);
-        expect(start + length).toBeLessThanOrEqual(text.length);
-      }),
-    );
-  });
-});
-
-describe("rotateInput", () => {
-  it("advances forward through the full list including the empty slot", () => {
-    expect(rotateInput(["x", "y"], 0, { backward: false })).toEqual(["y", 1]);
-    expect(rotateInput(["x", "y"], 1, { backward: false })).toEqual([undefined, 2]);
-    expect(rotateInput(["x", "y"], 2, { backward: false })).toEqual(["x", 0]);
-  });
-
-  it("steps backward and wraps to the empty slot", () => {
-    expect(rotateInput(["x", "y"], 0, { backward: true })).toEqual([undefined, 2]);
-  });
-
-  it("restricts rotation to entries that extend the typed prefix", () => {
-    expect(rotateInput(["aa", "ab", "bc"], 0, { backward: false, prefix: "a" })).toEqual(["ab", 1]);
-  });
-
-  it("returns the typed prefix itself when rotating onto the empty slot", () => {
-    expect(rotateInput(["aa", "ab"], 1, { backward: false, prefix: "a" })).toEqual(["a", 2]);
   });
 });
 
@@ -407,89 +254,6 @@ describe("isElementClickable", () => {
 
   it("does not consider a plain div clickable", () => {
     expect(isElementClickable(document.createElement("div"))).toBe(false);
-  });
-});
-
-describe("tryDecodeURI", () => {
-  it("decodes a valid percent-encoded URI", () => {
-    const result = tryDecodeURI("a%20b");
-    expect(Result.isSuccess(result)).toBe(true);
-    if (Result.isSuccess(result)) {
-      expect(result.value).toBe("a b");
-    }
-  });
-
-  it("fails on a malformed sequence", () => {
-    const result = tryDecodeURI("%E0%A4%A");
-    expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) {
-      expect(result.error.kind).toBe("decode");
-    }
-  });
-
-  it("returns a Result instead of throwing for any input", () => {
-    fc.assert(
-      fc.property(hostileUriString, (url) => {
-        const result = tryDecodeURI(url);
-        if (Result.isSuccess(result)) {
-          expect(typeof result.value).toBe("string");
-        } else {
-          expect(result.error.input).toBe(url);
-        }
-      }),
-    );
-  });
-
-  it("round-trips any string that encodeURI accepts", () => {
-    fc.assert(
-      fc.property(fc.string({ unit: "grapheme" }), (text) => {
-        const result = tryDecodeURI(encodeURI(text));
-        expect(Result.isSuccess(result)).toBe(true);
-        if (Result.isSuccess(result)) {
-          expect(result.value).toBe(text);
-        }
-      }),
-    );
-  });
-});
-
-describe("tryDecodeURIComponent", () => {
-  it("decodes a valid percent-encoded component", () => {
-    const result = tryDecodeURIComponent("a%2Fb");
-    expect(Result.isSuccess(result)).toBe(true);
-    if (Result.isSuccess(result)) {
-      expect(result.value).toBe("a/b");
-    }
-  });
-
-  it("fails on a malformed sequence", () => {
-    const result = tryDecodeURIComponent("%");
-    expect(Result.isFailure(result)).toBe(true);
-  });
-
-  it("returns a Result instead of throwing for any input", () => {
-    fc.assert(
-      fc.property(hostileUriString, (url) => {
-        const result = tryDecodeURIComponent(url);
-        if (Result.isSuccess(result)) {
-          expect(typeof result.value).toBe("string");
-        } else {
-          expect(result.error.input).toBe(url);
-        }
-      }),
-    );
-  });
-
-  it("round-trips any string that encodeURIComponent accepts", () => {
-    fc.assert(
-      fc.property(fc.string({ unit: "grapheme" }), (text) => {
-        const result = tryDecodeURIComponent(encodeURIComponent(text));
-        expect(Result.isSuccess(result)).toBe(true);
-        if (Result.isSuccess(result)) {
-          expect(result.value).toBe(text);
-        }
-      }),
-    );
   });
 });
 
@@ -634,15 +398,6 @@ describe("listElements", () => {
   });
 });
 
-describe("generateQuickGuid", () => {
-  it("produces a non-empty alphanumeric string that differs between calls", () => {
-    const a = generateQuickGuid();
-    const b = generateQuickGuid();
-    expect(a).toMatch(/^[a-z0-9]+$/);
-    expect(a).not.toBe(b);
-  });
-});
-
 describe("format — additional branches", () => {
   it("returns the template unchanged when no arguments are supplied", () => {
     expect(format("no placeholders here")).toBe("no placeholders here");
@@ -761,24 +516,6 @@ describe("constructSearchURL — additional branches", () => {
   });
 });
 
-describe("rotateInput — additional branches", () => {
-  it("clamps curr to list.length when it exceeds the filtered list size", () => {
-    expect(rotateInput(["aa", "ab", "bc"], 5, { backward: false, prefix: "a" })).toEqual(["aa", 0]);
-  });
-
-  it("steps backward through a prefix-filtered list", () => {
-    expect(rotateInput(["aa", "ab", "bc"], 1, { backward: true, prefix: "a" })).toEqual(["aa", 0]);
-  });
-
-  it("returns str when rotating past the last filtered entry backward", () => {
-    expect(rotateInput(["aa", "ab", "bc"], 0, { backward: true, prefix: "a" })).toEqual(["a", 2]);
-  });
-
-  it("wraps forward from the last slot back to the first entry", () => {
-    expect(rotateInput(["x", "y"], 2, { backward: false })).toEqual(["x", 0]);
-  });
-});
-
 describe("createElementWithContent — optional parameter branches", () => {
   it("builds an element without content when content is omitted", () => {
     const el = createElementWithContent("div");
@@ -804,34 +541,6 @@ describe("getRealEdit — additional shadow-root branches", () => {
     document.body.appendChild(host);
     host.attachShadow({ mode: "open" });
     expect(getRealEdit(eventFrom(host))).toBe(host);
-  });
-});
-
-describe("getNearestWord — negative offset clamping", () => {
-  it("clamps a negative offset to 0 and returns the leading word", () => {
-    const [start, length] = getNearestWord("hello world", -5);
-    expect("hello world".slice(start, start + length)).toBe("hello");
-  });
-});
-
-describe("refreshHints — additional branches", () => {
-  it("accumulates multiple prefix-matched candidates in a single pass", () => {
-    const a = makeHint("aa", "LINK_A");
-    const b = makeHint("ab", "LINK_B");
-    const c = makeHint("bc", "LINK_C");
-    const result = refreshHints([a, b, c], "a");
-    expect(result.candidates).toBe(2);
-    expect(a.style.opacity).toBe("1");
-    expect(b.style.opacity).toBe("1");
-    expect(c.style.opacity).toBe("0");
-  });
-
-  it("stops iterating immediately when an exact match is found", () => {
-    const a = makeHint("ab", "LINK_A");
-    const b = makeHint("ab", "LINK_B");
-    const result = refreshHints([a, b], "ab");
-    expect(result.matched).toBe("LINK_A");
-    expect(result.candidates).toBe(0);
   });
 });
 
@@ -926,31 +635,5 @@ describe("applyUserSettings", () => {
       "showPopup",
       "[SurfingKeys] Error found in settings: bad config",
     ]);
-  });
-});
-
-describe("getDocumentOrigin", () => {
-  it("returns the window origin for a normal http(s) page", () => {
-    expect(getDocumentOrigin()).toBe(window.location.origin);
-  });
-
-  it("replaces a file:// origin with '*'", () => {
-    const realLocation = window.location;
-    Object.defineProperty(window, "location", {
-      value: { origin: "file://" },
-      configurable: true,
-    });
-    expect(getDocumentOrigin()).toBe("*");
-    Object.defineProperty(window, "location", { value: realLocation, configurable: true });
-  });
-
-  it("falls back to '*' when the origin is empty", () => {
-    const realLocation = window.location;
-    Object.defineProperty(window, "location", {
-      value: { origin: "" },
-      configurable: true,
-    });
-    expect(getDocumentOrigin()).toBe("*");
-    Object.defineProperty(window, "location", { value: realLocation, configurable: true });
   });
 });

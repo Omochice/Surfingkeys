@@ -1,8 +1,9 @@
 // Type-only: the ModeHandle constructor itself is injected through optionsMain's parameters.
 import type { ModeHandle } from "@sk/core/mode";
 import { reportError } from "@sk/core/report";
-import { format, hide, requireElement, show } from "@sk/core/utils";
+import { format } from "@sk/core/utils";
 
+import { hide, requireElement, show } from "../common/dom";
 import type { StoredSettings } from "../storedSettings";
 
 type NotifyFn = (action: string, args?: Record<string, unknown>) => void;

@@ -20,11 +20,11 @@ const seam = vi.hoisted(() => {
       clickablePattern: /y/g,
       clickableSelector: "",
     },
+    getWordUnderCursor: vi.fn((): string | null => "word"),
     utils: {
       getCssSelectorsOfEditable: vi.fn(() => "input"),
       getLargeElements: vi.fn(() => []),
       getTextNodePos: vi.fn(() => ({ top: 0, left: 0 })),
-      getWordUnderCursor: vi.fn((): string | null => "word"),
       htmlEncode: vi.fn((s: string) => s),
       regExpReplacer: vi.fn((_k: string, v: unknown) => v),
       removeAttributes: vi.fn(),
@@ -45,6 +45,8 @@ vi.mock("./events", () => ({
 }));
 
 vi.mock("./utils", () => seam.utils);
+
+vi.mock("./wordUnderCursor", () => ({ getWordUnderCursor: seam.getWordUnderCursor }));
 
 vi.mock("./report", () => ({ reportError: seam.reportError }));
 
@@ -1020,7 +1022,7 @@ describe("vmapkey q translates word under cursor in visual mode", () => {
     const vmapBinding = allRegs.find((r) => r.keys === "q" && r.mode === "visual");
     expect(vmapBinding).toBeDefined();
     ctx.visual.getCursorPixelPos.mockReturnValueOnce({ top: 5, left: 10, height: 20, width: 80 });
-    seam.utils.getWordUnderCursor.mockReturnValueOnce("cursor-word");
+    seam.getWordUnderCursor.mockReturnValueOnce("cursor-word");
     vmapBinding!.cb();
     expect(ctx.front.performInlineQuery).toHaveBeenCalledWith(
       "cursor-word",
@@ -1584,7 +1586,7 @@ describe(". repeat — non-Hints and empty sub-sequence arms", () => {
 describe("vmapkey q with no word under the cursor", () => {
   it("queries with an empty string when getWordUnderCursor returns null", () => {
     ctx.visual.getCursorPixelPos.mockReturnValueOnce({ top: 0, left: 0, height: 0, width: 0 });
-    seam.utils.getWordUnderCursor.mockReturnValueOnce(null);
+    seam.getWordUnderCursor.mockReturnValueOnce(null);
     const vmapBinding = allRegs.find((r) => r.keys === "q" && r.mode === "visual");
     vmapBinding!.cb();
     expect(ctx.front.performInlineQuery).toHaveBeenLastCalledWith(

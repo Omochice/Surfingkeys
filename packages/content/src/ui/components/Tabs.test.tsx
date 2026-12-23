@@ -1,4 +1,4 @@
-import { hintLabel, hintLink, refreshHints } from "@sk/core/utils";
+import { hintLabel, hintLink, refreshHints } from "@sk/core/hintLabels";
 import { expectDefined } from "@sk/test-support/helpers";
 import { render } from "@solidjs/testing-library";
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-import { hintLabel, hintLink } from "@sk/core/utils";
+import { hintLabel, hintLink } from "@sk/core/hintLabels";
 import { For, Show, untrack } from "solid-js";
 import type { Component } from "solid-js";
 
