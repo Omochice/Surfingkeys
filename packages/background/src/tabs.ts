@@ -345,7 +345,8 @@ export function createTabs(deps: TabsDeps): TabsUnit {
     const ids = tabs.map((e) => {
       return e.id!;
     });
-    chrome.tabs.remove(ids.slice(tabIndex + (n < 0 ? n : 1), tabIndex + (n < 0 ? 0 : 1 + n)));
+    const start = Math.max(0, tabIndex + (n < 0 ? n : 1));
+    chrome.tabs.remove(ids.slice(start, tabIndex + (n < 0 ? 0 : 1 + n)));
   }
 
   function normalizeURL(url: string) {

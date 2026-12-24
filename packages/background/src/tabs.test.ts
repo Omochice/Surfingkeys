@@ -898,6 +898,18 @@ describe("closeTabsToLeft", () => {
   });
 });
 
+describe("closeTabLeft", () => {
+  it("closes every tab on the left when the count exceeds them", async () => {
+    const remove = vi.fn();
+    const tabs = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];
+    const { unit } = tabUnitOver(tabs, {}, { remove });
+    const handler = unit.handlers["closeTabLeft"];
+    expectDefined(handler);
+    await handler({ repeats: 3 }, { tab: { id: 2, index: 1 } }, vi.fn());
+    expect(remove).toHaveBeenCalledWith([1]);
+  });
+});
+
 describe("closeTab — focusAfterClosed", () => {
   it("navigates left after closing when focusAfterClosed is 'left'", async () => {
     const remove = vi.fn();
