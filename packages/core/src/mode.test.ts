@@ -60,6 +60,27 @@ describe("suppressKeyUp", () => {
 
     mode.exit();
   });
+
+  it.each([
+    { repeat: false, delivered: 1 },
+    { repeat: true, delivered: 0 },
+  ])(
+    "delivers $delivered keyup after another keydown with repeat $repeat",
+    ({ repeat, delivered }) => {
+      const mode = makeMode("Normal");
+      mode.enter(1);
+      const onKeyup = vi.fn();
+      document.addEventListener("keyup", onKeyup);
+      suppressKeyUp(84);
+
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "t", keyCode: 84, repeat }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "t", keyCode: 84 }));
+
+      document.removeEventListener("keyup", onKeyup);
+      mode.exit();
+      expect(onKeyup).toHaveBeenCalledTimes(delivered);
+    },
+  );
 });
 
 describe("ModeHandle enter / exit / getCurrentMode", () => {

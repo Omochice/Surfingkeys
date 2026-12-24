@@ -29,7 +29,11 @@ type ScrollHelpers = {
   lastScrollLeft?: number;
 };
 
-type InsertLike = { enter(elm: HTMLElement, keepCursor?: boolean): void; exit(): void };
+type InsertLike = {
+  enter(elm: HTMLElement, keepCursor?: boolean): void;
+  exit(): void;
+  handleKeydown?(event: Event): void;
+};
 
 type DisabledMode = {
   activatedOnElement: boolean;
@@ -332,21 +336,25 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
             realTarget.focus();
           }
 
-          let stealFocus = false;
+          let newlyCreated: HTMLElement | null = null;
           if (!isElementPartiallyInViewport(realTarget)) {
             let n: HTMLElement | null = realTarget;
             while (n && n !== document.documentElement && !isNewlyCreated(n)) {
               n = n.parentElement;
             }
-            stealFocus = n != null && n !== document.documentElement && isNewlyCreated(n);
+            newlyCreated = n === document.documentElement ? null : n;
           }
-          if (stealFocus) {
+          if (newlyCreated) {
             realTarget.blur();
-            unmarkNewlyCreated(realTarget);
+            unmarkNewlyCreated(newlyCreated);
             keymap.handleKey(event);
           } else {
             // keep cursor where it is
             insert.enter(realTarget, true);
+            if (!event.sk_stopPropagation) {
+              // Insert now sits above Normal, so leaving this key to the mode stack would skip Insert.
+              insert.handleKeydown?.(event);
+            }
           }
         }
       }
