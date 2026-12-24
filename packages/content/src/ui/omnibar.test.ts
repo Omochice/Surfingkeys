@@ -600,9 +600,7 @@ describe("createOmnibar — Ctrl-m vim-like mark creation", () => {
 
     const call = mockNotify.mock.calls.find((c) => c[0] === "addVIMark");
     expect(call).toBeDefined();
-    expect(call?.[1]).toEqual({
-      mark: { q: { url: "https://mark.example.com", scrollLeft: 0, scrollTop: 0 } },
-    });
+    expect(call?.[1]).toEqual({ mark: { q: { url: "https://mark.example.com" } } });
   });
 
   it("does not send addVIMark when no result is focused", () => {

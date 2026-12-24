@@ -411,23 +411,24 @@ export function createSettings(deps: SettingsDeps): SettingsUnit {
         }
         return undefined;
       }
-      const firstTabId = tabs[0]?.id;
-      if (firstTabId == null) {
+      const [target] = tabs;
+      const firstTabId = target?.id;
+      if (target == null || firstTabId == null) {
         return undefined;
       }
-      if (markInfo["scrollLeft"] || markInfo["scrollTop"]) {
+      if (markInfo["scrollLeft"] != null || markInfo["scrollTop"] != null) {
         tabMessages[firstTabId] = {
           scrollLeft: markInfo["scrollLeft"],
           scrollTop: markInfo["scrollTop"],
         };
       }
-      if (firstTabId === sender?.tab?.id) {
-        setScrollPos_bg(firstTabId);
-      } else {
-        chrome.tabs.update(firstTabId, {
-          active: true,
-        });
+      if (firstTabId !== sender?.tab?.id) {
+        if (target.windowId !== sender?.tab?.windowId) {
+          await chrome.windows.update(target.windowId, { focused: true });
+        }
+        await chrome.tabs.update(firstTabId, { active: true });
       }
+      setScrollPos_bg(firstTabId);
       return undefined;
     },
     resetSettings: async () => {
