@@ -8,7 +8,6 @@ import { createKeymap } from "./keymap";
 import { ModeHandle, showModeStatus } from "./mode";
 import { isSpecialKeyOf } from "./specialKeys";
 import Trie from "./trie";
-import type { TrieMeta } from "./trie";
 import type { BoundaryPoint } from "./utils";
 import {
   actionWithSelectionPreserved,
@@ -104,6 +103,13 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
         showModeStatus();
         seekDirection = 0;
       }
+    } else if (yankPending && keyName.length) {
+      event.sk_stopPropagation = true;
+      event.sk_suppressed = true;
+      if (!isSpecialKeyOf("<Esc>", keyName)) {
+        yankUnit(keyName);
+      }
+      onStateChange();
     } else if (keyName.length) {
       keymap.handleKey(event);
       if (event.sk_stopPropagation) {
@@ -117,7 +123,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
           self.visualClear();
           self.exit();
         }
-        state--;
+        state = state > 1 ? 1 : 0;
         onStateChange();
         event.sk_stopPropagation = true;
         event.sk_suppressed = true;
@@ -194,67 +200,67 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   mappings.add("l", {
     annotation: "forward character",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "character"),
   });
   mappings.add("h", {
     annotation: "backward character",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "character"),
   });
   mappings.add("j", {
     annotation: "forward line",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "line"),
   });
   mappings.add("k", {
     annotation: "backward line",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "line"),
   });
   mappings.add("w", {
     annotation: "forward word",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "word"),
   });
   mappings.add("e", {
     annotation: "forward word",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "word"),
   });
   mappings.add("b", {
     annotation: "backward word",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "word"),
   });
   mappings.add(")", {
     annotation: "forward sentence",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "sentence"),
   });
   mappings.add("(", {
     annotation: "backward sentence",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "sentence"),
   });
   mappings.add("}", {
     annotation: "forward paragraphboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "paragraphboundary"),
   });
   mappings.add("{", {
     annotation: "backward paragraphboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "paragraphboundary"),
   });
   mappings.add("0", {
     annotation: "backward lineboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("backward", "lineboundary"),
   });
   mappings.add("$", {
     annotation: "forward lineboundary",
     group: "visualMode",
-    code: modifySelection,
+    code: () => modifySelection("forward", "lineboundary"),
   });
   mappings.add("G", {
     annotation: "forward documentboundary",
@@ -262,7 +268,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
     code: () => {
       document.scrollingElement!.scrollTop = document.scrollingElement!.scrollHeight;
       if (getBrowserName() !== "Firefox") {
-        modifySelection();
+        modifySelection("forward", "documentboundary");
       } else {
         self.hideCursor();
         selection.setPosition(document.body.lastChild, 0);
@@ -294,7 +300,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       }
 
       if (getBrowserName() !== "Firefox") {
-        modifySelection();
+        modifySelection("backward", "documentboundary");
       } else {
         self.hideCursor();
         selection.setPosition(document.body.firstChild, 0);
@@ -329,39 +335,43 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       selection.modify("extend", "forward", unit);
     }
   }
-  const yankFunctions: Array<Omit<TrieMeta, "word">> = [
-    {},
-    {
-      annotation: "Yank a word(w) or line(l) or sentence(s) or paragraph(p)",
-      group: "visualMode",
-      code: (w: string) => {
-        const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
-        self.hideCursor();
-        selectUnit(w);
-        clipboard.write(selection.toString());
-        selection.collapseToStart();
-        selection.setPosition(pos[0], pos[1]);
-        self.showCursor();
-      },
+  function yankUnit(w: string): void {
+    const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
+    self.hideCursor();
+    selectUnit(w);
+    clipboard.write(selection.toString());
+    selection.collapseToStart();
+    selection.setPosition(pos[0], pos[1]);
+    self.showCursor();
+  }
+  function yankSelection(): void {
+    const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
+    clipboard.write(selection.toString());
+    if (conf.modeAfterYank === "Caret") {
+      selection.setPosition(pos[0], pos[1]);
+      self.showCursor();
+      state = 1;
+      onStateChange();
+    } else if (conf.modeAfterYank === "Normal") {
+      state = 2;
+      self.toggle();
+    }
+  }
+  mappings.add("y", {
+    annotation: "Copy selected text, or yank a word(w) or line(l) or sentence(s) or paragraph(p)",
+    group: "visualMode",
+    stopPropagation: () => state !== 0,
+    // Taking the unit as a parameter would make y wait for another key in Range as well.
+    code: () => {
+      if (state === 2) {
+        yankSelection();
+      } else if (state === 1) {
+        mode.statusLine = mode.name + " - " + status[state] + " - yank";
+        showModeStatus();
+        yankPending = true;
+      }
     },
-    {
-      annotation: "Copy selected text",
-      group: "visualMode",
-      code: () => {
-        const pos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
-        clipboard.write(selection.toString());
-        if (conf.modeAfterYank === "Caret") {
-          selection.setPosition(pos[0], pos[1]);
-          self.showCursor();
-          state = 1;
-          onStateChange();
-        } else if (conf.modeAfterYank === "Normal") {
-          state = 2;
-          self.toggle();
-        }
-      },
-    },
-  ];
+  });
   mappings.add("*", {
     annotation: "Search word under the cursor",
     group: "visualMode",
@@ -512,12 +522,14 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   cursor.className = "surfingkeys_cursor";
   cursor.style.zIndex = "2147483299";
 
+  let yankPending = false;
   let seekDirection = 0;
   let lastF: [number, string] | null = null;
 
   function visualSeek(dir: number, char: string): void {
     self.hideCursor();
     const lastPosBeforeF: [Node | null, number] = [selection.anchorNode, selection.anchorOffset];
+    const { focusNode, focusOffset } = selection;
     if (
       selection.focusNode &&
       selection.focusNode.textContent &&
@@ -538,6 +550,9 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
       }
     } else {
       selection.setPosition(lastPosBeforeF[0], lastPosBeforeF[1]);
+      if (focusNode != null) {
+        selection.extend(focusNode, focusOffset);
+      }
     }
     self.showCursor();
   }
@@ -598,16 +613,14 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
     self.showCursor();
   }
 
-  function modifySelection(): void {
-    const annotation = keymap.getCurrentNode().meta?.annotation;
-    const sel = (typeof annotation === "string" ? annotation : "").split(" ");
+  function modifySelection(direction: "forward" | "backward", granularity: string): void {
     const alter = state === 2 ? "extend" : "move";
     self.hideCursor();
     const prevPos: [Node | null, number] = [selection.focusNode, selection.focusOffset];
-    selection.modify(alter, sel[0], sel[1]);
+    selection.modify(alter, direction, granularity);
 
     if (prevPos[0] === selection.focusNode && prevPos[1] === selection.focusOffset) {
-      selection.modify(alter, sel[0], "word");
+      selection.modify(alter, direction, "word");
     }
     self.showCursor();
   }
@@ -678,8 +691,8 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
           const pos = globalPattern.lastIndex - match.length;
           createMatchMark({ node, offset: pos }, { node, offset: pos + match.length });
         } else {
-          // matches like \b
-          break;
+          // Leaving lastIndex in place would make exec return this empty match forever.
+          globalPattern.lastIndex++;
         }
       }
     });
@@ -718,7 +731,8 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   mode.onEnter = () => {
-    incState();
+    state = 1;
+    onStateChange();
   };
 
   mode.onExit = () => {
@@ -726,10 +740,7 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   function onStateChange(): void {
-    const yankFn = yankFunctions[state];
-    if (yankFn != null) {
-      mappings.add("y", yankFn);
-    }
+    yankPending = false;
     mode.statusLine = mode.name + " - " + (status[state] ?? "");
     showModeStatus();
   }
@@ -906,7 +917,8 @@ function createVisual(clipboard: ClipboardLike, hints: HintsLike, env: EngineEnv
   };
 
   const findSentenceOf = (query: string): string => {
-    const wholeWordRegex = new RegExp(String.raw`\b` + query + String.raw`\b`);
+    // \b would never match after the last character of a query such as "c++".
+    const wholeWordRegex = new RegExp(String.raw`(?<!\w)${RegExp.escape(query)}(?!\w)`);
     let elements: Element[] = getVisibleElements((e, v) => {
       if (e instanceof HTMLElement && wholeWordRegex.test(e.innerText)) {
         v.push(e);

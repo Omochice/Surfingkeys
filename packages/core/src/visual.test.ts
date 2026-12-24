@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
 import KeyboardUtils from "./keyboardUtils";
+import { mapInMode } from "./utils";
 import createVisual from "./visual";
 
 // visual reaches the seam only via notify (find-history update); the rest are inert stubs.
@@ -43,6 +44,12 @@ function fireEvent(
   }
   handler(evt);
   return evt;
+}
+
+function enterRange(visual: ReturnType<typeof createVisual>): void {
+  document.getSelection()!.setPosition(document.body, 0);
+  visual.onEnter!();
+  visual.toggle();
 }
 
 function captureEvents(target: EventTarget): { detail: unknown }[] {
@@ -124,6 +131,57 @@ describe("createVisual — mapping registrations", () => {
   });
 });
 
+describe("createVisual — motion mappings", () => {
+  let modify: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    document.body.textContent = "hello world";
+    const selection = document.getSelection()!;
+    selection.setPosition(document.body.firstChild, 0);
+    // jsdom does not implement Selection.modify.
+    modify = vi.fn();
+    selection.modify = modify;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document.getSelection()!, "modify");
+    document.body.replaceChildren();
+  });
+
+  it("moves by the mapped unit once a count above the repeat threshold is confirmed", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.onEnter!();
+    let confirmRepeat: (() => void) | undefined;
+    const onFront = (e: Event) => {
+      const [action, , onAccept] = (e as CustomEvent).detail;
+      if (action === "showDialog") {
+        confirmRepeat = onAccept;
+      }
+    };
+    document.addEventListener("surfingkeys:front", onFront);
+    // isTrusted cannot be set on a real Event, so the typed keys are bare objects.
+    for (const key of "20j") {
+      visual.eventListeners["keydown"]!({ isTrusted: true, sk_keyName: key } as Event);
+    }
+    document.removeEventListener("surfingkeys:front", onFront);
+
+    confirmRepeat!();
+
+    expect(modify.mock.calls.filter((call) => call[2] === "line")).toHaveLength(20);
+    expect(modify.mock.calls[0]).toEqual(["move", "forward", "line"]);
+  });
+
+  it("moves by the source mapping's unit when remapped with an annotation", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    mapInMode(visual, { newKeystroke: "J", oldKeystroke: "j", annotation: "down" }, false);
+    visual.onEnter!();
+
+    fireEvent(visual, "keydown", { sk_keyName: "J" });
+
+    expect(modify.mock.calls[0]).toEqual(["move", "forward", "line"]);
+  });
+});
+
 describe("createVisual — emptySelection()", () => {
   it("collapses any existing selection", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
@@ -159,20 +217,23 @@ describe("createVisual — statusLine reflects state transitions", () => {
     expect(visual.statusLine).toBe("Visual - Caret");
   });
 
-  it("second enter() increments state to 2 (Range) and updates statusLine", () => {
+  it("stays in Caret when entered again", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
     visual.onEnter!();
     visual.onEnter!();
-    expect(visual.statusLine).toBe("Visual - Range");
+    expect(visual.statusLine).toBe("Visual - Caret");
   });
 
-  it("third enter() wraps state back to 0 and sets statusLine to 'Visual - '", () => {
+  it("re-enters in Caret after a click cleared the selection and Esc left the mode", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
     visual.onEnter!();
+    document.getSelection()!.removeAllRanges();
+    fireEvent(visual, "click");
+    fireEvent(visual, "keydown", { sk_keyName: KeyboardUtils.encodeKeystroke("<Esc>") });
+
     visual.onEnter!();
-    visual.onEnter!();
-    // state=3%3=0, status[0]="" so statusLine = "Visual - "
-    expect(visual.statusLine).toBe("Visual - ");
+
+    expect(visual.statusLine).toBe("Visual - Caret");
   });
 });
 
@@ -385,6 +446,57 @@ describe("createVisual — visualEnter() query compilation", () => {
     const texts = statusTexts(captured);
     expect(texts.some((t) => typeof t === "string" && t.includes("/ 3"))).toBe(true);
   });
+
+  it("finds the matches after a position where the pattern matches nothing", () => {
+    document.body.innerHTML = "<p>foo</p><p>oh</p>";
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    const captured = captureEvents(document);
+
+    visual.visualEnter("o*");
+
+    expect(statusTexts(captured)).toContain("1 / 2");
+  });
+
+  it("reports no match for a pattern that only matches empty text", () => {
+    document.body.textContent = "foo";
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    const captured = captureEvents(document);
+
+    visual.visualEnter(String.raw`\b`);
+
+    expect(statusTexts(captured)).toContainEqual(expect.stringContaining("Pattern not found"));
+  });
+});
+
+describe("createVisual — visualEnter() while already in visual mode", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+  });
+
+  afterEach(() => {
+    restoreLayout();
+    document.body.replaceChildren();
+  });
+
+  it("ends every search in Caret at the match", () => {
+    document.body.textContent = "hello world";
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+
+    const outcomes = [1, 2, 3].map(() => {
+      visual.visualEnter("world");
+      const selection = document.getSelection()!;
+      return [visual.statusLine, selection.type, selection.focusOffset];
+    });
+    visual.exit();
+
+    expect(outcomes).toEqual([
+      ["Visual - Caret", "Caret", 6],
+      ["Visual - Caret", "Caret", 6],
+      ["Visual - Caret", "Caret", 6],
+    ]);
+  });
 });
 
 describe("createVisual — next() repeats an invalid regex query", () => {
@@ -432,6 +544,42 @@ describe("createVisual — findSentenceOf()", () => {
   });
 });
 
+describe("createVisual — findSentenceOf() with regex metacharacters", () => {
+  let restoreLayout: () => void;
+  const origFind = window.find;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+    document.body.textContent = "I like c++ (a lot).";
+    // jsdom implements none of innerText, window.find and Selection.modify.
+    Object.defineProperty(document.body, "innerText", {
+      configurable: true,
+      value: document.body.textContent,
+    });
+    window.find = () => true;
+    const selection = document.getSelection()!;
+    selection.modify = () => selection.selectAllChildren(document.body);
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document.getSelection()!, "modify");
+    window.find = origFind;
+    Reflect.deleteProperty(document.body, "innerText");
+    document.body.replaceChildren();
+    restoreLayout();
+  });
+
+  it.each(["c++", "(a"])("returns the sentence containing %s", (query) => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    expect(visual.findSentenceOf(query)).toBe("I like c++ (a lot).");
+  });
+
+  it("does not match part of a longer word", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    expect(visual.findSentenceOf("lo")).toBe("");
+  });
+});
+
 describe("createVisual — toggle() state transitions", () => {
   afterEach(() => {
     document.body.replaceChildren();
@@ -467,8 +615,7 @@ describe("createVisual — toggle() state transitions", () => {
   it("in state=2 (Range) exits the mode and wraps state back to 0", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
 
-    visual.onEnter!();
-    visual.onEnter!();
+    enterRange(visual);
     expect(visual.statusLine).toBe("Visual - Range");
 
     const p = document.createElement("p");
@@ -522,6 +669,37 @@ describe("createVisual — keydown: <Esc> when state <= 1 calls visualClear and 
     // visualClear is called at least once: directly by the <Esc> branch (state <= 1),
     // and again via onExit when exit() is called. Both are observable effects.
     expect(clearSpy).toHaveBeenCalled();
+  });
+});
+
+describe("createVisual — <Esc> after a click cleared the selection", () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = stubHighlightLayout();
+  });
+
+  afterEach(() => {
+    restoreLayout();
+    document.body.replaceChildren();
+  });
+
+  it("lets next() enter the mode for the matches of a later star()", () => {
+    document.body.textContent = "hello world";
+    const selection = document.getSelection()!;
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.enter();
+    selection.removeAllRanges();
+    fireEvent(visual, "click");
+    fireEvent(visual, "keydown", { sk_keyName: KeyboardUtils.encodeKeystroke("<Esc>") });
+    selection.setPosition(document.body.firstChild, 0);
+    visual.star();
+
+    visual.next();
+    const { statusLine } = visual;
+    visual.exit();
+
+    expect(statusLine).toBe("Visual - Caret");
   });
 });
 
@@ -580,27 +758,110 @@ describe("createVisual — restore()", () => {
   });
 });
 
-describe("createVisual — 'y' mapping is registered after state change", () => {
-  it("'y' has no code in the initial state=0 (yankFunctions[0] is empty)", () => {
-    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
-    // In state=0, yankFunctions[0] = {} which has no code. The mapping may
-    // exist but code should be undefined.
-    const yNode = visual.mappings.find("y");
-    expect(yNode?.meta?.code).toBeUndefined();
+describe("createVisual — 'y' mapping", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document.getSelection()!, "modify");
+    document.body.replaceChildren();
   });
 
-  it("'y' has a code function after entering state=1 (Caret)", () => {
+  it("keeps a user's replacement when the state changes", () => {
     const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
-    visual.onEnter!(); // advances to state=1, onStateChange adds yankFunctions[1]
-    const yNode = visual.mappings.find("y");
-    expect(yNode?.meta?.code).toBeTypeOf("function");
+    const replacement = vi.fn();
+    visual.mappings.remove("y");
+    visual.mappings.add("y", { code: () => replacement() });
+    visual.onEnter!();
+
+    fireEvent(visual, "keydown", { sk_keyName: "y" });
+
+    expect(replacement).toHaveBeenCalledOnce();
+  });
+
+  it("stays unmapped when the state changes", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.mappings.remove("y");
+    visual.onEnter!();
+
+    expect(visual.mappings.find("y")).toBeUndefined();
+  });
+
+  it("can be aliased before visual mode is entered", () => {
+    const clipboard = makeClipboard();
+    const visual = createVisual(clipboard, makeHints(), makeEnv());
+    mapInMode(visual, { newKeystroke: "Y", oldKeystroke: "y" }, false);
+    enterRange(visual);
+    document.body.textContent = "hello world";
+    document
+      .getSelection()!
+      .setBaseAndExtent(document.body.firstChild!, 0, document.body.firstChild!, 5);
+
+    fireEvent(visual, "keydown", { sk_keyName: "Y" });
+
+    expect(clipboard.write).toHaveBeenCalledWith("hello");
+  });
+
+  it("is left to the other modes once a click cleared the selection", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    visual.onEnter!();
+    document.getSelection()!.removeAllRanges();
+    fireEvent(visual, "click");
+
+    const event = fireEvent(visual, "keydown", { sk_keyName: "y" });
+
+    expect(event.sk_stopPropagation).toBeFalsy();
+    expect(event.sk_suppressed).toBeFalsy();
+  });
+
+  function typeInCaret(...keys: string[]) {
+    document.body.textContent = "hello world";
+    const selection = document.getSelection()!;
+    selection.setPosition(document.body.firstChild, 0);
+    // jsdom does not implement Selection.modify.
+    selection.modify = vi.fn(() => selection.extend(document.body.firstChild!, 5));
+    const clipboard = makeClipboard();
+    const visual = createVisual(clipboard, makeHints(), makeEnv());
+    visual.onEnter!();
+    const statusLines = keys.map((key) => {
+      const event = fireEvent(visual, "keydown", { sk_keyName: key });
+      expect(event.sk_suppressed).toBe(true);
+      return visual.statusLine;
+    });
+    return { clipboard, modify: selection.modify, statusLines };
+  }
+
+  it("waits in Caret for the unit to copy", () => {
+    const { clipboard, modify, statusLines } = typeInCaret("y", "w");
+
+    expect(modify).toHaveBeenCalledExactlyOnceWith("extend", "forward", "word");
+    expect(clipboard.write).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(statusLines).toEqual(["Visual - Caret - yank", "Visual - Caret"]);
+  });
+
+  it("is no longer pending once a click changed the state", () => {
+    const clipboard = makeClipboard();
+    const visual = createVisual(clipboard, makeHints(), makeEnv());
+    const selection = document.getSelection()!;
+    selection.modify = vi.fn();
+    visual.onEnter!();
+    fireEvent(visual, "keydown", { sk_keyName: "y" });
+    selection.removeAllRanges();
+    fireEvent(visual, "click");
+
+    fireEvent(visual, "keydown", { sk_keyName: "w" });
+
+    expect(clipboard.write).not.toHaveBeenCalled();
+  });
+
+  it("is cancelled in Caret by <Esc>", () => {
+    const { clipboard, statusLines } = typeInCaret("y", KeyboardUtils.encodeKeystroke("<Esc>"));
+
+    expect(clipboard.write).not.toHaveBeenCalled();
+    expect(statusLines.at(-1)).toBe("Visual - Caret");
   });
 
   it("'y' in state=2 (Range) has a code function that writes selection to clipboard", () => {
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
-    visual.onEnter!();
-    visual.onEnter!(); // state=2
+    enterRange(visual);
 
     const p = document.createElement("p");
     p.textContent = "copy this text";
@@ -678,8 +939,7 @@ describe("createVisual — 'y' yank honours modeAfterYank", () => {
     conf.modeAfterYank = "Caret";
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
-    visual.onEnter!();
-    visual.onEnter!(); // state=2 (Range)
+    enterRange(visual);
     selectRange("yank me");
 
     visual.mappings.find("y")?.meta?.code?.();
@@ -692,8 +952,7 @@ describe("createVisual — 'y' yank honours modeAfterYank", () => {
     conf.modeAfterYank = "Normal";
     const clipboard = makeClipboard();
     const visual = createVisual(clipboard, makeHints(), makeEnv());
-    visual.onEnter!();
-    visual.onEnter!(); // state=2 (Range)
+    enterRange(visual);
     selectRange("take this");
     const exitSpy = vi.spyOn(visual, "exit");
 
@@ -735,6 +994,27 @@ describe("createVisual — keydown while seekDirection is active", () => {
     } finally {
       (window as any).find = origFind;
     }
+  });
+
+  it("keeps the selection in Range when the character is not found", () => {
+    const visual = createVisual(makeClipboard(), makeHints(), makeEnv());
+    enterRange(visual);
+    document.body.textContent = "hello world";
+    const text = document.body.firstChild!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(text, 5, text, 0);
+
+    const origFind = window.find;
+    window.find = () => false;
+    try {
+      fireEvent(visual, "keydown", { sk_keyName: "f" });
+      fireEvent(visual, "keydown", { sk_keyName: "z", keyCode: 90 });
+    } finally {
+      window.find = origFind;
+    }
+
+    expect([selection.anchorOffset, selection.focusOffset]).toEqual([5, 0]);
+    expect(visual.statusLine).toBe("Visual - Range");
   });
 
   it("Esc while finding cancels find without throwing and restores the status line", () => {
