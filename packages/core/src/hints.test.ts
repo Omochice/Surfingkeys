@@ -1,9 +1,12 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { conf } from "./conf";
 import type { EngineEnv } from "./engineEnv";
+import { dispatchSKEvent } from "./events";
 import createHints from "./hints";
 import { getCurrentMode, initModeHub, releaseBufferedKeyEvents } from "./mode";
+import { initSKFunctionListener } from "./utils";
 
 function makeInsert() {
   return { enter: vi.fn(), exit: vi.fn() };
@@ -284,6 +287,362 @@ function makeHintTarget(): HTMLElement {
   return element;
 }
 
+function pressKey(key: string): { sk_stopPropagation?: boolean } {
+  const event = new Event("keydown") as Event & {
+    sk_keyName?: string;
+    sk_stopPropagation?: boolean;
+  };
+  event.sk_keyName = key;
+  window.dispatchEvent(event);
+  return event;
+}
+
+describe("createHints — mouse events on the picked element", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Passing the init through unchanged would throw, as jsdom rejects its own window as the view.
+    const NativeMouseEvent = MouseEvent;
+    vi.stubGlobal(
+      "MouseEvent",
+      class extends NativeMouseEvent {
+        constructor(type: string, { view: _view, ...init }: MouseEventInit) {
+          super(type, init);
+        }
+      },
+    );
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  it("dispatches only the requested mouse events on the picked element", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const target = makeHintTarget();
+    const fired: string[] = [];
+    for (const name of ["mouseover", "mousedown", "click"]) {
+      target.addEventListener(name, () => fired.push(name));
+    }
+
+    await hints.create([target, makeHintTarget()], hints.dispatchMouseClick, {
+      mouseEvents: ["mouseover"],
+    });
+    hints.feedkeys("a");
+    await vi.runAllTimersAsync();
+
+    expect(fired).toEqual(["mouseover"]);
+  });
+
+  it("clicks only the drawn elements among those a snippet marked", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const undrawn = document.createElement("button");
+    document.body.append(undrawn);
+    const scrolledOut = makeHintTarget();
+    scrolledOut.getBoundingClientRect = () => new DOMRect(10, -500, 50, 20);
+    const hidden = makeHintTarget();
+    hidden.style.visibility = "hidden";
+    const inHiddenDialog = makeHintTarget();
+    const inClosedDialog = makeHintTarget();
+    const revealedOnHover = makeHintTarget();
+    for (const [target, style] of [
+      [inHiddenDialog, "visibility: hidden"],
+      [inClosedDialog, "opacity: 0; pointer-events: none"],
+      [revealedOnHover, "opacity: 0"],
+    ] as const) {
+      const wrapper = document.createElement("div");
+      wrapper.style.cssText = style;
+      document.body.append(wrapper);
+      wrapper.append(target);
+    }
+    const styledCheckbox = document.createElement("input");
+    styledCheckbox.type = "checkbox";
+    styledCheckbox.style.opacity = "0";
+    styledCheckbox.getBoundingClientRect = scrolledOut.getBoundingClientRect;
+    document.body.append(styledCheckbox);
+    const clicked: string[] = [];
+    const targets = {
+      undrawn,
+      hidden,
+      inHiddenDialog,
+      inClosedDialog,
+      revealedOnHover,
+      styledCheckbox,
+      scrolledOut,
+      drawn: makeHintTarget(),
+    };
+    for (const [name, target] of Object.entries(targets)) {
+      target.classList.add("surfingkeys--hints--clicking");
+      target.addEventListener("click", () => clicked.push(name));
+    }
+
+    hints.click(".surfingkeys--hints--clicking", true);
+    await vi.runAllTimersAsync();
+
+    expect(clicked).toEqual(["scrolledOut", "revealedOnHover", "styledCheckbox", "drawn"]);
+    expect(document.querySelectorAll(".surfingkeys--hints--clicking")).toHaveLength(0);
+  });
+
+  it("holds Shift only for the capital label it was typed with", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const targets = [makeHintTarget(), makeHintTarget()];
+    const shiftKeys: boolean[] = [];
+    for (const target of targets) {
+      target.addEventListener("click", (event) => shiftKeys.push(event.shiftKey));
+    }
+
+    await hints.create(targets, hints.dispatchMouseClick, { multipleHits: true });
+    pressKey("A");
+    pressKey("s");
+    pressKey("<Esc>");
+    await vi.runAllTimersAsync();
+
+    expect(shiftKeys).toEqual([true, false]);
+  });
+
+  function shownHints(): Element | null {
+    return document.querySelector(".surfingkeys_hints_host");
+  }
+
+  function makeInputTarget(): HTMLInputElement {
+    const input = document.createElement("input");
+    document.body.append(input);
+    Object.defineProperty(input, "offsetWidth", { value: 50, configurable: true });
+    Object.defineProperty(input, "offsetHeight", { value: 20, configurable: true });
+    input.getBoundingClientRect = () => new DOMRect(10, 10, 50, 20);
+    return input;
+  }
+
+  it("takes the hints down once an input is picked among multiple hits", async () => {
+    const insert = makeInsert();
+    const hints = createHints(insert, makeNormal(), makeClipboard());
+    const input = makeInputTarget();
+
+    await hints.create([input, makeHintTarget()], hints.dispatchMouseClick, {
+      multipleHits: true,
+    });
+    pressKey("a");
+    await vi.runAllTimersAsync();
+
+    expect(insert.enter).toHaveBeenCalledExactlyOnceWith(input);
+    expect(shownHints()).toBeNull();
+  });
+
+  it("takes the only hint of multiple hits down after picking it", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const picked = vi.fn();
+
+    await hints.create([makeHintTarget()], picked, { multipleHits: true });
+
+    expect(picked).toHaveBeenCalledOnce();
+    expect(shownHints()).toBeNull();
+  });
+
+  it("keeps the hints up after a link is picked among multiple hits", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+
+    await hints.create([makeHintTarget(), makeHintTarget()], hints.dispatchMouseClick, {
+      multipleHits: true,
+    });
+    pressKey("a");
+    await vi.runAllTimersAsync();
+
+    expect(shownHints()).not.toBeNull();
+    pressKey("<Esc>");
+    expect(shownHints()).toBeNull();
+  });
+
+  function pressBackspace(): void {
+    window.dispatchEvent(Object.assign(new Event("keydown"), { keyCode: 8 }));
+  }
+
+  function scrollPage(): void {
+    dispatchSKEvent("hints", ["scrollStarted"]);
+    dispatchSKEvent("hints", ["scrollDone"]);
+  }
+
+  async function clickWithLabel(type: (hints: ReturnType<typeof createHints>) => void) {
+    const normal = makeNormal();
+    normal.isScrollKeyInHints.mockImplementation((key: string) => key === "G");
+    const hints = createHints(makeInsert(), normal, makeClipboard());
+    hints.setCharacters("as");
+    const clicks: { shiftKey: boolean; ctrlKey: boolean }[] = [];
+    const targets = Array.from({ length: 5 }, makeHintTarget);
+    for (const target of targets) {
+      target.addEventListener("click", ({ shiftKey, ctrlKey }) =>
+        clicks.push({ shiftKey, ctrlKey }),
+      );
+    }
+
+    await hints.create(targets, hints.dispatchMouseClick);
+    type(hints);
+    await vi.runAllTimersAsync();
+
+    return clicks;
+  }
+
+  it.each([
+    { typed: "a capital first character", keys: ["A", "s"] },
+    { typed: "a capital last character", keys: ["a", "S"] },
+  ])("holds Shift for a label with $typed", async ({ keys }) => {
+    const clicks = await clickWithLabel(() => keys.forEach(pressKey));
+
+    expect(clicks).toEqual([{ shiftKey: true, ctrlKey: false }]);
+  });
+
+  it("holds Shift for a capital that Backspace left in the label", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("A");
+      pressKey("a");
+      pressBackspace();
+      pressKey("s");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: true, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a capital that Backspace erased", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("A");
+      pressBackspace();
+      pressKey("s");
+      pressKey("a");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a capital that scrolling cleared", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("A");
+      scrollPage();
+      pressKey("s");
+      pressKey("a");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a capital scroll key", async () => {
+    const clicks = await clickWithLabel(() => {
+      pressKey("G");
+      scrollPage();
+      pressKey("s");
+      pressKey("a");
+    });
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("holds no Shift for a label that is fed rather than typed", async () => {
+    const clicks = await clickWithLabel((hints) => hints.feedkeys("AS"));
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: false }]);
+  });
+
+  it("opens a new tab for a capital label when hintShiftNonActive is set", async () => {
+    const { hintShiftNonActive } = conf;
+    onTestFinished(() => {
+      conf.hintShiftNonActive = hintShiftNonActive;
+    });
+    conf.hintShiftNonActive = true;
+
+    const clicks = await clickWithLabel(() => ["S", "a"].forEach(pressKey));
+
+    expect(clicks).toEqual([{ shiftKey: false, ctrlKey: true }]);
+  });
+});
+
+describe("createHints — events targeting an element in an open shadow root", () => {
+  beforeEach(() => {
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function makeShadowTarget(): HTMLElement {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const target = makeHintTarget();
+    host.attachShadow({ mode: "open" }).append(target);
+    return target;
+  }
+
+  function listenAsSnippet(handlers: Parameters<typeof initSKFunctionListener>[1]): void {
+    const add = vi.spyOn(document, "addEventListener");
+    initSKFunctionListener("user", handlers, true);
+    const registrations = add.mock.calls.slice();
+    add.mockRestore();
+    onTestFinished(() => {
+      for (const registration of registrations) {
+        document.removeEventListener(...registration);
+      }
+    });
+  }
+
+  it("reports the picked element to a snippet callback", async () => {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    const target = makeShadowTarget();
+    const onHintClicked = vi.fn();
+    listenAsSnippet({ onHintClicked });
+
+    await hints.create([target, makeHintTarget()], null);
+    hints.feedkeys("a");
+    await vi.waitFor(() => expect(getCurrentMode()).toBeUndefined());
+
+    expect(onHintClicked).toHaveBeenCalledWith(false, target);
+  });
+
+  it("focuses the editable element a snippet dispatches a mouse click on", () => {
+    createHints(makeInsert(), makeNormal(), makeClipboard());
+    const input = document.createElement("input");
+    makeShadowTarget().replaceWith(input);
+
+    dispatchSKEvent("hints", ["dispatchMouseClick"], input);
+
+    expect(input.matches(":focus")).toBe(true);
+  });
+});
+
+describe("createHints — click() on the elements a snippet marked", () => {
+  beforeEach(() => {
+    initModeHub(makeEngineEnv());
+    releaseBufferedKeyEvents();
+  });
+
+  afterEach(() => {
+    pressKey("<Esc>");
+    document.body.replaceChildren();
+  });
+
+  function clickMarkedTargets(cursor: string): void {
+    const hints = createHints(makeInsert(), makeNormal(), makeClipboard());
+    for (const target of [makeHintTarget(), makeHintTarget()]) {
+      target.style.cursor = cursor;
+      target.classList.add("surfingkeys--hints--clicking");
+    }
+    hints.click(".surfingkeys--hints--clicking");
+  }
+
+  it.each(["pointer", "default"])("shows hints for them when their cursor is %s", (cursor) => {
+    clickMarkedTargets(cursor);
+
+    expect(getCurrentMode()?.name).toBe("Hints");
+  });
+
+  it("leaves no mark for the next call to pick up", () => {
+    clickMarkedTargets("pointer");
+
+    expect(document.querySelectorAll(".surfingkeys--hints--clicking")).toHaveLength(0);
+  });
+});
+
 describe("createHints — scroll keys while hints are shown", () => {
   // The mode hub's stack and listeners are module-level, so they carry over between tests.
   beforeEach(() => {
@@ -307,16 +666,6 @@ describe("createHints — scroll keys while hints are shown", () => {
     const found = await hints.create([makeHintTarget(), makeHintTarget()], () => {});
     expect(found).toBe(2);
     expect(getCurrentMode()?.name).toBe("Hints");
-  }
-
-  function pressKey(key: string): { sk_stopPropagation?: boolean } {
-    const event = new Event("keydown") as Event & {
-      sk_keyName?: string;
-      sk_stopPropagation?: boolean;
-    };
-    event.sk_keyName = key;
-    window.dispatchEvent(event);
-    return event;
   }
 
   function hintHosts(): NodeListOf<Element> {
@@ -358,5 +707,19 @@ describe("createHints — scroll keys while hints are shown", () => {
     await showHints(hints);
 
     expect(pressKey("j").sk_stopPropagation).toBe(true);
+  });
+
+  it("hands a scroll key on to normal mode once scrolling leaves no target in view", async () => {
+    const hints = createHints(makeInsert(), makeScrollingNormal(), makeClipboard());
+    await showHints(hints);
+
+    document.dispatchEvent(new CustomEvent("surfingkeys:hints", { detail: ["scrollStarted"] }));
+    for (const target of document.querySelectorAll("a")) {
+      target.getBoundingClientRect = () => new DOMRect(10, -500, 50, 20);
+    }
+    document.dispatchEvent(new CustomEvent("surfingkeys:hints", { detail: ["scrollDone"] }));
+    expect(getCurrentMode()?.name).toBe("Hints");
+
+    expect(pressKey("j").sk_stopPropagation).toBe(false);
   });
 });

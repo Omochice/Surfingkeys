@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import createUserScript from "./index";
 
@@ -399,6 +399,20 @@ describe("Clipboard.read (via api returned by factory)", () => {
   });
 });
 
+const givenCollections: [string, () => unknown][] = [
+  ["a NodeList", () => document.querySelectorAll("a")],
+  ["an HTMLCollection", () => document.getElementsByTagName("a")],
+];
+
+function appendLinks(): HTMLAnchorElement[] {
+  const links = [document.createElement("a"), document.createElement("a")];
+  document.body.append(...links);
+  onTestFinished(() => {
+    links.forEach((link) => link.remove());
+  });
+  return links;
+}
+
 describe("Hints.click (via api returned by factory)", () => {
   it("does nothing when no valid HTMLElement is in the links argument", () => {
     const events = captureEvents("surfingkeys:api", () => {
@@ -439,12 +453,35 @@ describe("Hints.click (via api returned by factory)", () => {
     );
     expect(evt).not.toBeUndefined();
   });
+
+  it.each(givenCollections)("marks every element of %s", (_name, collect) => {
+    const links = appendLinks();
+    const events = captureEvents("surfingkeys:api", () => {
+      capturedApi.Hints.click(collect(), true);
+    });
+
+    expect(events.map((e) => e.detail)).toEqual([
+      ["hints:click", ".surfingkeys--hints--clicking", true],
+    ]);
+    for (const link of links) {
+      expect(link.classList.contains("surfingkeys--hints--clicking")).toBe(true);
+    }
+  });
 });
 
 describe("Hints.create (via api returned by factory)", () => {
   it("returns false when no valid HTMLElement is in the cssSelector argument", () => {
     const result = capturedApi.Hints.create([], vi.fn());
     expect(result).toBe(false);
+  });
+
+  it.each(givenCollections)("creates hints for %s", (_name, collect) => {
+    appendLinks();
+    const events = captureEvents("surfingkeys:api", () => {
+      capturedApi.Hints.create(collect(), vi.fn());
+    });
+
+    expect(events.map((e) => e.detail[1])).toEqual([".surfingkeys--hints--creating"]);
   });
 
   it("dispatches hints:create with the selector string when passed a string", () => {
