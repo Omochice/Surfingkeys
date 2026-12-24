@@ -118,8 +118,13 @@ function getFormData(
   }
 }
 
+// `form.action` would return the control named "action" when the form has one.
+function getFormProperty(form: HTMLFormElement, name: "action" | "method"): string {
+  return String(Reflect.get(HTMLFormElement.prototype, name, form));
+}
+
 function generateFormKey(form: HTMLFormElement): string {
-  return (form.method || "get") + "::" + new URL(form.action).pathname;
+  return getFormProperty(form, "method") + "::" + new URL(getFormProperty(form, "action")).pathname;
 }
 
 function openGoogleTranslate(env: EngineEnv, searchSelectedWith: SearchSelectedWith): void {
@@ -127,7 +132,8 @@ function openGoogleTranslate(env: EngineEnv, searchSelectedWith: SearchSelectedW
     searchSelectedWith("https://translate.google.com/?hl=en#auto/en/");
   } else {
     env.tabOpenLink(
-      "https://translate.google.com/translate?js=n&sl=auto&tl=zh-CN&u=" + window.location.href,
+      "https://translate.google.com/translate?js=n&sl=auto&tl=zh-CN&u=" +
+        encodeURIComponent(window.location.href),
     );
   }
 }
@@ -1020,7 +1026,7 @@ function defineCopyMultipleTableColumns(ctx: ModeContext): ModalMappingDef {
       group: "clipboard",
       annotation: "Copy multiple columns of a table",
       code: () => {
-        let rows: string[] | null = null;
+        const columns: string[][] = [];
         ctx.hints.create(
           getTableColumnHeads(),
           (element: HTMLTableCellElement) => {
@@ -1028,17 +1034,16 @@ function defineCopyMultipleTableColumns(ctx: ModeContext): ModalMappingDef {
             const tableRows = table
               ? Array.from(table.querySelectorAll<HTMLTableRowElement>("tr"))
               : [];
-            const column: string[] = tableRows.map((tr) => {
-              const cell = tr.children[element.cellIndex];
-              return cell instanceof HTMLElement ? cell.innerText : "";
-            });
-            if (!rows) {
-              rows = column;
-            } else {
-              column.forEach((c, i) => {
-                rows![i] += "\t" + c;
-              });
-            }
+            columns.push(
+              tableRows.map((tr) => {
+                const cell = tr.children[element.cellIndex];
+                return cell instanceof HTMLElement ? cell.innerText : "";
+              }),
+            );
+            const height = Math.max(...columns.map((column) => column.length));
+            const rows = Array.from({ length: height }, (_, i) =>
+              columns.map((column) => column[i] ?? "").join("\t"),
+            );
             ctx.clipboard.write(rows.join("\n"));
           },
           { multipleHits: true },
@@ -1548,11 +1553,16 @@ function defineCopyOmniQueryHistory(ctx: ModeContext, env: EngineEnv): ModalMapp
       annotation: "Copy all query history of OmniQuery.",
       code: () => {
         env
-          .request<{ settings: { OmniQueryHistory: string[] } }>("getSettings", {
+          .request<{ settings: { OmniQueryHistory?: string[] } }>("getSettings", {
             key: "OmniQueryHistory",
           })
           .then((response) => {
-            ctx.clipboard.write(response.settings.OmniQueryHistory.join("\n"));
+            const history = response.settings.OmniQueryHistory ?? [];
+            if (history.length === 0) {
+              showBanner("No query history of OmniQuery.");
+              return;
+            }
+            ctx.clipboard.write(history.join("\n"));
           }, reportError);
       },
     },
@@ -1604,20 +1614,9 @@ function defineFillForm(ctx: ModeContext): ModalMappingDef {
                     if (option) {
                       option.checked = true;
                     }
-                  } else if (Array.isArray(value)) {
-                    element
-                      .querySelectorAll<HTMLInputElement>(`input[name='${input.name}']`)
-                      .forEach((ip2) => {
-                        ip2.checked = false;
-                      });
-                    value.forEach((v) => {
-                      const option = element.querySelector<HTMLInputElement>(
-                        `input[name='${input.name}'][value='${v}']`,
-                      );
-                      if (option) {
-                        option.checked = true;
-                      }
-                    });
+                  } else if (input.type === "checkbox") {
+                    const saved: unknown[] = Array.isArray(value) ? value : [value];
+                    input.checked = saved.includes(input.value);
                   } else if (typeof value === "string") {
                     input.value = value;
                   }
@@ -1644,7 +1643,8 @@ function defineCopyFormDataForPost(ctx: ModeContext): ModalMappingDef {
         const formsData: Record<string, unknown>[] = [];
         document.querySelectorAll("form").forEach((form) => {
           const formEntry: Record<string, unknown> = {
-            [(form.method || "get") + "::" + form.action]: getFormData(form),
+            [getFormProperty(form, "method") + "::" + getFormProperty(form, "action")]:
+              getFormData(form),
           };
           formsData.push(formEntry);
         });
