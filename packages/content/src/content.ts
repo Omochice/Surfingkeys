@@ -21,6 +21,7 @@ import { createEngineEnv } from "./common/createEngineEnv";
 import { hasLayoutOffsets } from "./common/dom";
 import createFront from "./front";
 import { applySettings } from "./settingsApplication";
+import { keepTitlePrefix } from "./titlePrefix";
 
 // The injected browser adapter (createFront / plugin hook) is untyped JS.
 type BrowserAdapter = {
@@ -203,36 +204,25 @@ function start(injectedAdapter?: BrowserAdapter): void {
       request<{ index: number }>("tabURLAccessed", {
         title: document.title,
         url: window.location.href,
-      }).then((resp) => {
+      }).then(async (resp) => {
         if (resp.index > 0) {
-          const showTabIndexInTitle = () => {
-            skipObserver = true;
-            userConfPromise.then((conf) => {
-              document.title = myTabIndex + conf.tabIndicesSeparator + originalTitle;
-            });
-          };
-
           let myTabIndex = resp.index;
-          let skipObserver = false;
-          let originalTitle = document.title;
-
-          new MutationObserver(() => {
-            if (skipObserver) {
-              skipObserver = false;
-            } else {
-              originalTitle = document.title;
-              showTabIndexInTitle();
-            }
-          }).observe(document.querySelector("title")!, { childList: true });
-
-          showTabIndexInTitle();
-
+          let showTabIndexInTitle: (() => void) | undefined;
           runtime.on("tabIndexChange", (msg) => {
             if (msg.index !== myTabIndex) {
               myTabIndex = msg.index;
-              showTabIndexInTitle();
+              showTabIndexInTitle?.();
             }
           });
+
+          if (document.title === "" && document.readyState === "loading") {
+            // Writing right away would mix the index into the title the parser has yet to finish.
+            await new Promise((resolve) => {
+              document.addEventListener("DOMContentLoaded", resolve, { once: true });
+            });
+          }
+          const conf = await userConfPromise;
+          showTabIndexInTitle = keepTitlePrefix(() => myTabIndex + conf.tabIndicesSeparator);
         }
       }, reportError);
     });
