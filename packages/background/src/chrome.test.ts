@@ -105,6 +105,31 @@ describe("chromeSpecifics.loadRawSettings", () => {
     expect(result["error"]).toMatch(/Settings sync may not work/);
   });
 
+  it("keeps the localPath and snippets that only local storage holds when sync is newer", async () => {
+    g.chrome = {
+      storage: {
+        local: {
+          get: storageGetStub({
+            savedAt: 1,
+            localPath: "https://a.test/sk.js",
+            snippets: "local();",
+            blocklist: {},
+          }),
+          set: vi.fn().mockResolvedValue(undefined),
+        },
+        sync: { get: storageGetStub({ savedAt: 2, blocklist: { "https://b.test": 1 } }) },
+      },
+      runtime: {},
+    };
+
+    expect(await chromeSpecifics.loadRawSettings(null)).toEqual({
+      savedAt: 2,
+      blocklist: { "https://b.test": 1 },
+      localPath: "https://a.test/sk.js",
+      snippets: "local();",
+    });
+  });
+
   it("does not produce an unhandled rejection when the local write after a sync-wins merge fails", async () => {
     // Sync is newer than local, so the sync data is written back to local storage to keep local as
     // a cached copy; that write is the one rejecting here.
