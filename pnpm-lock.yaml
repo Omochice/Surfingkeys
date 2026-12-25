@@ -199,8 +199,8 @@ catalogs:
       specifier: 3.5.2
       version: 3.5.2
     fast-check:
-      specifier: 4.11.1
-      version: 4.11.1
+      specifier: 5.0.1
+      version: 5.0.1
     jsdom:
       specifier: 31.3.0
       version: 31.3.0
@@ -449,7 +449,7 @@ importers:
         version: link:../types
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       npm-run-all2:
         specifier: 'catalog:'
         version: 9.1.0
@@ -516,7 +516,7 @@ importers:
         version: 5.1.2(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0
@@ -562,7 +562,7 @@ importers:
         version: link:../types
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0
@@ -2219,9 +2219,9 @@ packages:
   exsolve@1.3.1:
     resolution: {integrity: sha512-txD0+e6e5uj8ZIKtTgH4wl1ZuNgENMTx/LYtdUDZHUj0juUDGBJHG4NGL3hwoNNj362VGP6gI5KjkVniSqkm5g==}
 
-  fast-check@4.11.1:
-    resolution: {integrity: sha512-Kj5b8mS4aSm19XLX0jMewF+uixh57G8Uw2kE5vhjXETUuJzAQ6r3j3c3intUplKjbw4q8nq9UkBHeSHw4gw5tA==}
-    engines: {node: '>=12.17.0'}
+  fast-check@5.0.1:
+    resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
+    engines: {node: '>=22.12.0'}
 
   fd-package-json@2.0.0:
     resolution: {integrity: sha512-jKmm9YtsNXN789RS/0mSzOC1NUq9mkVd65vbSSVsKdjGvYXBuE4oWe2QOEoFeRmJg+lPuZxpmrfFclNhoRMneQ==}
@@ -4223,7 +4223,7 @@ snapshots:
 
   exsolve@1.3.1: {}
 
-  fast-check@4.11.1:
+  fast-check@5.0.1:
     dependencies:
       pure-rand: 8.4.2
 
