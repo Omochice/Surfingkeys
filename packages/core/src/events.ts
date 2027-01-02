@@ -14,7 +14,7 @@ type SKEventType =
   | "defaultSettingsLoaded";
 
 function dispatchSKEvent(type: SKEventType, args?: unknown, target: EventTarget = document): void {
-  target.dispatchEvent(new CustomEvent(`surfingkeys:${type}`, { detail: args }));
+  target.dispatchEvent(new CustomEvent(`surfingkeys:${type}`, { detail: args, composed: true }));
 }
 
 export { dispatchSKEvent };

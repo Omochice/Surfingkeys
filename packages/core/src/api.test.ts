@@ -733,6 +733,25 @@ describe("createAPI Hints.setCharacters", () => {
     api.Hints.setCharacters("qwerty");
     expect(ctx.hints.setCharacters).toHaveBeenCalledWith("qwerty");
   });
+
+  it("reaches both hints and front when a snippet calls it", () => {
+    const ctx = makeCtx();
+    const add = vi.spyOn(document, "addEventListener");
+    createAPI(ctx as any, env);
+    const registration = add.mock.calls.find(([type]) => type === "surfingkeys:api");
+    add.mockRestore();
+    if (registration == null) {
+      throw new Error("createAPI registered no surfingkeys:api listener");
+    }
+
+    // Dispatching on document would reach only the first API created in this file, because a
+    // listener shifts the action off the detail array all of them share.
+    const listener = registration[1] as EventListener;
+    listener(new CustomEvent("surfingkeys:api", { detail: ["hints:setCharacters", "jkl"] }));
+
+    expect(ctx.hints.setCharacters).toHaveBeenCalledWith("jkl");
+    expect(ctx.front.setHintsCharacters).toHaveBeenCalledWith("jkl");
+  });
 });
 
 describe("createAPI mapkey override and precedence", () => {

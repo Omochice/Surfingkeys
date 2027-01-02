@@ -576,6 +576,13 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     });
   }
 
+  function setHintsCharacters(chars: string): void {
+    hints.setCharacters(chars);
+    if (front.setHintsCharacters) {
+      front.setHintsCharacters(chars);
+    }
+  }
+
   initSKFunctionListener("api", {
     addSearchAlias,
     imap,
@@ -596,7 +603,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
     },
     "hints:click": hints.click,
     "hints:create": hints.create,
-    "hints:setCharacters": hints.setCharacters,
+    "hints:setCharacters": setHintsCharacters,
     "hints:setNumeric": hints.setNumeric,
     "hints:style": hints.style,
     "front:registerInlineQuery": registerInlineQuery,
@@ -679,12 +686,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
       dispatchMouseClick: hints.dispatchMouseClick,
       style: hints.style,
       setNumeric: hints.setNumeric,
-      setCharacters: (chars: string) => {
-        hints.setCharacters(chars);
-        if (front.setHintsCharacters) {
-          front.setHintsCharacters(chars);
-        }
-      },
+      setCharacters: setHintsCharacters,
     },
     Visual: {
       style: visual.style,

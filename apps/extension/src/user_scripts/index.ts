@@ -219,8 +219,12 @@ function createCssSelectorForElements(cssSelector: string, elements: unknown): n
   let list: HTMLElement[] = [];
   if (elements instanceof HTMLElement) {
     list = [elements];
-  } else if (Array.isArray(elements)) {
-    list = elements.filter((m): m is HTMLElement => m instanceof HTMLElement);
+  } else if (
+    Array.isArray(elements) ||
+    elements instanceof NodeList ||
+    elements instanceof HTMLCollection
+  ) {
+    list = Array.from(elements).filter((m): m is HTMLElement => m instanceof HTMLElement);
   }
   list.forEach((m) => {
     m.classList.add(cssSelector);
