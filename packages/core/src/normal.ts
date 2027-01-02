@@ -91,6 +91,11 @@ function htmlScrollingElement(): HTMLElement | null {
   return el instanceof HTMLElement ? el : null;
 }
 
+function isDisabledElementActive(): boolean {
+  const pattern = conf.disabledOnActiveElementPattern;
+  return Boolean(pattern && document.activeElement?.matches(pattern));
+}
+
 function createDisabled(normal: NormalMode): DisabledMode {
   const mode = new ModeHandle("Disabled");
   mode.statusLine = "";
@@ -109,18 +114,11 @@ function createDisabled(normal: NormalMode): DisabledMode {
   mode.addEventListener("keydown", (event) => {
     event.sk_suppressed = true;
     const keyName = event.sk_keyName ?? "";
-    if (
-      self.activatedOnElement &&
-      !(
-        conf.disabledOnActiveElementPattern &&
-        document.activeElement?.matches(conf.disabledOnActiveElementPattern)
-      )
-    ) {
+    if (self.activatedOnElement && !isDisabledElementActive()) {
       normal.enable();
       self.activatedOnElement = false;
     } else if (isSpecialKeyOf("<Alt-s>", keyName)) {
       normal.toggleBlocklist();
-      self.exit();
       event.sk_stopPropagation = true;
     }
   });
@@ -133,7 +131,10 @@ function createLurk(normal: NormalMode, notify: EngineEnv["notify"]): LurkMode {
   const mappings = new Trie();
   const keymap = createKeymap(() => mappings);
 
+  let ephemeralTimer: ReturnType<typeof setTimeout> | undefined;
+
   function enterNormal() {
+    clearTimeout(ephemeralTimer);
     normal.enter();
     if (window === top) {
       notify("setSurfingkeysIcon", {
@@ -152,7 +153,7 @@ function createLurk(normal: NormalMode, notify: EngineEnv["notify"]): LurkMode {
     group: "lurkMode",
     code: () => {
       enterNormal();
-      setTimeout(() => {
+      ephemeralTimer = setTimeout(() => {
         normal.revertToLurk();
       }, 1000);
     },
@@ -278,6 +279,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
   };
 
   const startLurk = (): string => {
+    enable();
     let state = "lurking";
     if (!lurk) {
       mode.exit();
@@ -410,14 +412,12 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       insert.exit();
     }
 
-    if (
-      conf.disabledOnActiveElementPattern &&
-      document.activeElement?.matches(conf.disabledOnActiveElementPattern)
-    ) {
-      setTimeout(() => {
+    // Checking right away would test the element that is about to lose the focus.
+    setTimeout(() => {
+      if (isDisabledElementActive()) {
         self.disable(true);
-      }, 100);
-    }
+      }
+    }, 100);
   });
 
   const toggleBlocklist = (): void => {
@@ -425,7 +425,7 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
       request<{ state: string; blocklist: Record<string, unknown>; url?: string }>(
         "toggleBlocklist",
         {
-          blocklistPattern: conf.blocklistPattern || "",
+          blocklistPattern: conf.blocklistPattern || undefined,
         },
       ).then((resp) => {
         if (resp.state === "disabled") {
@@ -1219,6 +1219,9 @@ function createNormal(insert: InsertLike, env: EngineEnv): NormalMode {
   };
 
   const enable = (): void => {
+    if (disabled?.activatedOnElement && isDisabledElementActive()) {
+      return;
+    }
     if (disabled) {
       disabled.exit();
       disabled = null;

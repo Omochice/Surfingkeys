@@ -745,6 +745,55 @@ describe("createNormal mousedown handler", () => {
     div.remove();
     textarea.remove();
   });
+
+  describe("with a disabledOnActiveElementPattern", () => {
+    let widget: HTMLElement;
+    let other: HTMLElement;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      conf.disabledOnActiveElementPattern = ".widget";
+      widget = document.createElement("div");
+      widget.className = "widget";
+      widget.tabIndex = 0;
+      other = document.createElement("div");
+      other.tabIndex = 0;
+      document.body.append(widget, other);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      conf.disabledOnActiveElementPattern = undefined;
+      widget.remove();
+      other.remove();
+    });
+
+    // A browser moves focus only after mousedown has been dispatched.
+    function click(normal: ReturnType<typeof createNormal>, target: HTMLElement): void {
+      dispatchMousedown(normal, target);
+      target.focus();
+      vi.advanceTimersByTime(100);
+    }
+
+    it("disables on the click that focuses a matching element", () => {
+      const normal = createNormal(insertStub, env);
+      normal.enter();
+
+      click(normal, widget);
+
+      expect(getCurrentMode()?.name).toBe("Disabled");
+    });
+
+    it("stays enabled on the click that leaves a matching element", () => {
+      const normal = createNormal(insertStub, env);
+      normal.enter();
+      widget.focus();
+
+      click(normal, other);
+
+      expect(getCurrentMode()?.name).toBe("Normal");
+    });
+  });
 });
 
 describe("createNormal built-in mapping registration", () => {
@@ -812,6 +861,19 @@ describe("createNormal toggleBlocklist", () => {
     );
     expect(calls).toHaveLength(1);
     (globalThis as any).chrome.runtime.sendMessage = () => {};
+  });
+
+  it.each([undefined, ""])("leaves a blocklistPattern of %j out of the request", (pattern) => {
+    const sendMessage = makeSendMessage({ state: "enabled", url: "http://example.com/" });
+    (globalThis as any).chrome.runtime.sendMessage = sendMessage;
+    (conf as any).blocklistPattern = pattern;
+
+    createNormal(insertStub, env).toggleBlocklist();
+
+    (globalThis as any).chrome.runtime.sendMessage = () => {};
+    conf.blocklistPattern = undefined;
+    const message = sendMessage.mock.calls.find(([m]) => m.action === "toggleBlocklist")![0];
+    expect(message.blocklistPattern).toBeUndefined();
   });
 
   it("dispatches a banner with the url when state is enabled", async () => {
@@ -1088,6 +1150,48 @@ describe("createNormal revertToLurk", () => {
   });
 });
 
+describe("createNormal waking a lurking page", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function pressInLurk(normal: ReturnType<typeof createNormal>, keystroke: string): void {
+    const key = KeyboardUtils.encodeKeystroke(keystroke);
+    normal.getLurkMode()?.mappings.find(key)?.meta?.code?.();
+  }
+
+  it("stays awake after <Alt-i> although an earlier 'p' was about to end", () => {
+    const normal = createNormal(insertStub, env);
+    normal.startLurk();
+
+    pressInLurk(normal, "p");
+    normal.revertToLurk();
+    pressInLurk(normal, "<Alt-i>");
+    vi.advanceTimersByTime(1000);
+
+    expect(getCurrentMode()?.name).toBe("Normal");
+  });
+
+  it("stays awake for a full second after the last 'p'", () => {
+    const normal = createNormal(insertStub, env);
+    normal.startLurk();
+
+    pressInLurk(normal, "p");
+    vi.advanceTimersByTime(600);
+    normal.revertToLurk();
+    pressInLurk(normal, "p");
+    vi.advanceTimersByTime(600);
+    expect(getCurrentMode()?.name).toBe("Normal");
+
+    vi.advanceTimersByTime(400);
+    expect(getCurrentMode()?.name).toBe("Lurk");
+  });
+});
+
 describe("createNormal startLurk state return values", () => {
   it("returns 'lurking' on the first call", () => {
     const normal = createNormal(insertStub, env);
@@ -1095,6 +1199,17 @@ describe("createNormal startLurk state return values", () => {
     const state = normal.startLurk();
 
     expect(state).toBe("lurking");
+  });
+
+  it("returns a disabled page to Lurk mode", () => {
+    const normal = createNormal(insertStub, env);
+    normal.startLurk();
+    normal.disable();
+
+    const state = normal.startLurk();
+
+    expect(state).toBe("lurking");
+    expect(getCurrentMode()?.name).toBe("Lurk");
   });
 });
 
@@ -1887,6 +2002,42 @@ describe("createNormal disable — disabled mode keydown branches", () => {
     expect(event.sk_suppressed).toBe(true);
 
     normal.enable();
+  });
+
+  it("stays disabled after <Alt-s> until enabled", () => {
+    const normal = createNormal(insertStub, env);
+    normal.enter();
+    normal.disable();
+    const event = new Event("keydown");
+    event.sk_keyName = KeyboardUtils.encodeKeystroke("<Alt-s>");
+
+    getCurrentMode()!.eventListeners["keydown"]!(event);
+    expect(getCurrentMode()?.name).toBe("Disabled");
+
+    normal.enable();
+    expect(getCurrentMode()?.name).toBe("Normal");
+  });
+
+  it("ignores enable while the element that disabled it is active", () => {
+    const widget = document.createElement("div");
+    widget.className = "widget";
+    widget.tabIndex = 0;
+    document.body.append(widget);
+    widget.focus();
+    conf.disabledOnActiveElementPattern = ".widget";
+    const normal = createNormal(insertStub, env);
+    normal.enter();
+    normal.disable(true);
+
+    normal.enable();
+    const whileActive = getCurrentMode()?.name;
+    widget.blur();
+    normal.enable();
+
+    conf.disabledOnActiveElementPattern = undefined;
+    widget.remove();
+    expect(whileActive).toBe("Disabled");
+    expect(getCurrentMode()?.name).toBe("Normal");
   });
 });
 
