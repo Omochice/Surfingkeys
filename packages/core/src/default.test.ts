@@ -1422,6 +1422,19 @@ describe("gu navigates up URL path", () => {
   });
 });
 
+describe("keys that take the typed count", () => {
+  it("are those whose single run covers it", () => {
+    const { nmap } = createDefaultMappings(ctx, makeEnv(), api.searchSelectedWith);
+
+    expect(
+      Object.entries(nmap)
+        .filter(([, def]) => def.options?.takesCount)
+        .map(([keys]) => keys)
+        .toSorted(),
+    ).toEqual(["<<", ">>", "T", "gu", "zi", "zo", "zr"]);
+  });
+});
+
 describe("gu with multiple repeats", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -1773,7 +1786,7 @@ describe("createDefaultMappings returns data keyed by mode then key", () => {
     const defaults = createDefaultMappings(ctx, makeEnv(), api.searchSelectedWith);
 
     expect(defaults.nmap["f"].options).toEqual({ repeatIgnore: true });
-    expect(defaults.nmap["T"].options).toBeUndefined();
+    expect(defaults.nmap["x"].options).toBeUndefined();
   });
 
   it("lets a caller reuse one key's default action for another key (bind f to p's action)", () => {

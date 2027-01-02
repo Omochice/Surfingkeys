@@ -25,6 +25,7 @@ type KeyTarget = {
   // eslint-disable-next-line typescript/no-explicit-any
   code: (...args: any[]) => void;
   repeatIgnore?: boolean;
+  takesCount?: boolean;
   group?: FeatureGroup;
   annotation?: string | string[];
 };
@@ -35,6 +36,8 @@ export type MapOptions = {
   domain?: RegExp;
   /** Whether this action can be repeated by the dot command. */
   repeatIgnore?: boolean;
+  /** Whether a single run covers the typed count, so that the action is not run that many times. */
+  takesCount?: boolean;
   codeHasParameter?: boolean;
   /** The help section this mapping is listed under; defaults by mode, and Misc for normal mode. */
   group?: FeatureGroup;
@@ -118,14 +121,18 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
       annotation: string | string[] | null;
       group: FeatureGroup | undefined;
       repeatIgnore?: boolean | undefined;
+      takesCount?: boolean | undefined;
     },
   ): KeyTarget {
-    const { annotation, group, repeatIgnore } = options;
+    const { annotation, group, repeatIgnore, takesCount } = options;
     const keybound: KeyTarget = {
       code: code,
     };
     if (repeatIgnore) {
       keybound.repeatIgnore = repeatIgnore;
+    }
+    if (takesCount) {
+      keybound.takesCount = takesCount;
     }
     if (group != null) {
       keybound.group = group;
@@ -198,6 +205,7 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
         annotation,
         group,
         repeatIgnore: options.repeatIgnore,
+        takesCount: options.takesCount,
       });
       mode.mappings.add(keys, keybound);
     }

@@ -124,6 +124,16 @@ describe("createAPI mapkey", () => {
     expect(node).toBeUndefined();
   });
 
+  it("stores takesCount on the node when the option is set", () => {
+    const ctx = makeCtx();
+    const api = createAPI(ctx as any, env);
+
+    api.mapkey("r", vi.fn(), { annotation: "to the Nth", takesCount: true });
+
+    const node = ctx.normal.mappings.find(KeyboardUtils.encodeKeystroke("r"));
+    expect(node?.meta?.takesCount).toBe(true);
+  });
+
   it("stores repeatIgnore on the node when the option is set", () => {
     const ctx = makeCtx();
     const api = createAPI(ctx as any, env);
