@@ -29,6 +29,7 @@ async function loadRawSettings(
   }
   if (localSavedAt < syncSavedAt) {
     delete syncSet["localPath"];
+    extendObject(rawSet, localSet);
     extendObject(rawSet, syncSet);
     // The local write is fire-and-forget (sync is the source of truth in this
     // branch), but a rejection (e.g. local quota) must be caught: an unhandled
