@@ -44,6 +44,28 @@ describe("nextNonWord", () => {
     expect(nextNonWord("", 1, 0)).toBe(0);
     expect(nextNonWord("", -1, 0)).toBe(0);
   });
+
+  it("steps over a surrogate pair as one character", () => {
+    expect(nextNonWord("😀 hi", 1, 0)).toBe(2);
+    expect(nextNonWord("hi 😀", -1, 5)).toBe(3);
+    expect(nextNonWord("a😀b", -1, 4)).toBe(1);
+    expect(nextNonWord("😀abc def", 1, 0)).toBe(5);
+  });
+
+  it.each([
+    { name: "a flag", emoji: "\u{1F1EF}\u{1F1F5}" },
+    { name: "a skin tone", emoji: "\u{1F44D}\u{1F3FD}" },
+    { name: "a ZWJ family", emoji: "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}" },
+  ])("steps over $name as one character", ({ emoji }) => {
+    expect(nextNonWord(`${emoji} hi`, 1, 0)).toBe(emoji.length);
+    expect(nextNonWord(`hi ${emoji}`, -1, 3 + emoji.length)).toBe(3);
+    expect(nextNonWord(`${emoji}${emoji}`, -1, 2 * emoji.length)).toBe(emoji.length);
+  });
+
+  it("does not end a word at a decomposed letter", () => {
+    expect(nextNonWord("cafe\u0301s x", 1, 0)).toBe(6);
+    expect(nextNonWord("x cafe\u0301s", -1, 8)).toBe(1);
+  });
 });
 
 describe("deleteNextWord", () => {
@@ -57,8 +79,19 @@ describe("deleteNextWord", () => {
     expect(deleteNextWord("foo bar", -1, 7)).toEqual(["foo", 3]);
   });
 
-  it("deletes the character under the clamped position when motion stays put", () => {
-    expect(deleteNextWord("a", -1, 0)).toEqual(["", 0]);
+  it("deletes nothing backward from the start of the string", () => {
+    expect(deleteNextWord("a", -1, 0)).toEqual(["a", 0]);
+  });
+
+  it("deletes a surrogate pair whole", () => {
+    expect(deleteNextWord("hi 😀", -1, 5)).toEqual(["hi ", 3]);
+    expect(deleteNextWord("😀 hi", 1, 0)).toEqual([" hi", 0]);
+  });
+
+  it("deletes a ZWJ family whole", () => {
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    expect(deleteNextWord(`hi ${family}`, -1, 3 + family.length)).toEqual(["hi ", 3]);
+    expect(deleteNextWord(`${family} hi`, 1, 0)).toEqual([" hi", 0]);
   });
 });
 
@@ -244,11 +277,11 @@ describe("createInsert mapping codes", () => {
       expect(input.selectionStart).toBe(3);
     });
 
-    it("at position 0 deletes the first character (pos == cur fallthrough)", () => {
-      const input = makeInput("a", 0);
+    it("deletes nothing when no text precedes the cursor", () => {
+      const input = makeInput("foo bar", 0);
       const code = getCode(insert, "<Alt-w>");
       code!();
-      expect(input.value).toBe("");
+      expect(input.value).toBe("foo bar");
     });
   });
 
@@ -269,6 +302,35 @@ describe("createInsert mapping codes", () => {
       expect(input.value).toBe(" bar");
       expect(input.selectionStart).toBe(0);
     });
+  });
+
+  it.each(["<Ctrl-u>", "<Alt-w>", "<Alt-d>"])("%s reports the edit to the page", (keystroke) => {
+    const input = makeInput("foo bar", 4);
+    const seen: string[] = [];
+    input.addEventListener("input", () => seen.push(input.value));
+    getCode(insert, keystroke)!();
+    expect(input.value).not.toBe("foo bar");
+    expect(seen).toEqual([input.value]);
+  });
+
+  describe("on an input that exposes no caret", () => {
+    const keyToBOL = KeyboardUtils.platform === "Windows" ? "<Ctrl-f>" : "<Ctrl-a>";
+
+    it.each([keyToBOL, "<Ctrl-u>", "<Alt-b>", "<Alt-f>", "<Alt-w>", "<Alt-d>"])(
+      "%s leaves the text alone and does not throw",
+      (keystroke) => {
+        const input = document.createElement("input");
+        input.type = "email";
+        input.value = "user@example.com";
+        document.body.append(input);
+        input.focus();
+        const onInput = vi.fn();
+        input.addEventListener("input", onInput);
+        expect(() => getCode(insert, keystroke)!()).not.toThrow();
+        expect(input.value).toBe("user@example.com");
+        expect(onInput).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("exit (<Esc>)", () => {
@@ -426,6 +488,179 @@ describe("createInsert mapping codes — contenteditable (no setSelectionRange) 
     getCode(insert, "<Ctrl-u>")!();
     expect(text.data).toBe("world");
   });
+
+  it("delete-to-beginning (<Ctrl-u>) reports the edit to the page", () => {
+    const div = makeEditableDiv();
+    const text = document.createTextNode("hello world");
+    div.appendChild(text);
+    document.getSelection()?.setPosition(text, 6);
+    const seen: (string | null)[] = [];
+    div.addEventListener("input", () => seen.push(div.textContent));
+    getCode(insert, "<Ctrl-u>")!();
+    expect(seen).toEqual(["world"]);
+  });
+
+  describe("deleting a word", () => {
+    // jsdom has no Selection.modify, so the word motion lands on a position chosen by the test.
+    function stubWordMotion(node: Text, offset: number): void {
+      const selection = document.getSelection()!;
+      Object.assign(selection, {
+        modify: (alter: string) => {
+          if (alter === "extend") {
+            selection.extend(node, offset);
+          } else {
+            selection.setPosition(node, offset);
+          }
+        },
+      });
+    }
+
+    function makeParagraphs(): { host: HTMLElement; first: Text; second: Text } {
+      const host = makeEditableDiv();
+      const [first, second] = ["hello world", "foo bar baz qux quux"].map((content) => {
+        const text = document.createTextNode(content);
+        const paragraph = document.createElement("p");
+        paragraph.append(text);
+        host.append(paragraph);
+        return text;
+      });
+      return { host, first: first!, second: second! };
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(document.getSelection()!, "modify");
+    });
+
+    it("<Alt-w> removes the text between the caret and the previous word start", () => {
+      const { host, first } = makeParagraphs();
+      document.getSelection()!.setPosition(first, 11);
+      stubWordMotion(first, 6);
+      getCode(insert, "<Alt-w>")!();
+      expect(host.textContent).toBe("hello foo bar baz qux quux");
+    });
+
+    it("<Alt-d> removes the text between the caret and the next word end", () => {
+      const { host, second } = makeParagraphs();
+      document.getSelection()!.setPosition(second, 0);
+      stubWordMotion(second, 3);
+      getCode(insert, "<Alt-d>")!();
+      expect(host.textContent).toBe("hello world bar baz qux quux");
+    });
+
+    it.each(["<Alt-w>", "<Alt-d>"])("%s reports the edit to the page", (keystroke) => {
+      const { host, first } = makeParagraphs();
+      document.getSelection()!.setPosition(first, 11);
+      stubWordMotion(first, 6);
+      const seen: (string | null)[] = [];
+      host.addEventListener("input", () => seen.push(host.textContent));
+      getCode(insert, keystroke)!();
+      expect(seen).toEqual(["hello foo bar baz qux quux"]);
+    });
+
+    it("<Alt-w> duplicates no text when the motion ends in the previous paragraph", () => {
+      const { host, first, second } = makeParagraphs();
+      document.getSelection()!.setPosition(second, 0);
+      stubWordMotion(first, 11);
+      getCode(insert, "<Alt-w>")!();
+      expect(host.textContent).toBe("hello worldfoo bar baz qux quux");
+    });
+
+    it("<Alt-d> duplicates no text when the motion ends in the next paragraph", () => {
+      const { host, first, second } = makeParagraphs();
+      document.getSelection()!.setPosition(first, 11);
+      stubWordMotion(second, 0);
+      getCode(insert, "<Alt-d>")!();
+      expect(host.textContent).toBe("hello worldfoo bar baz qux quux");
+    });
+
+    it("measures the word from the focus of a selected range", () => {
+      const { host, first } = makeParagraphs();
+      document.getSelection()!.setBaseAndExtent(first, 0, first, 11);
+      stubWordMotion(first, 6);
+      getCode(insert, "<Alt-w>")!();
+      expect(host.textContent).toBe("hello foo bar baz qux quux");
+    });
+
+    describe("in a shadow root", () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      function makeShadowEditor(): { page: Text; editor: HTMLElement; text: Text } {
+        const page = document.createTextNode("page words");
+        const host = document.createElement("div");
+        document.body.append(page, host);
+        const editor = makeEditableDiv();
+        const text = document.createTextNode("foo bar baz");
+        editor.append(text);
+        host.attachShadow({ mode: "open" }).append(editor);
+        editor.focus();
+        return { page, editor, text };
+      }
+
+      // jsdom selects nothing in a shadow root, and Chromium reports the focus of such a selection
+      // as a position next to the host and deletes nothing from the document.
+      function stubSelection(node: Node, anchorOffset: number, focusOffset: number) {
+        let anchor = { node, offset: anchorOffset };
+        let focus = { node, offset: focusOffset };
+        const isBackward = (): boolean => focus.offset < anchor.offset;
+        const selection = {
+          focusNode: document.body,
+          focusOffset: 1,
+          get direction() {
+            return isBackward() ? "backward" : "forward";
+          },
+          setPosition(node: Node, offset: number) {
+            anchor = focus = { node, offset };
+          },
+          modify(_alter: string, direction: string) {
+            focus = { node: focus.node, offset: direction === "backward" ? 4 : 7 };
+          },
+          getComposedRanges() {
+            const [start, end] = isBackward() ? [focus, anchor] : [anchor, focus];
+            return [
+              {
+                startContainer: start.node,
+                startOffset: start.offset,
+                endContainer: end.node,
+                endOffset: end.offset,
+              },
+            ];
+          },
+          deleteFromDocument() {},
+        };
+        vi.spyOn(document, "getSelection").mockReturnValue(selection as unknown as Selection);
+        return { getFocus: () => focus };
+      }
+
+      it.each([
+        { keystroke: "<Alt-w>", anchor: 7, focus: 7 },
+        { keystroke: "<Alt-w>", anchor: 0, focus: 7 },
+        { keystroke: "<Alt-d>", anchor: 4, focus: 4 },
+        { keystroke: "<Alt-d>", anchor: 11, focus: 4 },
+      ])(
+        "$keystroke edits only the editor for a selection from $anchor to $focus",
+        ({ keystroke, anchor, focus }) => {
+          const { page, editor, text } = makeShadowEditor();
+          const { getFocus } = stubSelection(text, anchor, focus);
+          const seen: (string | null)[] = [];
+          editor.addEventListener("input", () => seen.push(editor.textContent));
+          getCode(insert, keystroke)!();
+          expect(page.data).toBe("page words");
+          expect(seen).toEqual(["foo  baz"]);
+          expect(getFocus()).toEqual({ node: text, offset: 4 });
+        },
+      );
+
+      it("deletes nothing when the selection is outside the editor", () => {
+        const { page, editor } = makeShadowEditor();
+        stubSelection(page, 10, 10);
+        getCode(insert, "<Alt-w>")!();
+        expect(page.data).toBe("page words");
+        expect(editor.textContent).toBe("foo bar baz");
+      });
+    });
+  });
 });
 
 describe("createInsert moveCursorEOL — setSelectionRange failure handling", () => {
@@ -486,6 +721,18 @@ describe("createInsert keydown event listener", () => {
     expect(event.sk_suppressed).toBe(true);
   });
 
+  it("runs a mapping whose Option key macOS reports as a symbol", () => {
+    const input = makeInput("foo bar", 7);
+    input.addEventListener("keydown", (event) => {
+      event.sk_keyName = KeyboardUtils.getKeyChar(event);
+      getKeydownHandler(insert)(event);
+    });
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "∫", code: "KeyB", keyCode: 66, altKey: true }),
+    );
+    expect(input.selectionStart).toBe(3);
+  });
+
   it("exits insert mode when the focused element is not editable", () => {
     const div = document.createElement("div");
     document.body.appendChild(div);
@@ -495,6 +742,15 @@ describe("createInsert keydown event listener", () => {
     const event: any = { key: "a", target: div, sk_keyName: "a" };
     handler(event);
     expect(exitSpy).toHaveBeenCalledOnce();
+  });
+
+  it.each(["j", "о"])("leaves %s to the next mode when the page has taken focus away", (key) => {
+    const exitSpy = vi.spyOn(insert, "exit");
+    const event = new KeyboardEvent("keydown", { key });
+    document.body.addEventListener("keydown", getKeydownHandler(insert), { once: true });
+    document.body.dispatchEvent(event);
+    expect(exitSpy).toHaveBeenCalledOnce();
+    expect(event.sk_suppressed).toBeFalsy();
   });
 
   it("sets sk_suppressed=true at end of handler for a mapped editable key", () => {
@@ -508,6 +764,62 @@ describe("createInsert keydown event listener", () => {
     };
     handler(event);
     expect(event.sk_suppressed).toBe(true);
+  });
+
+  describe("typing the swallowed prefix of an abandoned sequence", () => {
+    function abandonSequence(target: HTMLElement): void {
+      insert.mappings.add(",,", { code: () => {} });
+      for (const sk_keyName of [",", "m"]) {
+        getKeydownHandler(insert)({ target, sk_keyName, isTrusted: false });
+      }
+    }
+
+    it("reports the edit of an input to the page", () => {
+      const input = makeInput("foo", 3);
+      const seen: string[] = [];
+      input.addEventListener("input", () => seen.push(input.value));
+      abandonSequence(input);
+      expect(seen).toEqual(["foo,"]);
+    });
+
+    it("reports the edit of a contenteditable to the page", () => {
+      const div = makeEditableDiv();
+      const text = document.createTextNode("foo");
+      div.append(text);
+      document.getSelection()!.setPosition(text, 3);
+      const seen: (string | null)[] = [];
+      div.addEventListener("input", () => seen.push(div.textContent));
+      abandonSequence(div);
+      expect(seen).toEqual(["foo,"]);
+    });
+
+    describe("into an input that exposes no caret", () => {
+      afterEach(() => {
+        Reflect.deleteProperty(document, "execCommand");
+      });
+
+      it("inserts it through the browser and leaves the page alone", () => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = "page";
+        const input = document.createElement("input");
+        input.type = "email";
+        document.body.append(paragraph, input);
+        input.focus();
+        document.getSelection()!.setPosition(paragraph.firstChild, 4);
+        // jsdom has no execCommand.
+        const execCommand = vi.fn((_command: string, _showUI: boolean, text: string) => {
+          input.value += text;
+          return input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        });
+        Object.assign(document, { execCommand });
+        const seen: string[] = [];
+        input.addEventListener("input", () => seen.push(input.value));
+        abandonSequence(input);
+        expect(execCommand.mock.calls).toEqual([["insertText", false, ","]]);
+        expect(seen).toEqual([","]);
+        expect(document.body.textContent).toBe("page");
+      });
+    });
   });
 
   it("does not set sk_suppressed from IME branch when key is ASCII", () => {
@@ -635,12 +947,12 @@ describe("nextNonWord — boundary conditions", () => {
   });
 });
 
-describe("deleteNextWord — pos === cur fallthrough (single-char deletion)", () => {
-  it("deletes forward when pos equals cur (character under cursor is non-word)", () => {
+describe("deleteNextWord — non-word character at the cursor", () => {
+  it("deletes it forward", () => {
     expect(deleteNextWord(".", 1, 0)).toEqual(["", 0]);
   });
 
-  it("deletes backward when pos equals cur at start of string", () => {
-    expect(deleteNextWord(".", -1, 0)).toEqual(["", 0]);
+  it("keeps it backward at the start of the string", () => {
+    expect(deleteNextWord(".", -1, 0)).toEqual([".", 0]);
   });
 });

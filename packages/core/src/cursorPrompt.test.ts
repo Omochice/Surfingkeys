@@ -194,6 +194,26 @@ describe("CursorPrompt onEnter (native input)", () => {
     expect(input.value).toBe("say @foobar");
   });
 
+  it("reports the inserted candidate to the page", () => {
+    input.value = "say @fo";
+    input.setSelectionRange(7, 7);
+    const seen: string[] = [];
+    input.addEventListener("input", () => seen.push(input.value));
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.isNativeInput = true;
+    cp.parentElement = input;
+    cp.matchStart = 5;
+
+    const item = document.createElement("div");
+    item.className = "selected";
+    item.textContent = "foobar";
+    cp.element.appendChild(item);
+
+    cp.onEnter();
+
+    expect(seen).toEqual(["say @foobar"]);
+  });
+
   it("resets matchStart to -1 after enter", () => {
     input.value = "@x";
     input.setSelectionRange(2, 2);
@@ -210,6 +230,34 @@ describe("CursorPrompt onEnter (native input)", () => {
 
     cp.onEnter();
     expect(cp.matchStart).toBe(-1);
+  });
+});
+
+describe("CursorPrompt onEnter (contenteditable)", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("reports the inserted candidate to the page", () => {
+    const host = document.createElement("div");
+    const text = document.createTextNode("say @fo");
+    host.append(text);
+    document.body.append(host);
+    document.getSelection()!.setPosition(text, 7);
+    const seen: (string | null)[] = [];
+    host.addEventListener("input", () => seen.push(host.textContent));
+    const cp = new CursorPrompt({ renderer, picker, matches, fetcher: async () => [] });
+    cp.parentElement = host;
+    cp.matchStart = 5;
+
+    const item = document.createElement("div");
+    item.className = "selected";
+    item.textContent = "foobar";
+    cp.element.appendChild(item);
+
+    cp.onEnter();
+
+    expect(seen).toEqual(["say @foobar"]);
   });
 });
 

@@ -225,7 +225,7 @@ function getKeyChar(event: KeyEventLike): string {
     character = namedKey;
   } else {
     character = event.key || "";
-    if (["Shift", "Meta", "Alt", "Ctrl"].includes(character)) {
+    if (["Shift", "Meta", "Alt", "Ctrl", "AltGraph"].includes(character)) {
       character = "";
     }
     if (!character) {
