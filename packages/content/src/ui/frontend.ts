@@ -366,6 +366,7 @@ const Front = (() => {
       display.onHide && display.onHide();
     }
     display = td;
+    pressedHintKeys = "";
     display.style.display = "";
     render && render();
     self.startInputGuard();
@@ -656,6 +657,7 @@ const Front = (() => {
           hintLabel.set(okHint, hintLabels[0] ?? "");
           hintLink.set(cancelHint, "Cancel");
           hintLabel.set(cancelHint, hintLabels[1] ?? "");
+          refreshHints([okHint, cancelHint], "");
         }
       },
       (matched) => {
@@ -690,7 +692,9 @@ const Front = (() => {
     banner,
   );
 
+  let bannerTimer: ReturnType<typeof setTimeout> | undefined;
   function showBanner(content: string, lingerTime?: number) {
+    clearTimeout(bannerTimer);
     setBannerText(content);
     banner.style.cssText = "";
     banner.style.display = "";
@@ -698,7 +702,7 @@ const Front = (() => {
     self.flush();
 
     const timems = lingerTime || 1600;
-    setTimeout(() => {
+    bannerTimer = setTimeout(() => {
       setBannerText("");
       banner.style.cssText = "";
       banner.style.display = "none";
@@ -1063,6 +1067,8 @@ const Find = (() => {
       return;
     }
     inputEl.oninput = () => {
+      userInput = inputEl.value;
+      historyInc = findHistory.length;
       if (inputEl.value.length && inputEl.value !== ".") {
         Front.visualCommand({
           action: "visualUpdate",
@@ -1073,11 +1079,11 @@ const Find = (() => {
         inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
       }
     };
+    userInput = "";
     let findHistory: string[] = [];
     request<{ settings: { findHistory: string[] } }>("getSettings", {
       key: "findHistory",
     }).then((response) => {
-      userInput = "";
       findHistory = response.settings.findHistory;
       historyInc = findHistory.length;
     }, reportError);
@@ -1101,27 +1107,23 @@ const Find = (() => {
           });
         }
       } else if (
-        event.keyCode === KeyboardUtils.keyCodes["upArrow"] ||
-        event.keyCode === KeyboardUtils.keyCodes["downArrow"]
+        findHistory.length &&
+        (event.keyCode === KeyboardUtils.keyCodes["upArrow"] ||
+          event.keyCode === KeyboardUtils.keyCodes["downArrow"])
       ) {
-        if (findHistory.length) {
-          const [rotated, nextInc] = rotateInput(findHistory, historyInc, {
-            backward: event.keyCode === KeyboardUtils.keyCodes["downArrow"],
-            prefix: userInput,
-          });
-          // rotateInput only yields undefined for an out-of-range index, which the length guard
-          // above rules out; the fallback just avoids rendering "undefined".
-          inputEl.value = rotated ?? inputEl.value;
-          historyInc = nextInc;
-          Front.visualCommand({
-            action: "visualUpdate",
-            query: inputEl.value,
-          });
-          event.preventDefault();
-        }
-      } else {
-        userInput = inputEl.value;
-        historyInc = findHistory.length;
+        const [rotated, nextInc] = rotateInput(findHistory, historyInc, {
+          backward: event.keyCode === KeyboardUtils.keyCodes["downArrow"],
+          prefix: userInput,
+        });
+        // rotateInput only yields undefined for an out-of-range index, which the length guard
+        // above rules out; the fallback just avoids rendering "undefined".
+        inputEl.value = rotated ?? inputEl.value;
+        historyInc = nextInc;
+        Front.visualCommand({
+          action: "visualUpdate",
+          query: inputEl.value,
+        });
+        event.preventDefault();
       }
     };
     inputEl.focus();

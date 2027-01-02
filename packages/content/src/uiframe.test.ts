@@ -204,6 +204,131 @@ describe("createUiHost window message handler — setFrontFrame values", () => {
   });
 });
 
+describe("createUiHost window message handler — page scrolling", () => {
+  afterEach(() => {
+    document.body.removeAttribute("style");
+  });
+
+  const bootFrontFrame = (): ((pointerEvents: string) => void) => {
+    const onMessage = bootMessageHandler();
+    return (pointerEvents) => {
+      onMessage(
+        fakeEvent(
+          {
+            surfingkeysUiHostData: { action: "setFrontFrame", frameHeight: "100%", pointerEvents },
+          },
+          { postMessage: vi.fn() },
+        ),
+      );
+    };
+  };
+
+  it("leaves the page's inline styles alone when a non-interactive overlay shows", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+    document.body.style.animationFillMode = "forwards";
+
+    setFrontFrame("none");
+
+    expect(document.body.style.overflowY).toBe("hidden");
+    expect(document.body.style.animationFillMode).toBe("forwards");
+  });
+
+  it("gives back the overflow it replaced after repeated interactive messages", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+
+    setFrontFrame("all");
+    setFrontFrame("all");
+    expect(document.body.style.overflowY).toBe("visible");
+    setFrontFrame("none");
+
+    expect(document.body.style.overflowY).toBe("hidden");
+  });
+
+  it("does not bring back an overflow the page has dropped since", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+    setFrontFrame("all");
+    setFrontFrame("none");
+    document.body.style.overflowY = "";
+
+    setFrontFrame("none");
+    expect(document.body.style.overflowY).toBe("");
+
+    document.body.style.overflowY = "scroll";
+    setFrontFrame("all");
+    setFrontFrame("none");
+    expect(document.body.style.overflowY).toBe("scroll");
+  });
+
+  it.each(["", "hidden"])(
+    "keeps the overflow %o the page sets while an interactive overlay is open",
+    (overflow) => {
+      const setFrontFrame = bootFrontFrame();
+      document.body.style.overflowY = "scroll";
+      setFrontFrame("all");
+      document.body.style.overflowY = overflow;
+
+      setFrontFrame("none");
+
+      expect(document.body.style.overflowY).toBe(overflow);
+    },
+  );
+
+  it("keeps the page scrollable when it releases its lock under an open overlay", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflow = "hidden";
+    setFrontFrame("all");
+    document.body.style.overflow = "visible";
+
+    setFrontFrame("none");
+
+    expect(document.body.style.overflow).toBe("visible");
+  });
+
+  it("keeps the page scrollable when it releases its lock between two interactive messages", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflow = "hidden";
+    setFrontFrame("all");
+    document.body.style.overflow = "visible";
+
+    setFrontFrame("all");
+    setFrontFrame("none");
+
+    expect(document.body.style.overflow).toBe("visible");
+  });
+
+  it("gives back the page's inline styles when the frame is destroyed under an open overlay", () => {
+    const onMessage = bootMessageHandler();
+    const send = (message: Record<string, unknown>): void => {
+      onMessage(fakeEvent({ surfingkeysUiHostData: message }, { postMessage: vi.fn() }));
+    };
+    document.body.style.overflowY = "scroll";
+    send({ action: "setFrontFrame", frameHeight: "100%", pointerEvents: "all" });
+
+    send({ action: "destroyFrontendAck", data: false });
+    expect(document.body.style.overflowY).toBe("visible");
+    send({ action: "destroyFrontendAck", data: true });
+
+    expect(document.body.style.overflowY).toBe("scroll");
+    expect(document.body.style.animationFillMode).toBe("");
+  });
+
+  it("gives back the overflow the page set between two interactive messages", () => {
+    const setFrontFrame = bootFrontFrame();
+    document.body.style.overflowY = "hidden";
+    setFrontFrame("all");
+    document.body.style.overflowY = "";
+
+    setFrontFrame("all");
+    expect(document.body.style.overflowY).toBe("visible");
+    setFrontFrame("none");
+
+    expect(document.body.style.overflowY).toBe("");
+  });
+});
+
 const ACTIVATION_ACTIONS = ["showStatus", "openOmnibar", "openFinder", "chooseTab"];
 
 const actionArb = fc.oneof(

@@ -140,7 +140,20 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
   );
 
   let lastStateOfPointerEvents = "none";
-  let origOverflowY: string | undefined;
+  let replacedOverflow: { x: string; y: string } | null = null;
+  // Comparing overflowY alone would take a page's own `overflow = "visible"` for the overlay's.
+  const isOverflowReplaced = () =>
+    document.body.style.overflowX === replacedOverflow?.x &&
+    document.body.style.overflowY === "visible";
+  const restoreBodyStyles = () => {
+    if (document.body && replacedOverflow != null) {
+      document.body.style.animationFillMode = "";
+      if (isOverflowReplaced()) {
+        document.body.style.overflowY = replacedOverflow.y;
+      }
+      replacedOverflow = null;
+    }
+  };
   // Dispatch registry: handlers are stored with their own response types then invoked with a parsed
   // message; an `unknown` parameter would reject those typed handlers (contravariance).
   // eslint-disable-next-line typescript/no-explicit-any
@@ -177,18 +190,16 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
           );
         }
       }
-      if (document.body) {
-        document.body.style.animationFillMode = "";
-        document.body.style.overflowY = origOverflowY ?? "";
-      }
+      restoreBodyStyles();
     } else {
       if (adapter.focusFrontend) {
         adapter.focusFrontend(iframe);
       }
       if (document.body) {
         document.body.style.animationFillMode = "none";
-        if (origOverflowY == null) {
-          origOverflowY = document.body.style.overflowY;
+        if (!isOverflowReplaced()) {
+          const { overflowX: x, overflowY: y } = document.body.style;
+          replacedOverflow = { x, y };
         }
         document.body.style.overflowY = "visible";
       }
@@ -216,6 +227,7 @@ function createUiHost(adapter: BrowserLike, onload: (uiHost: UiHost) => void): v
         },
       });
       window.removeEventListener("message", onWindowMessage, true);
+      restoreBodyStyles();
       uiHost.remove();
     } else {
       LOG("warn", "frontend in use");
