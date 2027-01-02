@@ -20,7 +20,7 @@ describe("Usage", () => {
 
     const link = container.querySelector("a")!;
     expect(link.textContent).toBe("More help");
-    expect(link.getAttribute("href")).toBe("https://github.com/brookhong/surfingkeys");
+    expect(link.getAttribute("href")).toBe("https://github.com/Omochice/Surfingkeys");
   });
 
   it("sanitizes each group's HTML", () => {
