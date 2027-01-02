@@ -449,7 +449,7 @@ describe("MV3 advanced toggler", () => {
   });
 });
 
-describe("advancedToggler checked attribute", () => {
+describe("advancedToggler checked state", () => {
   beforeEach(() => {
     buildDOM();
   });
@@ -458,22 +458,55 @@ describe("advancedToggler checked attribute", () => {
     document.body.innerHTML = "";
   });
 
-  it("sets the checked attribute on the toggler when showAdvanced is true", () => {
+  it("ticks the toggler when showAdvanced is true", () => {
     initOptions();
     fireUserSettingsLoaded({ showAdvanced: true });
 
     const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
-    expect(toggler.getAttribute("checked")).toBe("checked");
+    expect(toggler.checked).toBe(true);
   });
 
-  it("removes the checked attribute on the toggler when showAdvanced is false", () => {
+  it("unticks the toggler when showAdvanced is false", () => {
     initOptions();
     fireUserSettingsLoaded({ showAdvanced: true });
     fireUserSettingsLoaded({ showAdvanced: false });
 
     const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
-    expect(toggler.getAttribute("checked")).toBeNull();
+    expect(toggler.checked).toBe(false);
   });
+
+  it("unticks the toggler the user ticked once the settings are reset", async () => {
+    const request = vi.fn((action: string) =>
+      Promise.resolve(action === "resetSettings" ? { settings: { showAdvanced: false } } : {}),
+    );
+    initOptions(makeNotify(), request as any);
+    fireUserSettingsLoaded({ showAdvanced: false });
+    const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
+    toggler.click();
+    await flush();
+
+    const btn = document.getElementById("resetSettings") as HTMLElement;
+    btn.innerText = "Reset";
+    btn.click();
+    btn.click();
+    await flush();
+
+    expect(toggler.checked).toBe(false);
+  });
+
+  it.each([true, false])(
+    "returns the toggler to its state when switching to %s is refused",
+    async (showAdvanced) => {
+      initOptions(makeNotify(), vi.fn(() => Promise.resolve({ error: "refused" })) as any);
+      fireUserSettingsLoaded({ showAdvanced: !showAdvanced });
+      const toggler = document.getElementById("advancedToggler") as HTMLInputElement;
+
+      toggler.click();
+      await flush();
+
+      expect(toggler.checked).toBe(!showAdvanced);
+    },
+  );
 });
 
 describe("renderSearchAlias retry timer", () => {
@@ -531,6 +564,31 @@ describe("surfingkeys:defaultSettingsLoaded event", () => {
 
     const mappingsDiv = document.getElementById("basicMappings") as HTMLElement;
     expect(mappingsDiv.innerHTML).toContain("scroll down");
+  });
+
+  it.each([
+    { annotation: "Scroll down", description: "Scroll down" },
+    { annotation: ["Close current tab"], description: "Close current tab" },
+    {
+      annotation: ["Search selected with {0}", "Google"],
+      description: "Search selected with Google",
+    },
+    { annotation: undefined, description: "" },
+  ])("describes a key annotated with $annotation", ({ annotation, description }) => {
+    initOptions();
+
+    document.dispatchEvent(
+      new CustomEvent("surfingkeys:defaultSettingsLoaded", {
+        detail: {
+          normal: {
+            mappings: { find: (key: string) => (key === "x" ? { meta: { annotation } } : null) },
+          },
+        },
+      }),
+    );
+    fireUserSettingsLoaded({});
+
+    expect(document.querySelector("#basicMappings .annotation")?.textContent).toBe(description);
   });
 });
 
@@ -682,7 +740,7 @@ function renderBasicMappingKbd(origin: string, userSettings: Record<string, unkn
     new CustomEvent("surfingkeys:defaultSettingsLoaded", {
       detail: {
         normal: {
-          mappings: { find: (k: string) => (k === origin ? { meta: { annotation: "" } } : null) },
+          mappings: { find: () => ({ meta: { annotation: "" } }) },
         },
       },
     }),
@@ -755,6 +813,21 @@ describe("KeyPicker keydown: Enter saves the mapping", () => {
         settings: expect.objectContaining({ basicMappings: expect.any(Object) }),
       }),
     );
+  });
+
+  it("keeps a key mapped to a double quote when another key is changed", () => {
+    const { notify, instances, kbd } = renderBasicMappingKbd("j", { basicMappings: { d: '"' } });
+    kbd.innerText = "";
+
+    kbd.click();
+
+    const kp = instances.get("KeyPicker");
+    kp.eventListeners["keydown"]?.({ keyCode: 75, sk_keyName: "k" });
+    kp.eventListeners["keydown"]?.({ keyCode: 13, sk_keyName: "<Enter>" });
+
+    expect(notify).toHaveBeenCalledWith("updateSettings", {
+      settings: { basicMappings: { d: '"', j: "k" } },
+    });
   });
 });
 
@@ -1033,7 +1106,7 @@ describe("advancedToggler onclick — success arm shows/hides the advanced panel
     const basicDiv = document.getElementById("basicSettings") as HTMLElement;
     expect(advancedDiv.style.display).toBe("");
     expect(basicDiv.style.display).toBe("none");
-    expect(toggler.getAttribute("checked")).toBe("checked");
+    expect(toggler.checked).toBe(true);
   });
 });
 
