@@ -12,15 +12,9 @@ let engineEnv: EngineEnv | undefined;
 
 type StackEvent = Event & { keyCode?: number };
 
-/** Tell the event hub to swallow the next scroll event. */
-export function suppressNextScrollEvent(): void {
-  suppressScrollEvent++;
-}
-
 let modeStack: ModeHandle[] = [];
 
 let eventListenerBeats = 0;
-let suppressScrollEvent = 0;
 const keysNeedKeyupSuppressed: number[] = [];
 
 // Until the user's settings are applied, key events are buffered rather than handled. Otherwise a
@@ -62,11 +56,6 @@ const listenedEvents: Record<string, (event: StackEvent) => void> = {
   },
   scroll: (event) => {
     handleStack("scroll", event);
-    if (suppressScrollEvent > 0) {
-      event.stopImmediatePropagation();
-      event.preventDefault();
-      suppressScrollEvent--;
-    }
   },
 };
 
