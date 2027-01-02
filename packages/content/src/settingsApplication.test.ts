@@ -1,5 +1,6 @@
 import Trie from "@sk/core/trie";
 import { runtime } from "@sk/messaging/runtime";
+import { flush } from "@sk/test-support/helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { applyBasicMappings, applySettings, ensureRegex } from "./settingsApplication";
@@ -245,6 +246,81 @@ describe("applySettings", () => {
 
     expect(api.map).not.toHaveBeenCalled();
     expect(api.removeSearchAlias).not.toHaveBeenCalled();
+  });
+});
+
+describe("applySettings completion", () => {
+  let steps: string[];
+  let respondToGetState: ((response: unknown) => void)[];
+
+  beforeEach(() => {
+    steps = [];
+    respondToGetState = [];
+    vi.spyOn(chrome.runtime, "sendMessage").mockImplementation((...args: any[]) => {
+      const [message, respond] = args;
+      if (message.action === "getState") {
+        respondToGetState.push(respond);
+      }
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function applyAndRecord(stored: Parameters<typeof applySettings>[2]): void {
+    const normal = makeFakeNormal();
+    normal.enable.mockImplementation(() => steps.push("enable"));
+    normal.disable.mockImplementation(() => steps.push("disable"));
+    normal.startLurk.mockImplementation(() => {
+      steps.push("lurk");
+      return "lurking";
+    });
+    applySettings(makeFakeApi(), normal, stored).then(() => steps.push("done"));
+  }
+
+  it.each([
+    { state: "disabled", applied: "disable" },
+    { state: "lurking", applied: "lurk" },
+    { state: "enabled", applied: "enable" },
+  ])("waits until the page is known to be $state", async ({ state, applied }) => {
+    applyAndRecord({});
+    await flush();
+    expect(steps).toEqual([]);
+
+    respondToGetState[0]?.({ state });
+    await flush();
+    expect(steps).toEqual([applied, "done"]);
+  });
+
+  it("waits for a pending snippet and the state derived from it", async () => {
+    applyAndRecord({
+      showAdvanced: true,
+      isMV3: true,
+      snippets: "settings.blocklistPattern = /./;",
+    });
+    respondToGetState[0]?.({ state: "enabled" });
+    await flush();
+    expect(steps).toEqual(["enable"]);
+
+    document.dispatchEvent(new CustomEvent("surfingkeys:userSettingsApplied"));
+    await flush();
+    expect(steps).toEqual(["enable"]);
+
+    respondToGetState[1]?.({ state: "disabled" });
+    await flush();
+    expect(steps).toEqual(["enable", "disable", "done"]);
+  });
+
+  it("does not wait forever when the state cannot be fetched", async () => {
+    applyAndRecord({});
+
+    chrome.runtime.lastError = { message: "no background" };
+    respondToGetState[0]?.(undefined);
+    Reflect.deleteProperty(chrome.runtime, "lastError");
+    await flush();
+
+    expect(steps).toEqual(["done"]);
   });
 });
 

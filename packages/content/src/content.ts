@@ -81,7 +81,7 @@ function initModules(): Modes {
   request<{ settings: StoredSettings }>("getSettings").then(
     (response) => {
       const settings = response.settings;
-      applySettings(api, normal, settings);
+      applySettings(api, normal, settings).finally(releaseBufferedKeyEvents);
       const disabledSearchAliases = settings.disabledSearchAliases;
       const getUsage = front.getUsage;
       const frontCommand = front.command;
@@ -96,9 +96,9 @@ function initModules(): Modes {
       requestUserScript();
     },
     (error) => {
-      // The settings fetch failed, so userSettingsApplied will never fire; release the buffered
-      // keys anyway so input is not held forever. The snippet is still worth applying: it is the
-      // user's mappings, and only the stored settings are missing.
+      // The settings fetch failed, so nothing else will release the buffered keys before the safety
+      // timeout. The snippet is still worth applying: it is the user's mappings, and only the stored
+      // settings are missing.
       releaseBufferedKeyEvents();
       requestUserScript();
       reportError(error);

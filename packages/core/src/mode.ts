@@ -23,15 +23,15 @@ let eventListenerBeats = 0;
 let suppressScrollEvent = 0;
 const keysNeedKeyupSuppressed: number[] = [];
 
-// Until the user's settings are applied, key events are buffered rather than handled. Otherwise a
-// key pressed during the async settings fetch fires the built-in default mapping instead of the
-// user's (possibly overridden) one.
+// While a page boots, key events are buffered rather than handled. Otherwise a key pressed during the
+// async settings fetch fires the built-in default mapping instead of the user's (possibly
+// overridden) one, or fires on a page where the user turned the extension off.
 let settingsReady = true;
 let bufferedKeyEvents: { name: "keydown" | "keyup"; event: StackEvent }[] = [];
 let bufferReleaseTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Safety net: release the buffer even if userSettingsApplied never arrives (e.g. the background
-// never responds), so keys can never be held indefinitely.
+// Safety net: release the buffer even if nobody else does (e.g. the background never responds), so
+// keys can never be held indefinitely.
 const SETTINGS_BUFFER_TIMEOUT_MS = 3000;
 
 const listenedEvents: Record<string, (event: StackEvent) => void> = {
@@ -122,9 +122,6 @@ export function releaseBufferedKeyEvents(): void {
     clearTimeout(bufferReleaseTimer);
     bufferReleaseTimer = undefined;
   }
-  // When released via the safety timeout or a direct call, the once-listener never fired and so is
-  // still registered.
-  document.removeEventListener("surfingkeys:userSettingsApplied", releaseBufferedKeyEvents);
   settingsReady = true;
   const buffered = bufferedKeyEvents;
   bufferedKeyEvents = [];
@@ -137,16 +134,10 @@ export function releaseBufferedKeyEvents(): void {
   }
 }
 
-/**
- * Start buffering key events until the user's settings are applied; the buffer is released on the
- * userSettingsApplied event or the safety timeout.
- */
+/** Hold key events until `releaseBufferedKeyEvents` is called or a safety timeout expires. */
 export function beginBufferingKeyEvents(): void {
   settingsReady = false;
   bufferedKeyEvents = [];
-  document.addEventListener("surfingkeys:userSettingsApplied", releaseBufferedKeyEvents, {
-    once: true,
-  });
   bufferReleaseTimer = setTimeout(releaseBufferedKeyEvents, SETTINGS_BUFFER_TIMEOUT_MS);
 }
 
