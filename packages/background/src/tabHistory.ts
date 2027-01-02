@@ -1,7 +1,7 @@
 /**
  * Most-recently-used tab navigation ring: the order tabs were activated in (capped at the last 10)
- * plus a cursor for stepping back and forth through it. Navigating sets a flag so the activation it
- * triggers is ignored rather than rewriting the ring.
+ * plus a cursor for stepping back and forth through it. The activation a navigation triggers is
+ * ignored rather than rewriting the ring.
  */
 export type TabHistory = {
   /** Record an external tab activation. */
@@ -21,11 +21,14 @@ export type TabHistory = {
 export function createTabHistory(): TabHistory {
   let tabHistory: number[] = [];
   let tabHistoryIndex = 0;
-  let historyTabAction = false;
+  let pendingTargets: number[] = [];
+  let activations: number[] = [];
 
   return {
     record(tabId: number): void {
-      if (!historyTabAction && tabId != tabHistory.at(-1)) {
+      activations = [...activations.filter((e) => e !== tabId), tabId];
+      const pendingIndex = pendingTargets.indexOf(tabId);
+      if (pendingIndex === -1 && tabId != tabHistory.at(-1)) {
         if (tabHistory.length > 10) {
           tabHistory.shift();
         }
@@ -35,22 +38,22 @@ export function createTabHistory(): TabHistory {
         tabHistory.push(tabId);
         tabHistoryIndex = tabHistory.length - 1;
       }
-      historyTabAction = false;
+      pendingTargets = pendingIndex === -1 ? [] : pendingTargets.slice(pendingIndex + 1);
     },
     remove(tabId: number): void {
+      activations = activations.filter((e) => e !== tabId);
+      // Shifting for an entry at the cursor as well would skip a tab: after the active tab closes,
+      // stepping backward has to land on the entry before it.
+      tabHistoryIndex -= tabHistory.slice(0, tabHistoryIndex).filter((e) => e === tabId).length;
       tabHistory = tabHistory.filter((e) => {
         return e !== tabId;
       });
     },
     previousTab(): number | undefined {
-      if (tabHistory.length > 1) {
-        return tabHistory.at(-2);
-      }
-      return undefined;
+      return activations.at(-2);
     },
     navigate(message: { index?: unknown; backward?: boolean | undefined }): number | undefined {
       if (tabHistory.length > 0) {
-        historyTabAction = true;
         if (Object.hasOwn(message, "index")) {
           tabHistoryIndex =
             (Number.parseInt(String(message.index)) + tabHistory.length) % tabHistory.length;
@@ -62,7 +65,13 @@ export function createTabHistory(): TabHistory {
             tabHistoryIndex = tabHistory.length - 1;
           }
         }
-        return tabHistory[tabHistoryIndex];
+        const target = tabHistory[tabHistoryIndex];
+        // Remembering only that a navigation happened would drop the next real switch when the
+        // target is already the active tab of its window: activating it fires no event.
+        if (target != null && target !== (pendingTargets.at(-1) ?? activations.at(-1))) {
+          pendingTargets = [...pendingTargets, target];
+        }
+        return target;
       }
       return undefined;
     },
