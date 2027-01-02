@@ -287,11 +287,11 @@ function createAPI(ctx: ModeContext, env: EngineEnv) {
         );
         normal.mappings.add(KeyboardUtils.encodeKeystroke(newKeystroke), keybound);
       } else {
+        if (mapInMode(normal, { newKeystroke, oldKeystroke, annotation }, isInUIFrame()) != null) {
+          return;
+        }
         const specialKey = specialKeys[oldKeystroke];
-        if (
-          !mapInMode(normal, { newKeystroke, oldKeystroke, annotation }, isInUIFrame()) &&
-          specialKey != null
-        ) {
+        if (specialKey != null) {
           specialKey.push(newKeystroke);
           dispatchSKEvent("front", ["addMapkey", "Mode", newKeystroke, oldKeystroke]);
         } else {
