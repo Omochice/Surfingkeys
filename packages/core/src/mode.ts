@@ -158,6 +158,12 @@ function init(cb?: () => void): void {
   cb?.();
 }
 
+function dropModesAbove(pos: number): void {
+  const dropped = modeStack.slice(0, pos);
+  modeStack = modeStack.slice(pos);
+  dropped.forEach((mode, i) => mode.onExit?.(i));
+}
+
 export class ModeHandle {
   name: string;
   statusLine: string | undefined;
@@ -195,7 +201,7 @@ export class ModeHandle {
       modeStack.unshift(this);
     } else if (pos > 0) {
       if (reentrant) {
-        modeStack = modeStack.slice(pos);
+        dropModesAbove(pos);
       } else {
         const modeList = modeStack.map((u) => u.name).join(",");
         engineEnv?.reportIssue(
@@ -227,7 +233,8 @@ export class ModeHandle {
         // A peek exit leaves the modes stacked above this one in place.
         modeStack.splice(pos, 1);
       } else {
-        modeStack = modeStack.slice(pos + 1);
+        dropModesAbove(pos);
+        modeStack = modeStack.filter((mode) => mode !== this);
       }
     }
     showModeStatus();

@@ -134,6 +134,33 @@ describe("ModeHandle enter / exit / getCurrentMode", () => {
     expect(capturedPos).toBe(0);
   });
 
+  it("runs onExit of the modes above when a lower mode exits", () => {
+    const lower = makeMode("Lower");
+    const upper = makeMode("Upper");
+    upper.onExit = vi.fn();
+    lower.enter(1);
+    upper.enter(2);
+
+    lower.exit();
+
+    expect(upper.onExit).toHaveBeenCalledOnce();
+  });
+
+  it("runs onExit of the modes above on a reentrant enter, but not of the entered mode", () => {
+    const lower = makeMode("Lower");
+    const upper = makeMode("Upper");
+    lower.onExit = vi.fn();
+    upper.onExit = vi.fn();
+    lower.enter(1);
+    upper.enter(2);
+
+    lower.enter(undefined, true);
+
+    expect(upper.onExit).toHaveBeenCalledOnce();
+    expect(lower.onExit).not.toHaveBeenCalled();
+    lower.exit();
+  });
+
   it("priority controls sort order — higher priority mode becomes getCurrent", () => {
     const lowPri = makeMode("Low");
     const highPri = makeMode("High");
