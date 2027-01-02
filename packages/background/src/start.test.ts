@@ -370,6 +370,7 @@ describe("start — requestImage", () => {
 function bootWith(
   namespaces: Record<string, any>,
   extraHandlers?: Record<string, MessageHandler>,
+  browserOverrides?: Partial<Parameters<typeof start>[0]>,
 ): MessageHandler {
   let dispatch: MessageHandler | undefined;
   const base = deepNoop();
@@ -404,6 +405,7 @@ function bootWith(
     loadRawSettings: (_keys: any, cb: any) => cb({}),
     detectTabTitleChange: false,
     getLatestHistoryItem: () => Promise.resolve([]),
+    ...browserOverrides,
   };
   start(browser, extraHandlers);
   expectDefined(dispatch);
@@ -657,6 +659,33 @@ describe("start — removeURL", () => {
     await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ response: "Done" }));
     expect(windowsUpdate).toHaveBeenCalledWith(10, { focused: true });
     expect(tabsRemove).toHaveBeenCalledWith(42);
+  });
+
+  it("deletes every listed mark", async () => {
+    const mark = { url: "https://example.com/", scrollLeft: 0, scrollTop: 0 };
+    let stored: Record<string, unknown> = { marks: { a: mark, b: mark, c: mark, kept: mark } };
+    const dispatch = bootWith(
+      {
+        storage: {
+          local: {
+            get: storageGetStub({}),
+            set: async (items: Record<string, unknown>) => {
+              stored = { ...stored, ...items };
+            },
+          },
+        },
+      },
+      {},
+      { loadRawSettings: async () => structuredClone(stored) },
+    );
+    const sendResponse = vi.fn();
+    dispatch(
+      { action: "removeURL", uid: ["Ma", "Mb", "Mc"], needResponse: true },
+      {},
+      sendResponse,
+    );
+    await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ response: "Done" }));
+    expect(stored["marks"]).toEqual({ kept: mark });
   });
 });
 
