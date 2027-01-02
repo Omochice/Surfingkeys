@@ -160,7 +160,7 @@ type Omnibar = {
     str: string,
     toList: (string | { title?: string; url?: string; html?: string })[],
   ) => void;
-  listURLs: (items: readonly URLItem[], showFolder: boolean) => void;
+  listURLs: (items: readonly URLItem[], showFolder: boolean, truncated?: boolean) => void;
   listResults: <T>(
     items: readonly T[] | null | undefined,
     renderItem: (b: T) => OmnibarResult | null | undefined,
@@ -235,6 +235,19 @@ function committedSetter<T>(write: (value: T) => unknown): (value: T) => void {
   };
 }
 
+function getUid(item: URLItem): string | undefined {
+  if (Object.hasOwn(item, "lastVisitTime")) {
+    return "H" + (item.url ?? "");
+  }
+  if (Object.hasOwn(item, "dateAdded")) {
+    return "B" + item.id;
+  }
+  if (Object.hasOwn(item, "width")) {
+    return "T" + item.windowId + ":" + item.id;
+  }
+  return item.uid;
+}
+
 function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): void }): OmnibarMode {
   const mode = new ModeHandle("Omnibar");
 
@@ -278,30 +291,58 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     return p;
   }
 
-  let savedFocused = -1;
   mappings.add(KeyboardUtils.encodeKeystroke("<Ctrl-d>"), {
     annotation: "Delete focused item from bookmark or history",
     group: "omnibar",
     code: function () {
-      const fi = focusedResult();
-      const idx = focusedIndex();
-      if (fi && fi.data.uid) {
-        request<{ response: string }>("removeURL", { uid: fi.data.uid }).then((ret) => {
+      const uid = focusedResult()?.data.uid;
+      if (uid) {
+        request<{ response: string }>("removeURL", { uid }).then((ret) => {
           if (ret.response !== "Done") {
             return;
           }
-          const remaining = results().slice();
-          remaining.splice(idx, 1);
-          setResults(remaining);
-          flush();
-          const bottom = getPosition() === "bottom";
-          const newIdx = bottom ? idx - 1 : idx;
-          if (newIdx >= 0 && newIdx < remaining.length) {
-            self.focusItem(newIdx);
-          } else {
-            savedFocused = bottom ? 0 : remaining.length;
-            self.triggerInput();
+          handler.getResults?.();
+          const listed = urlItems?.map(getUid) ?? results().map((r) => r.data.uid);
+          if (!listed.includes(uid)) {
+            return;
           }
+          const focused = focusedResult()?.data;
+          const bottom = getPosition() === "bottom";
+          const nth = bottom ? results().length - 1 - focusedIndex() : focusedIndex();
+          const page = start;
+          if (urlItems) {
+            urlItems = urlItems.filter((item) => getUid(item) !== uid);
+            const pages = Math.ceil(urlItems.length / runtime.conf.omnibarMaxResults);
+            start = Math.min(start, Math.max(pages, 1));
+            listResultPage();
+            if (truncated && !urlItems.some(getUid)) {
+              refocusDeletable = focused?.uid === uid;
+              self.triggerInput();
+            }
+          } else {
+            setResults(results().filter((r) => r.data.uid !== uid));
+            flush();
+          }
+          if (focused?.uid === uid) {
+            const last = results().length - 1;
+            const toFocus = start === page ? Math.min(nth, last) : last;
+            self.focusItem(bottom ? last - toFocus : toFocus);
+            return;
+          }
+          const findFocused = (): number =>
+            results().findIndex(
+              ({ data }) =>
+                data.uid === focused?.uid &&
+                data.url === focused?.url &&
+                data.folderId === focused?.folderId,
+            );
+          if (focused != null && start > 1 && findFocused() < 0) {
+            // Staying on this page would drop the focus, as the focused item moved to the previous one.
+            start--;
+            listResultPage();
+          }
+          setFocusedIndex(focused == null ? -1 : findFocused());
+          flush();
         }, reportError);
       }
     },
@@ -474,6 +515,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     let eaten = false;
     const val = self.input.value;
     if (lastHandler && handler !== lastHandler && (val === collapsingPoint || val === "")) {
+      handler.onClose?.();
       handler = lastHandler;
       lastHandler = null;
       setPrompt(handler.prompt ?? "");
@@ -556,6 +598,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       },
       onInput: (val: string) => {
         setQuery(val);
+        refocusDeletable = false;
         onInput();
       },
       onKeyDown: (evt: KeyboardEvent) => {
@@ -617,6 +660,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
   }
   function onKeyDown(evt: KeyboardEvent) {
     if (handler.onKeydown?.(evt)) {
+      evt.preventDefault();
       return;
     }
     if (isSpecialKeyOf("<Esc>", evt.sk_keyName ?? "")) {
@@ -694,19 +738,15 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     const title = b.title && b.title !== "" ? b.title : unwrapOr(tryDecodeURI(url), url);
     let type = "🔥";
     let additional = "";
-    let uid = b.uid;
     if (Object.hasOwn(b, "lastVisitTime")) {
       type = "🕜";
       additional = `<span class=omnibar_timestamp># ${timeStampString(b.lastVisitTime ?? 0)}</span>`;
       additional += `<span class=omnibar_visitcount> (${b.visitCount})</span>`;
-      uid = "H" + url;
     } else if (Object.hasOwn(b, "dateAdded")) {
       type = "⭐";
       additional = `<span class=omnibar_folder>@ ${bookmarkFolders?.[b.parentId ?? ""]?.title || ""}</span> <span class=omnibar_timestamp># ${timeStampString(b.dateAdded ?? 0)}</span>`;
-      uid = "B" + b.id;
     } else if (Object.hasOwn(b, "width")) {
       type = "🔖";
-      uid = "T" + b.windowId + ":" + b.id;
       // } else if(b.type && /^\p{Emoji}$/u.test(b.type)) {
     } else if (b.type && b.type.length === 2 && b.type.charCodeAt(0) > 255) {
       type = b.type;
@@ -729,7 +769,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
         { class: "text-container" },
       ),
     );
-    return buildOmnibarResult(li, { uid, url: b.url });
+    return buildOmnibarResult(li, { uid: getUid(b), url: b.url });
   };
 
   const createItemFromRawHtml = ({
@@ -768,6 +808,8 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
 
   let start: number;
   let urlItems: readonly URLItem[] | null;
+  let truncated: boolean;
+  let refocusDeletable = false;
   let showFolderFlag: boolean;
   let pageItems: URLItem[];
 
@@ -779,14 +821,24 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     return runtime.conf.omnibarHistoryCacheSize;
   };
 
-  const listURLs = (items: readonly URLItem[], showFolder: boolean): void => {
+  const listURLs = (
+    items: readonly URLItem[],
+    showFolder: boolean,
+    isTruncated: boolean = false,
+  ): void => {
     start = 1;
     urlItems = items;
+    truncated = isTruncated;
     showFolderFlag = showFolder;
     listResultPage();
-    if (savedFocused !== -1) {
-      self.focusItem(savedFocused);
-      savedFocused = -1;
+    if (refocusDeletable) {
+      refocusDeletable = false;
+      const isDeletable = ({ data }: OmnibarResult) => Boolean(data.uid);
+      self.focusItem(
+        getPosition() === "bottom"
+          ? results().findLastIndex(isDeletable)
+          : results().findIndex(isDeletable),
+      );
     }
   };
   const getItems = (): readonly URLItem[] | null => {
@@ -800,10 +852,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     const startIndex = (start - 1) * runtime.conf.omnibarMaxResults;
     let endIndex = startIndex + runtime.conf.omnibarMaxResults;
     endIndex = endIndex > urlItems.length ? urlItems.length : endIndex;
-    let total: number | string = urlItems.length;
-    if (total === runtime.conf.omnibarHistoryCacheSize) {
-      total = total + "+";
-    }
+    const total = truncated ? `${urlItems.length}+` : urlItems.length;
     setResultPage(`${startIndex + 1} - ${endIndex} / ${total}`);
     pageItems = urlItems.slice(startIndex, endIndex);
     const query = self.input.value.trim();
@@ -857,6 +906,7 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     resultsDiv.className = "";
     flush();
     handler.onOpen && handler.onOpen(args.extra);
+    lastInput = self.input.value;
     lastHandler = handler;
     setPrompt(handler.prompt ?? "");
     setResultPage("");
@@ -868,14 +918,18 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
     // `delete` only removes object properties, so these locals are nulled instead.
     urlItems = null;
     bookmarkFolders = null;
+    refocusDeletable = false;
 
     lastInput = "";
     setQuery("");
     setPlaceholder("");
     setResults([]);
     setFocusedIndex(-1);
-    lastHandler = null;
     handler?.onClose?.();
+    if (lastHandler !== handler) {
+      lastHandler?.onClose?.();
+    }
+    lastHandler = null;
     mode.exit();
     // An empty object rather than null so a late async callback reading handler.* after the popup
     // closes hits a no-op instead of a null-deref.
@@ -904,8 +958,9 @@ function createOmnibar(front: OmnibarFront, clipboard: { write(text: string): vo
       url = fi.data.url;
     } else {
       url = self.input.value;
-      if (!self.isUrl(url)) {
-        url = (searchEngine.aliases[runtime.conf.defaultSearchEngine]?.url ?? "") + url;
+      const engine = searchEngine.aliases[runtime.conf.defaultSearchEngine];
+      if (engine != null && !self.isUrl(url)) {
+        url = constructSearchURL(engine.url, encodeURIComponent(url));
       }
     }
     let type = "";
@@ -1165,6 +1220,7 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
       }).then(self.onResponse, reportError);
     } else {
       currentFolderId = undefined;
+      folder.prompt = folderOnly ? "bookmark folder" : "bookmark";
       request<{ bookmarks: { url?: string }[] }>("getBookmarks").then(self.onResponse, reportError);
     }
     self.prompt = folder.prompt;
@@ -1194,12 +1250,16 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
         },
         reportError,
       );
-      self.inFolder.push({
+      // Pushing to inFolder would cost an extra Backspace, as the omnibar stays in this folder.
+      const reopenAt = {
         prompt: self.prompt,
         folderId: currentFolderId,
         focused: omnibar.focusedIndex(),
-      });
-      localStorage.setItem("surfingkeys.lastOpenBookmark", JSON.stringify(self.inFolder));
+      };
+      localStorage.setItem(
+        "surfingkeys.lastOpenBookmark",
+        JSON.stringify([...self.inFolder, reopenAt]),
+      );
     } else if (folderId) {
       self.inFolder.push({
         prompt: self.prompt,
@@ -1249,12 +1309,14 @@ function OpenBookmarks(omnibar: Omnibar): OpenBookmarksHandler {
   self.onClose = () => {
     self.inFolder = [];
     self.prompt = "bookmark";
+    folderOnly = false;
     currentFolderId = undefined;
   };
 
   self.onKeydown = function (event: KeyboardEvent) {
     let eaten = false;
-    if (event.keyCode === KeyboardUtils.keyCodes["comma"]) {
+    // Toggling on 229 would switch the view when a comma starts an IME composition.
+    if (event.key === "," && event.keyCode !== 229) {
       folderOnly = !folderOnly;
       self.prompt = folderOnly ? "bookmark folder" : "bookmark";
       omnibar.setPrompt(self.prompt);
@@ -1338,7 +1400,7 @@ function AddBookmark(omnibar: Omnibar): AddBookmarkHandler {
           // Select it, so typing overwrites the restored value for a user who does not want it.
           omnibar.input.select();
 
-          self.onInput?.();
+          omnibar.triggerInput();
         }
       }, reportError);
     });
@@ -1421,6 +1483,9 @@ function OpenURLs(
   const self: OpenURLsHandler = { prompt };
   let sequenceNumber: number;
 
+  const isTruncated = (urls: readonly HistoryItem[]): boolean =>
+    urls.length === omnibar.getHistoryCacheSize();
+
   const queryAndList = () => {
     const myseq = ++sequenceNumber;
     queryFn().then((urls) => {
@@ -1429,7 +1494,7 @@ function OpenURLs(
         // detectAndInsertURLItem prepends to the list, so copy the readonly query result first.
         const list = [...urls];
         omnibar.detectAndInsertURLItem(val, list);
-        omnibar.listURLs(list, false);
+        omnibar.listURLs(list, false, isTruncated(urls));
       }
     });
   };
@@ -1451,7 +1516,7 @@ function OpenURLs(
       const compare = runtime.conf.historyMostUsedOrder
         ? (a: HistoryItem, b: HistoryItem) => (b.visitCount ?? 0) - (a.visitCount ?? 0)
         : (a: HistoryItem, b: HistoryItem) => (b.lastVisitTime ?? 0) - (a.lastVisitTime ?? 0);
-      omnibar.listURLs(historyItems.toSorted(compare), false);
+      omnibar.listURLs(historyItems.toSorted(compare), false, isTruncated(historyItems));
     });
   };
   return self;
@@ -1525,8 +1590,7 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
 
   // A locally-typed view of the shared cache slot so onInput reads typed tabs.
   let tabsPromise: Promise<TabItem[]> | undefined;
-  self.onOpen = () => {
-    self.prompt = "close tabs";
+  self.getResults = () => {
     tabsPromise = new Promise<TabItem[]>((resolve) => {
       request<{ tabs: { title?: string; url?: string }[] }>("getTabs", {
         queryInfo: { currentWindow: true },
@@ -1535,6 +1599,10 @@ function CloseTabs(omnibar: Omnibar): OmnibarHandler {
       }, reportError);
     });
     omnibar.cachedPromise = tabsPromise;
+  };
+  self.onOpen = () => {
+    self.prompt = "close tabs";
+    self.getResults?.();
     self.onInput?.();
   };
   self.onInput = () => {
@@ -1626,9 +1694,6 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
       omnibar.listResults(filtered, (w: WindowItem) => {
         const li = createElementWithContent("li");
         li.classList.add("window");
-        if (w.isPreviousChoice) {
-          li.classList.add("focused");
-        }
         w.tabs.forEach((t: TabItem) => {
           const div = createElementWithContent("div", "", { class: "tab_in_window" });
           div.appendChild(
@@ -1636,8 +1701,9 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
               class: "title",
             }),
           );
+          const origin = URL.parse(t.url ?? "")?.origin ?? "";
           div.appendChild(
-            createElementWithContent("div", omnibar.highlight(regex, new URL(t.url ?? "").origin), {
+            createElementWithContent("div", omnibar.highlight(regex, origin), {
               class: "url",
             }),
           );
@@ -1647,6 +1713,10 @@ function OpenWindows(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
         const url = w.tabs.map((t: TabItem) => t.url).join("\n");
         return buildOmnibarResult(li, { windowId: Number.parseInt(w.id), url });
       });
+      const previousChoice = cached.find((w) => w.isPreviousChoice)?.id;
+      omnibar.focusItem(
+        omnibar.results().findIndex((r) => String(r.data.windowId) === previousChoice),
+      );
     });
   };
   return self;
@@ -1775,12 +1845,15 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
     // Set a timeout before the request is dispatched so that it can be canceled if necessary.
     // This helps prevent rate-limits when typing a long query.
     // E.g. github.com's API rate-limits after only 10 unauthenticated requests.
-    pendingRequest = setTimeout(() => {
+    const issued = setTimeout(() => {
       const requestUrl = constructSearchURL(
         self.suggestionURL ?? "",
         encodeURIComponent(omnibar.input.value),
       );
       request("request", { method: "get", url: requestUrl }).then((resp) => {
+        if (issued !== pendingRequest) {
+          return;
+        }
         front.contentCommand(
           {
             action: "getSearchSuggestions",
@@ -1790,12 +1863,16 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
             response: resp,
           },
           (resp2: unknown) => {
+            if (issued !== pendingRequest) {
+              return;
+            }
             const raw = resp2 && typeof resp2 === "object" && "data" in resp2 ? resp2.data : [];
             listSuggestions(Array.isArray(raw) ? raw : []);
           },
         );
       }, reportError);
     }, runtime.conf.omnibarSuggestionTimeout);
+    pendingRequest = issued;
   };
 
   front.actions["addSearchAlias"] = (message: {
@@ -1828,7 +1905,7 @@ function SearchEngine(omnibar: Omnibar, front: OmnibarFront): SearchEngineHandle
         iconUrl.hash = "";
       }
       request<{ text: string } | null>("requestImage", { url: iconUrl.href }).then((response) => {
-        if (response) {
+        if (response?.text) {
           localStorage.setItem(searchEngineIconStorageKey, response.text);
           alias.prompt = {
             html: `<img src="${response.text}" alt="${message.prompt}" style="width: 20px;" />`,
@@ -1998,11 +2075,9 @@ function OmniQuery(omnibar: Omnibar, front: OmnibarFront): OmnibarHandler {
     const candidates = words.filter((w) => {
       return w.includes(inputValue);
     });
-    if (candidates.length) {
-      omnibar.listResults(candidates, (w: string) => {
-        return buildOmnibarResult(createElementWithContent("li", w), {});
-      });
-    }
+    omnibar.listResults(candidates, (w: string) => {
+      return buildOmnibarResult(createElementWithContent("li", w), {});
+    });
   };
 
   self.onTabKey = () => {
